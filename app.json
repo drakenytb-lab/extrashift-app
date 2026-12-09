@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "ExtraShift",
+    "name": "Extra Shift",
     "slug": "extrashift",
     "scheme": "extrashift",
     "version": "1.0.0",
@@ -16,7 +16,7 @@
       "bundleIdentifier": "nl.extrashift.app",
       "supportsTablet": false,
       "infoPlist": {
-        "CFBundleDisplayName": "ExtraShift",
+        "CFBundleDisplayName": "Extra Shift",
         "ITSAppUsesNonExemptEncryption": false,
         "NSPhotoLibraryUsageDescription": "Allow ExtraShift to choose a profile photo or company shift cover banner."
       }

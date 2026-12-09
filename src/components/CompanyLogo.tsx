@@ -1,10 +1,6 @@
 import React from 'react';
-import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { getCompanyLogo } from '../data/companyLogos';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { theme } from '../theme/tokens';
-
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const DEFAULT_BRAND_MARK = require('../../assets/brand-logo-plus.png');
 
 interface CompanyLogoProps {
   name: string;
@@ -17,49 +13,40 @@ interface CompanyLogoProps {
   style?: StyleProp<ViewStyle>;
 }
 
+/** Our own placeholder badge: company initials on a soft brand tint. */
 export const CompanyLogo: React.FC<CompanyLogoProps> = ({
   name,
+  initials,
   size = 46,
   borderRadius = 13,
   borderColor = theme.colors.border,
   borderWidth = 1,
   style,
 }) => {
-  const logoSource = getCompanyLogo(name) ?? DEFAULT_BRAND_MARK;
-  const innerSize = Math.max(18, size - 4);
-
+  const text = (initials || name.trim().slice(0, 2)).slice(0, 2).toUpperCase();
   return (
     <View
       style={[
-        styles.logoContainer,
-        {
-          width: size,
-          height: size,
-          borderRadius,
-          borderColor,
-          borderWidth,
-        },
+        styles.box,
+        { width: size, height: size, borderRadius, borderColor, borderWidth },
         style,
       ]}
     >
-      <Image
-        source={logoSource}
-        style={{
-          width: innerSize,
-          height: innerSize,
-          borderRadius: Math.max(4, borderRadius - 3),
-        }}
-        resizeMode="contain"
-      />
+      <Text style={[styles.text, { fontSize: Math.max(11, size * 0.34) }]}>{text}</Text>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  logoContainer: {
-    backgroundColor: theme.colors.white,
+  box: {
+    backgroundColor: '#F1EAFE',
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
+  },
+  text: {
+    color: '#5B21B6',
+    fontWeight: '800',
+    letterSpacing: 0,
   },
 });

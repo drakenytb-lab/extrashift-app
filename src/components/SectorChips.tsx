@@ -17,6 +17,17 @@ export const SECTOR_ICONS: Record<SectorId | 'all', keyof typeof Ionicons.glyphM
   transport: 'car-outline',
 };
 
+export const SECTOR_EMOJI: Record<SectorId | 'all', string> = {
+  all: '✨',
+  logistics: '📦',
+  production: '🏭',
+  food: '🥐',
+  cleaning: '🧼',
+  hospitality: '☕',
+  engineering: '🔧',
+  transport: '🚴',
+};
+
 interface SectorChipsProps {
   selectedSector: SectorId | 'all';
   onSelectSector: (sector: SectorId | 'all') => void;
@@ -44,11 +55,7 @@ export const SectorChips: React.FC<SectorChipsProps> = ({
             onPress={() => onSelectSector(sector)}
             style={[styles.chip, active && styles.chipActive]}
           >
-            <Ionicons
-              name={SECTOR_ICONS[sector]}
-              size={14}
-              color={active ? theme.colors.white : theme.colors.primary}
-            />
+            <Text style={styles.emoji}>{SECTOR_EMOJI[sector]}</Text>
             <Text style={[styles.label, active && styles.labelActive]}>
               {sectorLabels[sector]}
             </Text>
@@ -60,6 +67,7 @@ export const SectorChips: React.FC<SectorChipsProps> = ({
 };
 
 const styles = StyleSheet.create({
+  emoji: { fontSize: 14 },
   container: {
     paddingHorizontal: theme.spacing.lg,
     paddingBottom: 8,

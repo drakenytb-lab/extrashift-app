@@ -94,7 +94,7 @@ export const EarningsScreen: React.FC = () => {
   return (
     <View style={styles.root}>
       <SafeAreaView edges={['top']} style={styles.header}>
-        <Text style={styles.screenTitle}>{t.earnings.title}</Text>
+        <Text style={styles.screenTitle}>🤑 {t.earnings.title}</Text>
       </SafeAreaView>
 
       <ScrollView

@@ -1,7 +1,8 @@
+export type ShiftsSegment = 'find' | 'booked';
+
 export type MainTabParamList = {
-  Discover: undefined;
-  Schedule: undefined;
-  Earnings: undefined;
+  Shifts: { segment?: ShiftsSegment } | undefined;
+  Money: undefined;
   Profile: undefined;
 };
 
@@ -14,7 +15,9 @@ export type CompanyTabParamList = {
 };
 
 export type RootStackParamList = {
-  MainTabs: { screen?: keyof MainTabParamList } | undefined;
+  MainTabs:
+    | { screen?: keyof MainTabParamList; params?: { segment?: ShiftsSegment } }
+    | undefined;
   CompanyTabs: { screen?: keyof CompanyTabParamList } | undefined;
   ShiftDetail: { shiftId: string };
   Messages: undefined;

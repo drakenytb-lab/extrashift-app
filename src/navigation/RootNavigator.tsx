@@ -10,9 +10,8 @@ import { ExtraShiftLogo } from '../components/ExtraShiftLogo';
 import { useApp } from '../state/AppContext';
 import { theme } from '../theme/tokens';
 import { WelcomeAuthScreen } from '../screens/WelcomeAuthScreen';
-import { ShiftsScreen } from '../screens/ShiftsScreen';
+import { ShiftsHomeScreen } from '../screens/ShiftsHomeScreen';
 import { ShiftDetailScreen } from '../screens/ShiftDetailScreen';
-import { ScheduleScreen } from '../screens/ScheduleScreen';
 import { EarningsScreen } from '../screens/EarningsScreen';
 import { MessagesScreen } from '../screens/MessagesScreen';
 import { ChatDetailScreen } from '../screens/ChatDetailScreen';
@@ -64,12 +63,10 @@ const MainTabs: React.FC = () => {
           marginTop: 2,
         },
         tabBarIcon: ({ focused, color, size }) => {
-          let iconName: keyof typeof Ionicons.glyphMap = 'compass-outline';
-          if (route.name === 'Discover') {
-            iconName = focused ? 'compass' : 'compass-outline';
-          } else if (route.name === 'Schedule') {
-            iconName = focused ? 'calendar' : 'calendar-outline';
-          } else if (route.name === 'Earnings') {
+          let iconName: keyof typeof Ionicons.glyphMap = 'briefcase-outline';
+          if (route.name === 'Shifts') {
+            iconName = focused ? 'briefcase' : 'briefcase-outline';
+          } else if (route.name === 'Money') {
             iconName = focused ? 'wallet' : 'wallet-outline';
           } else if (route.name === 'Profile') {
             iconName = focused ? 'person' : 'person-outline';
@@ -79,28 +76,23 @@ const MainTabs: React.FC = () => {
       })}
     >
       <WorkerTab.Screen
-        name="Discover"
-        component={ShiftsScreen}
-        options={{ tabBarLabel: t.tabs.discover }}
-      />
-      <WorkerTab.Screen
-        name="Schedule"
-        component={ScheduleScreen}
+        name="Shifts"
+        component={ShiftsHomeScreen}
         options={{
-          tabBarLabel: t.tabs.schedule,
+          tabBarLabel: 'Shifts',
           tabBarBadge: activeShiftCount > 0 ? activeShiftCount : undefined,
           tabBarBadgeStyle: { backgroundColor: theme.colors.primary, fontSize: 10 },
         }}
       />
       <WorkerTab.Screen
-        name="Earnings"
+        name="Money"
         component={EarningsScreen}
-        options={{ tabBarLabel: t.tabs.earnings }}
+        options={{ tabBarLabel: 'Money 🤑' }}
       />
       <WorkerTab.Screen
         name="Profile"
         component={ProfileScreen}
-        options={{ tabBarLabel: t.tabs.profile }}
+        options={{ tabBarLabel: 'Profile' }}
       />
     </WorkerTab.Navigator>
   );

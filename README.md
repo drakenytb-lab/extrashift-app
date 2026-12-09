@@ -1,6 +1,6 @@
-# ExtraShift
+# Extra Shift
 
-ExtraShift matches people in the Netherlands with extra shift work. Companies hire and pay workers directly. ExtraShift charges companies a platform fee and is not the employer and not an uitzendbureau.
+Extra Shift matches people in the Netherlands with extra shift work. Companies hire and pay workers directly. Extra Shift charges companies a platform fee and is not the employer and not an uitzendbureau.
 
 This is a local Expo prototype. There is no backend. Accounts, shifts, applications and payouts live in AsyncStorage on the device.
 
@@ -37,4 +37,4 @@ English, Dutch, Romanian, Hungarian and Polish.
 
 ## iOS sideload
 
-Pushing `main` runs `.github/workflows/build-ios-ipa.yml` and uploads `ExtraShift-unsigned.ipa`. See `SIDELOADLY_GUIDE.md`.
+Pushing `main` runs `.github/workflows/build-ios-ipa.yml` and uploads `Extra Shift-unsigned.ipa`. See `SIDELOADLY_GUIDE.md`.

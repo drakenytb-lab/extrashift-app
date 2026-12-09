@@ -77,7 +77,7 @@ function collectLeafPaths(obj, prefix = '') {
 
 console.log('1. Verifying app.json...');
 const appJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'app.json'), 'utf8'));
-assert.equal(appJson.expo.name, 'ExtraShift', 'expo.name must be Xcode-safe ExtraShift');
+assert.equal(appJson.expo.name, 'Extra Shift', 'expo.name must be the display name Extra Shift');
 assert.equal(appJson.expo.splash.backgroundColor, '#ffffff', 'splash background must be pure white');
 assert.equal(
   appJson.expo.android.adaptiveIcon.backgroundColor,
@@ -85,7 +85,7 @@ assert.equal(
   'adaptive icon background must be pure white'
 );
 assert.equal(appJson.expo.ios.bundleIdentifier, 'nl.extrashift.app');
-assert.equal(appJson.expo.ios.infoPlist.CFBundleDisplayName, 'ExtraShift');
+assert.equal(appJson.expo.ios.infoPlist.CFBundleDisplayName, 'Extra Shift');
 assert.ok(
   typeof appJson.expo.ios.infoPlist.NSPhotoLibraryUsageDescription === 'string' &&
     appJson.expo.ios.infoPlist.NSPhotoLibraryUsageDescription.length > 0,
@@ -239,28 +239,8 @@ for (const shift of seed.shifts) {
   assert.ok(shift.photoKey in shiftPhotosModule.SHIFT_PHOTOS, `Unknown photoKey on ${shift.id}`);
 }
 
-console.log('4b. Verifying 16 company logos (256x256 PNG) & ShiftCard 16:9 edge-to-edge photo framing...');
-const companyLogosModule = transpileAndLoadTS('src/data/companyLogos.ts');
-for (const logoFile of companyLogosModule.COMPANY_LOGO_FILES) {
-  const logoPath = path.join(ROOT, 'assets', 'logos', logoFile);
-  assert.ok(fs.existsSync(logoPath), `Missing company logo: ${logoFile}`);
-  const buf = fs.readFileSync(logoPath);
-  assert.ok(buf.subarray(0, 8).equals(pngHeader), `Invalid PNG signature on logo: ${logoFile}`);
-  assert.equal(buf.readUInt32BE(16), 256, `Logo ${logoFile} width must be 256`);
-  assert.equal(buf.readUInt32BE(20), 256, `Logo ${logoFile} height must be 256`);
-}
-for (const shift of seed.shifts) {
-  assert.ok(
-    companyLogosModule.getCompanyLogo(shift.companyName) !== null,
-    `Missing real company logo mapping for "${shift.companyName}"`
-  );
-}
-for (const clientAcc of testAccountsModule.TEST_COMPANY_ACCOUNTS) {
-  assert.ok(
-    companyLogosModule.getCompanyLogo(clientAcc.companyName) !== null,
-    `Missing real company logo mapping for test client "${clientAcc.companyName}"`
-  );
-}
+console.log('4b. Verifying no third-party company logos are bundled & ShiftCard 16:9 photo framing...');
+assert.ok(!fs.existsSync(path.join(ROOT, 'assets', 'logos')), 'Third-party logos must not be bundled');
 const shiftCardSource = fs.readFileSync(path.join(ROOT, 'src/components/ShiftCard.tsx'), 'utf8');
 assert.ok(shiftCardSource.includes('aspectRatio: 16 / 9'), 'ShiftCard photoBox must use 16:9 aspectRatio');
 assert.ok(

@@ -15,6 +15,10 @@ export const SHIFT_PHOTOS: Record<ShiftPhotoKey, ImageSourcePropType> = {
   grocery_picking: require('../../assets/shifts/grocery-picking.jpg'),
   cleaning: require('../../assets/shifts/cleaning.jpg'),
   engineering: require('../../assets/shifts/engineering.jpg'),
+  retail: require('../../assets/shifts/retail.jpg'),
+  events: require('../../assets/shifts/events.jpg'),
+  catering: require('../../assets/shifts/catering.jpg'),
+  hotel: require('../../assets/shifts/hotel.jpg'),
 };
 /* eslint-enable @typescript-eslint/no-require-imports */
 

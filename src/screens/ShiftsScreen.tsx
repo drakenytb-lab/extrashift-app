@@ -17,8 +17,7 @@ import { calculateDistanceKm } from '../data/dutchCities';
 import { toLocalISODate } from '../data/seedShifts';
 import { interpolate } from '../i18n';
 import { useApp } from '../state/AppContext';
-import { DateStrip } from '../components/DateStrip';
-import { EmptyState } from '../components/EmptyState';
+import { DepositEmptyState } from '../components/DepositEmptyState';
 import { ExtraShiftLogo } from '../components/ExtraShiftLogo';
 import { FilterModal } from '../components/FilterModal';
 import { LanguageButton } from '../components/LanguageButton';
@@ -53,9 +52,10 @@ export const ShiftsScreen: React.FC = () => {
   const { filters } = state;
 
   const firstName = state.profile.fullName.trim().split(/\s+/)[0] ?? '';
-  const greetingText = firstName
-    ? interpolate(t.discover.greetingNamed, { name: firstName })
-    : t.discover.greetingAnon;
+  const greetingText =
+    (firstName
+      ? interpolate(t.discover.greetingNamed, { name: firstName })
+      : t.discover.greetingAnon) + ' 👋';
 
   const unreadMessages = state.threads.reduce((acc, th) => acc + th.unreadCount, 0);
 
@@ -92,7 +92,6 @@ export const ShiftsScreen: React.FC = () => {
         if (!isZeroKmNearest && filters.maxDistanceKm !== null && distanceKm > filters.maxDistanceKm) {
           return false;
         }
-        if (filters.selectedDate && shift.dateISO !== filters.selectedDate) return false;
         if (filters.sector !== 'all' && shift.sector !== filters.sector) return false;
         if (filters.minRate > 0 && shift.hourlyRate < filters.minRate) return false;
         if (filters.timeOfDay !== 'all' && shift.timeOfDay !== filters.timeOfDay) return false;
@@ -134,7 +133,10 @@ export const ShiftsScreen: React.FC = () => {
         case 'closest':
           return a.distanceKm - b.distanceKm;
         default:
-          return 0;
+          return (
+            a.shift.dateISO.localeCompare(b.shift.dateISO) ||
+            a.shift.startTime.localeCompare(b.shift.startTime)
+          );
       }
     });
   }, [upcomingShifts, filters, state.profile.city, state.language, t.sectors]);
@@ -184,7 +186,7 @@ export const ShiftsScreen: React.FC = () => {
   return (
     <View style={styles.root}>
       {/* Temper-Clean White Greeting Header */}
-      <SafeAreaView edges={['top']} style={styles.header}>
+      <SafeAreaView edges={[]} style={styles.header}>
         <View style={styles.topBar}>
           <ExtraShiftLogo variant="light" size="sm" onPress={handleLogoPress} />
           <View style={styles.topActions}>
@@ -258,102 +260,13 @@ export const ShiftsScreen: React.FC = () => {
 
       {/* Simple Horizontal Filter Strips: Date, Category, Min Rate */}
       <View style={styles.stripContainer}>
-        <DateStrip
-          selectedDate={filters.selectedDate}
-          onSelectDate={(selectedDate) => setFilters({ selectedDate })}
-          availableDates={availableDates}
-          language={state.language}
-          allLabel={t.common.all}
-        />
-
         <SectorChips
           selectedSector={filters.sector}
           onSelectSector={(sector) => setFilters({ sector })}
           sectorLabels={t.sectors}
         />
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.rateStrip}
-        >
-          {MIN_RATE_CHIPS.map((rate) => {
-            const active = filters.minRate === rate;
-            return (
-              <Pressable
-                key={rate}
-                onPress={() => {
-                  hapticSelection();
-                  setFilters({ minRate: rate });
-                }}
-                style={[styles.quickChip, active && styles.quickChipActive]}
-              >
-                <Text style={[styles.quickChipText, active && styles.quickChipTextActive]}>
-                  {rate === 0
-                    ? t.discover.allRatesChip
-                    : interpolate(t.discover.minRateChip, { rate })}
-                </Text>
-              </Pressable>
-            );
-          })}
-
-          <Pressable
-            onPress={() => {
-              hapticSelection();
-              setFilters({ noDutchOnly: !filters.noDutchOnly });
-            }}
-            style={[styles.quickChip, filters.noDutchOnly && styles.quickChipActive]}
-          >
-            <Text style={[styles.quickChipText, filters.noDutchOnly && styles.quickChipTextActive]}>
-              {t.discover.noDutchRequired}
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => {
-              hapticSelection();
-              setFilters({ directPayOnly: !filters.directPayOnly });
-            }}
-            style={[styles.quickChip, filters.directPayOnly && styles.quickChipActive]}
-          >
-            <Ionicons
-              name="wallet-outline"
-              size={13}
-              color={filters.directPayOnly ? theme.colors.white : theme.colors.primary}
-            />
-            <Text
-              style={[styles.quickChipText, filters.directPayOnly && styles.quickChipTextActive]}
-            >
-              {t.discover.directPay}
-            </Text>
-          </Pressable>
-        </ScrollView>
       </View>
-
-      <View style={styles.resultsBar}>
-        <Text style={styles.resultsCount}>
-          {interpolate(
-            filteredShiftEntries.length === 1
-              ? t.discover.shiftAvailable
-              : t.discover.shiftsAvailable,
-            { count: filteredShiftEntries.length }
-          )}
-        </Text>
-        {hasAnyFilter && (
-          <Pressable onPress={resetFilters} hitSlop={8}>
-            <Text style={styles.resetLink}>{t.discover.resetFilters}</Text>
-          </Pressable>
-        )}
-      </View>
-
-      {filters.maxDistanceKm === 0 && nearestCitiesSummary.length > 0 && (
-        <View style={styles.nearestBanner}>
-          <Ionicons name="locate" size={14} color={theme.colors.primary} />
-          <Text style={styles.nearestBannerText} numberOfLines={1}>
-            {interpolate(t.discover.nearestBanner, { cities: nearestCitiesSummary })}
-          </Text>
-        </View>
-      )}
 
       <FlatList
         ref={listRef}
@@ -381,31 +294,13 @@ export const ShiftsScreen: React.FC = () => {
           />
         )}
         ListEmptyComponent={
-          filters.selectedDate !== null ? (
-            <EmptyState
-              icon="calendar-outline"
-              title={t.discover.noShiftsTitle}
-              body={t.discover.noShiftsBody}
-              actionLabel={t.discover.showAllDates}
-              onAction={() => setFilters({ selectedDate: null })}
-            />
-          ) : filters.maxDistanceKm !== null && filters.maxDistanceKm > 0 && filters.maxDistanceKm < 100 ? (
-            <EmptyState
-              icon="navigate-outline"
-              title={t.discover.noShiftsTitle}
-              body={t.discover.noShiftsBody}
-              actionLabel={t.discover.expandRadiusBtn}
-              onAction={() => setFilters({ maxDistanceKm: 100 })}
-            />
-          ) : (
-            <EmptyState
-              icon="search-outline"
-              title={t.discover.noShiftsTitle}
-              body={t.discover.noShiftsBody}
-              actionLabel={t.discover.resetFilters}
-              onAction={resetFilters}
-            />
-          )
+          <DepositEmptyState
+            city={state.profile.city || 'Tilburg'}
+            onReset={() => {
+              resetFilters();
+              setFilters({ selectedDate: null, maxDistanceKm: 100 });
+            }}
+          />
         }
       />
 
@@ -533,7 +428,8 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '500',
+    letterSpacing: 0,
     color: theme.colors.ink,
   },
   filterBtn: {

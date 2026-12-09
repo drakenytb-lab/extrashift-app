@@ -98,6 +98,7 @@ const styles = StyleSheet.create({
   wordmarkRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 5,
   },
   wordExtra: {
     fontWeight: '800',

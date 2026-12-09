@@ -299,7 +299,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (prev.applications.some((a) => a.shiftId === shiftId && a.status !== 'cancelled')) {
         return prev;
       }
-      const displayName = prev.profile.fullName.trim() || prev.profile.email || 'ExtraShift';
+      const displayName = prev.profile.fullName.trim() || prev.profile.email || 'Extra Shift';
       const workerInitials =
         displayName
           .split(' ')
@@ -319,7 +319,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             completedShifts: prev.profile.completedShiftsCount,
             languages: [prev.language.toUpperCase(), 'EN'],
             certificates: prev.profile.certificates,
-            note: note?.trim() || 'Applied via ExtraShift.',
+            note: note?.trim() || 'Applied via Extra Shift.',
             status: 'pending',
             appliedAt: created.appliedAt,
             isCurrentUser: true,
@@ -473,7 +473,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         .toFixed(2)
     );
 
-    // Companies pay the worker directly. ExtraShift does not deduct a worker fee.
+    // Companies pay the worker directly. Extra Shift does not deduct a worker fee.
     const feeAmount = 0;
     const netAmount = grossAmount;
     const payoutId = `payout-${Date.now()}`;
@@ -507,7 +507,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const cleanTitle = draft.title.trim() || 'Warehouse Order Picker';
     const cleanSummary =
       draft.summary.trim() ||
-      'Flexible shift posted on ExtraShift. The company hires and pays the worker directly.';
+      'Flexible shift posted on Extra Shift. The company hires and pays the worker directly.';
     const loc = {
       en: cleanTitle,
       nl: cleanTitle,
@@ -524,7 +524,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     const defaultTasks = [
       'Complete shift tasks on schedule',
-      'Check in and out in the ExtraShift app',
+      'Check in and out in the Extra Shift app',
     ];
     const customReqs =
       draft.requirements.length > 0

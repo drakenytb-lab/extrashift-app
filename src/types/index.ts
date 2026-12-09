@@ -24,6 +24,10 @@ export type TimeOfDay = 'morning' | 'afternoon' | 'evening' | 'night';
 export type SortOption = 'recommended' | 'rate_desc' | 'earliest' | 'closest';
 
 export type ShiftPhotoKey =
+  | 'retail'
+  | 'events'
+  | 'catering'
+  | 'hotel'
   | 'delivery_bike'
   | 'parcel_warehouse'
   | 'ept_forklift'

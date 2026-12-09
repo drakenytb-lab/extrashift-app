@@ -6,13 +6,13 @@
  * Nothing in this file is a real support line.
  */
 export const brandConfig = {
-  appName: 'ExtraShift',
+  appName: 'Extra Shift',
   slug: 'extrashift',
   scheme: 'extrashift',
   bundleId: 'nl.extrashift.app',
   /** PLACEHOLDER email. Not a monitored inbox. */
   supportEmail: 'hello@extrashift.example',
-  /** PLACEHOLDER phone in E.164. Not a real ExtraShift number. */
+  /** PLACEHOLDER phone in E.164. Not a real Extra Shift number. */
   supportPhoneE164: '+31000000000',
   /** PLACEHOLDER display phone. */
   supportPhoneDisplay: '+31 00 000 0000',
@@ -20,7 +20,7 @@ export const brandConfig = {
   supportWhatsAppUrl: 'https://wa.me/31000000000',
   supportTelUrl: 'tel:+31000000000',
   supportMailto:
-    'mailto:hello@extrashift.example?subject=ExtraShift%20company%20access',
+    'mailto:hello@extrashift.example?subject=Extra%20Shift%20company%20access',
   /** Charged to the company per worked hour. Workers are never charged. */
   platformFeePerHour: 4.9,
   /**

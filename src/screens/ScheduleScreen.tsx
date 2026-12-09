@@ -372,7 +372,7 @@ export const ScheduleScreen: React.FC = () => {
               variant="success"
               icon="wallet-outline"
               compact
-              onPress={() => navigation.navigate('MainTabs', { screen: 'Earnings' })}
+              onPress={() => navigation.navigate('MainTabs', { screen: 'Money' })}
               style={styles.flex1}
             />
           </View>
@@ -406,7 +406,7 @@ export const ScheduleScreen: React.FC = () => {
 
   return (
     <View style={styles.root}>
-      <SafeAreaView edges={['top']} style={styles.header}>
+      <SafeAreaView edges={[]} style={styles.header}>
         <View style={styles.headerTopRow}>
           <Text style={styles.screenTitle}>{t.schedule.title}</Text>
         </View>
@@ -462,7 +462,7 @@ export const ScheduleScreen: React.FC = () => {
               title={t.schedule.emptySavedTitle}
               body={t.schedule.emptySavedBody}
               actionLabel={t.schedule.browseShifts}
-              onAction={() => navigation.navigate('MainTabs', { screen: 'Discover' })}
+              onAction={() => navigation.navigate('MainTabs', { screen: 'Shifts', params: { segment: 'find' } })}
             />
           }
         />
@@ -502,7 +502,7 @@ export const ScheduleScreen: React.FC = () => {
                     : t.schedule.emptyCompletedBody
               }
               actionLabel={t.schedule.browseShifts}
-              onAction={() => navigation.navigate('MainTabs', { screen: 'Discover' })}
+              onAction={() => navigation.navigate('MainTabs', { screen: 'Shifts', params: { segment: 'find' } })}
             />
           }
         />

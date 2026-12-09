@@ -117,7 +117,7 @@ export const DEFAULT_COMPANY_PROFILE: CompanyProfile = {
   monthlySpend: 14820,
   hoursFilled: 684,
   avgHourlyRate: 21.8,
-  accountManagerName: 'Tilburg Support Desk • ExtraShift',
+  accountManagerName: 'Tilburg Support Desk • Extra Shift',
 };
 
 export function buildSeedShifts(): Shift[] {
@@ -1215,9 +1215,9 @@ export function buildSeedShifts(): Shift[] {
         'Kontrola Zwrotów i Jakości Coolblue (Stała Umowa)'
       ),
       summary: l(
-        'Het bedrijf kan zelf een langer contract aanbieden. ExtraShift koppelt alleen. Elektronica testen en labelen.',
-        'The company may offer a longer contract. ExtraShift only makes the introduction. Test and relabel returns.',
-        'Firma poate oferi un contract mai lung. ExtraShift doar face legătura. Testare și reetichetare.',
+        'Het bedrijf kan zelf een langer contract aanbieden. Extra Shift koppelt alleen. Elektronica testen en labelen.',
+        'The company may offer a longer contract. Extra Shift only makes the introduction. Test and relabel returns.',
+        'Firma poate oferi un contract mai lung. Extra Shift doar face legătura. Testare și reetichetare.',
         'Közvetlen szerződéses lehetőség a Coolblue Tilburg depójában.',
         'Możliwość stałej umowy w Coolblue Tilburg — testowanie i etykietowanie zwrotów.'
       ),
@@ -1750,7 +1750,7 @@ export function createSeedData(): Pick<
   const threads: ChatThread[] = [
     {
       id: 'thread-support',
-      title: 'ExtraShift Support (Tilburg)',
+      title: 'Extra Shift Support (Tilburg)',
       subtitle: l(
         'Vragen over shifts, DirectPay of vast werk',
         'Questions about shifts, DirectPay or payroll',
@@ -1766,13 +1766,13 @@ export function createSeedData(): Pick<
         {
           id: 'msg-1',
           sender: 'counterparty',
-          text: 'Welcome to ExtraShift. Companies hire and pay you directly. Message us in EN, NL, RO, HU or PL.',
+          text: 'Welcome to Extra Shift. Companies hire and pay you directly. Message us in EN, NL, RO, HU or PL.',
           localizedText: l(
-            'Welkom bij ExtraShift. Bedrijven nemen je aan en betalen je direct. Stuur een bericht in NL, EN, RO, HU of PL.',
-            'Welcome to ExtraShift. Companies hire and pay you directly. Message us in EN, NL, RO, HU or PL.',
-            'Bine ai venit la ExtraShift. Firmele te angajează și te plătesc direct. Scrie-ne în RO, EN, NL, HU sau PL.',
-            'Üdv az ExtraShiftben. A cégek foglalkoztatnak és fizetnek közvetlenül. Írj EN, NL, RO, HU vagy PL nyelven.',
-            'Witamy w ExtraShift. Firmy zatrudniają i płacą bezpośrednio. Napisz po PL, EN, NL, RO lub HU.'
+            'Welkom bij Extra Shift. Bedrijven nemen je aan en betalen je direct. Stuur een bericht in NL, EN, RO, HU of PL.',
+            'Welcome to Extra Shift. Companies hire and pay you directly. Message us in EN, NL, RO, HU or PL.',
+            'Bine ai venit la Extra Shift. Firmele te angajează și te plătesc direct. Scrie-ne în RO, EN, NL, HU sau PL.',
+            'Üdv az Extra Shiftben. A cégek foglalkoztatnak és fizetnek közvetlenül. Írj EN, NL, RO, HU vagy PL nyelven.',
+            'Witamy w Extra Shift. Firmy zatrudniają i płacą bezpośrednio. Napisz po PL, EN, NL, RO lub HU.'
           ),
           timestamp: new Date(Date.now() - 3600_000).toISOString(),
         },

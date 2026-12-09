@@ -309,7 +309,7 @@ export const ShiftDetailScreen: React.FC = () => {
                   variant="success"
                   icon="wallet-outline"
                   compact
-                  onPress={() => navigation.navigate('MainTabs', { screen: 'Earnings' })}
+                  onPress={() => navigation.navigate('MainTabs', { screen: 'Money' })}
                 />
               )}
             </View>
@@ -453,7 +453,7 @@ export const ShiftDetailScreen: React.FC = () => {
               compact
               onPress={() =>
                 navigation.navigate('MainTabs', {
-                  screen: existingApplication.status === 'approved' ? 'Earnings' : 'Schedule',
+                  screen: existingApplication.status === 'approved' ? 'Money' : 'Shifts',
                 })
               }
               style={styles.schedBtn}
