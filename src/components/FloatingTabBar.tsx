@@ -17,7 +17,7 @@ export const FloatingTabBar: React.FC<BottomTabBarProps> = ({ state, descriptors
         {state.routes.map((route, index) => {
           const { options } = descriptors[route.key];
           const focused = state.index === index;
-          const color = focused ? theme.colors.primary : theme.colors.inkMuted;
+          const color = focused ? theme.colors.deep : theme.colors.onDeepMuted;
           const label =
             typeof options.tabBarLabel === 'string'
               ? options.tabBarLabel
@@ -66,16 +66,16 @@ const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.94)',
+    backgroundColor: 'rgba(26,11,61,0.96)',
     borderRadius: 34,
     padding: 6,
     ...Platform.select({
       web: { backdropFilter: 'blur(14px)' } as object,
       default: {},
     }),
-    shadowColor: '#2A0F7A',
+    shadowColor: '#1A0B3D',
     shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.14,
+    shadowOpacity: 0.35,
     shadowRadius: 24,
     elevation: 10,
   },
@@ -87,7 +87,7 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     gap: 2,
   },
-  itemActive: { backgroundColor: theme.colors.primarySoft },
+  itemActive: { backgroundColor: theme.colors.accent },
   label: { fontSize: 11, fontFamily: 'PlusJakartaSans_700Bold', letterSpacing: 0 },
   badge: {
     position: 'absolute',
@@ -97,7 +97,7 @@ const styles = StyleSheet.create({
     height: 16,
     borderRadius: 8,
     paddingHorizontal: 4,
-    backgroundColor: theme.colors.primary,
+    backgroundColor: theme.colors.pink,
     alignItems: 'center',
     justifyContent: 'center',
   },

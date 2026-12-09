@@ -4,7 +4,7 @@ export const theme = {
   gradients: {
     brand: ['#A86BFF', '#7B2FF7', '#2A0F7A'] as const,
     navyHero: ['#A86BFF', '#7B2FF7', '#2A0F7A'] as const,
-    navyCard: ['#7B2FF7', '#2A0F7A'] as const,
+    navyCard: ['#8B3DFF', '#3B1A9E'] as const,
     primaryButton: ['#A86BFF', '#7B2FF7', '#2A0F7A'] as const,
     cyanAccent: ['#A86BFF', '#7B2FF7'] as const,
     whiteSplash: ['#FFFFFF', '#FAFBFD', '#F5F6F8'] as const,
@@ -50,7 +50,12 @@ export const theme = {
     { gradient: readonly [string, string]; tint: string; accent: string }
   >,
   colors: {
-    primary: '#7B2FF7',
+    primary: '#7C3AED',
+    deep: '#1A0B3D',
+    deepMid: '#2B1466',
+    accent: '#C6FF3D',
+    pink: '#FF4FA3',
+    onDeepMuted: '#CBB8FF',
     primaryBright: '#A86BFF',
     primaryDark: '#5B21B6',
     primarySoft: '#F3ECFF',
@@ -63,7 +68,7 @@ export const theme = {
     cyan: '#A86BFF',
     cyanSoft: '#EDE4FF',
     eyebrowBlue: '#7B2FF7',
-    background: '#F6F5FA',
+    background: '#ECE6FF',
     surface: '#FFFFFF',
     secondarySurface: '#F5F2FF',
     accentSurface: '#ECE4FF',

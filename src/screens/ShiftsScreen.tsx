@@ -188,14 +188,14 @@ export const ShiftsScreen: React.FC = () => {
       {/* Temper-Clean White Greeting Header */}
       <SafeAreaView edges={[]} style={styles.header}>
         <View style={styles.topBar}>
-          <ExtraShiftLogo variant="light" size="sm" onPress={handleLogoPress} />
+          <ExtraShiftLogo variant="dark" size="sm" onPress={handleLogoPress} />
           <View style={styles.topActions}>
             <Pressable
               onPress={() => navigation.navigate('Messages')}
               style={styles.iconCircleBtn}
               hitSlop={6}
             >
-              <Ionicons name="chatbubble-ellipses-outline" size={18} color={theme.colors.ink} />
+              <Ionicons name="chatbubble-ellipses-outline" size={18} color={theme.colors.white} />
               {unreadMessages > 0 && <View style={styles.unreadDot} />}
             </Pressable>
             <LanguageButton
@@ -211,11 +211,11 @@ export const ShiftsScreen: React.FC = () => {
             {greetingText}
           </Text>
           <Pressable onPress={() => setLocVisible(true)} style={styles.locPill}>
-            <Ionicons name="location" size={14} color={theme.colors.primary} />
+            <Ionicons name="location" size={14} color={theme.colors.accent} />
             <Text style={styles.locPillText} numberOfLines={1}>
               {state.profile.city || 'Tilburg'} · {radiusLabel}
             </Text>
-            <Ionicons name="chevron-down" size={13} color={theme.colors.primaryDark} />
+            <Ionicons name="chevron-down" size={13} color={theme.colors.accent} />
           </Pressable>
         </View>
 
@@ -247,7 +247,7 @@ export const ShiftsScreen: React.FC = () => {
             <Ionicons
               name="options-outline"
               size={20}
-              color={activeFilterCount > 0 ? theme.colors.white : theme.colors.ink}
+              color={activeFilterCount > 0 ? theme.colors.white : theme.colors.deep}
             />
             {activeFilterCount > 0 && (
               <View style={styles.filterCountBadge}>
@@ -342,9 +342,11 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.background,
   },
   header: {
-    backgroundColor: theme.colors.surface,
+    backgroundColor: theme.colors.deep,
     paddingTop: 8,
-    paddingBottom: 12,
+    paddingBottom: 24,
+    borderBottomLeftRadius: 34,
+    borderBottomRightRadius: 34,
   },
   topBar: {
     flexDirection: 'row',
@@ -362,9 +364,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: theme.colors.background,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
+    backgroundColor: 'rgba(255,255,255,0.14)',
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
@@ -376,9 +376,9 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: theme.colors.primary,
+    backgroundColor: theme.colors.pink,
     borderWidth: 1.5,
-    borderColor: theme.colors.surface,
+    borderColor: theme.colors.deep,
   },
   greetingRow: {
     paddingHorizontal: theme.spacing.lg,
@@ -386,20 +386,18 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   greetingTitle: {
-    fontSize: 22,
+    fontSize: 28,
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    color: theme.colors.ink,
-    letterSpacing: -0.6,
-    lineHeight: 27,
+    color: theme.colors.white,
+    letterSpacing: -0.9,
+    lineHeight: 33,
   },
   locPill: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: theme.colors.secondarySurface,
-    borderWidth: 1,
-    borderColor: theme.colors.primaryBorder,
+    backgroundColor: 'rgba(198,255,61,0.14)',
     borderRadius: theme.radius.pill,
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -407,7 +405,7 @@ const styles = StyleSheet.create({
   locPillText: {
     fontSize: 12,
     fontFamily: 'PlusJakartaSans_700Bold',
-    color: theme.colors.primaryDark,
+    color: theme.colors.accent,
   },
   searchRow: {
     flexDirection: 'row',
@@ -420,10 +418,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: theme.colors.background,
-    borderRadius: 16,
+    backgroundColor: theme.colors.surface,
+    borderRadius: 18,
     paddingHorizontal: 14,
-    height: 46,
+    height: 48,
   },
   searchInput: {
     flex: 1,
@@ -433,10 +431,10 @@ const styles = StyleSheet.create({
     color: theme.colors.ink,
   },
   filterBtn: {
-    width: 46,
-    height: 46,
-    borderRadius: 16,
-    backgroundColor: theme.colors.background,
+    width: 48,
+    height: 48,
+    borderRadius: 18,
+    backgroundColor: theme.colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -461,9 +459,7 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans_800ExtraBold',
   },
   stripContainer: {
-    backgroundColor: theme.colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
+    paddingTop: 10,
     paddingBottom: 4,
   },
   rateStrip: {
