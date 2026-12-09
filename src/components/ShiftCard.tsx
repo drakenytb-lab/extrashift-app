@@ -216,8 +216,6 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: theme.colors.surface,
     borderRadius: theme.radius.card,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
     marginHorizontal: theme.spacing.lg,
     marginBottom: 16,
     overflow: 'hidden',
@@ -260,7 +258,7 @@ const styles = StyleSheet.create({
   },
   sectorGlassText: {
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.ink,
   },
   topStatusPill: {
@@ -272,7 +270,7 @@ const styles = StyleSheet.create({
   },
   topStatusText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
   },
   bookmarkPill: {
     width: 36,
@@ -305,18 +303,18 @@ const styles = StyleSheet.create({
   },
   companyName: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.inkSecondary,
     flexShrink: 1,
   },
   ratingText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.ink,
   },
   title: {
     fontSize: 17,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
     letterSpacing: -0.35,
     lineHeight: 22,
@@ -327,18 +325,18 @@ const styles = StyleSheet.create({
   },
   rateValue: {
     fontSize: 22,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
     letterSpacing: -0.6,
   },
   rateUnit: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.primary,
   },
   estTotalText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     color: theme.colors.inkMuted,
     marginTop: 1,
   },
@@ -358,7 +356,7 @@ const styles = StyleSheet.create({
   },
   infoChipText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.inkNav,
   },
   footerRow: {
@@ -387,7 +385,7 @@ const styles = StyleSheet.create({
   },
   dutchReqText: {
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.warning,
   },
   noDutchPill: {
@@ -396,7 +394,7 @@ const styles = StyleSheet.create({
   },
   noDutchText: {
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.success,
   },
   dpMiniPill: {
@@ -412,12 +410,12 @@ const styles = StyleSheet.create({
   },
   dpMiniText: {
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.primaryDark,
   },
   spotsText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.inkSecondary,
   },
   spotsFullText: {

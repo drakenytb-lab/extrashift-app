@@ -240,7 +240,7 @@ const styles = StyleSheet.create({
   },
   valueBadgeText: {
     fontSize: 13,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.white,
   },
   allNlBtn: {
@@ -257,7 +257,7 @@ const styles = StyleSheet.create({
   },
   allNlText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.ink,
   },
   allNlTextActive: {
@@ -303,12 +303,12 @@ const styles = StyleSheet.create({
   },
   tickText: {
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.inkMuted,
   },
   tickTextActive: {
     color: theme.colors.primary,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
   },
   nearestNoteRow: {
     flexDirection: 'row',
@@ -322,7 +322,7 @@ const styles = StyleSheet.create({
   },
   nearestNoteText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.primaryDark,
     flex: 1,
   },

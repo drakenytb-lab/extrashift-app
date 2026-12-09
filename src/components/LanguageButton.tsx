@@ -57,7 +57,7 @@ const styles = StyleSheet.create({
   },
   code: {
     fontSize: 12,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
     letterSpacing: 0.3,
   },

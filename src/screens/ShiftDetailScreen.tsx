@@ -541,7 +541,7 @@ const styles = StyleSheet.create({
   photoDutchText: {
     color: theme.colors.white,
     fontSize: 11,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
   },
   summaryHeader: {
     backgroundColor: theme.colors.surface,
@@ -566,7 +566,7 @@ const styles = StyleSheet.create({
   companyName: {
     color: theme.colors.ink,
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
   },
   ratingRow: {
     flexDirection: 'row',
@@ -577,31 +577,31 @@ const styles = StyleSheet.create({
   ratingText: {
     color: theme.colors.inkSecondary,
     fontSize: 12,
-    fontWeight: '600',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
   },
   rateHeroBox: {
     alignItems: 'flex-end',
   },
   rateHeroValue: {
     fontSize: 26,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
     letterSpacing: -0.7,
   },
   rateHeroUnit: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.primary,
   },
   rateHeroEst: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.inkSecondary,
   },
   title: {
     color: theme.colors.ink,
     fontSize: 23,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     letterSpacing: -0.6,
     lineHeight: 28,
   },
@@ -628,7 +628,7 @@ const styles = StyleSheet.create({
   },
   chipBoxText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.inkNav,
   },
   mapsRow: {
@@ -644,12 +644,12 @@ const styles = StyleSheet.create({
   mapsAddr: {
     flex: 1,
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.ink,
   },
   mapsLink: {
     fontSize: 12,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.primary,
   },
   cards: {
@@ -675,7 +675,7 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   bulletRow: {
@@ -696,7 +696,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     color: theme.colors.inkNav,
-    fontWeight: '500',
+    fontFamily: 'PlusJakartaSans_500Medium',
   },
   compactFooter: {
     marginTop: 8,
@@ -711,7 +711,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   dressLabel: {
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   langChips: {
@@ -727,7 +727,7 @@ const styles = StyleSheet.create({
   },
   langPillText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.primaryDark,
   },
   cancelBanner: {
@@ -742,7 +742,7 @@ const styles = StyleSheet.create({
   cancelNote: {
     flex: 1,
     fontSize: 12,
-    fontWeight: '600',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     color: theme.colors.inkSecondary,
   },
   bottomSafe: {
@@ -775,7 +775,7 @@ const styles = StyleSheet.create({
   },
   fullBannerText: {
     fontSize: 14,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.warning,
   },
   waitingPill: {
@@ -793,7 +793,7 @@ const styles = StyleSheet.create({
   waitingText: {
     flex: 1,
     fontSize: 13,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.primaryDark,
   },
   compactRightBtn: {
@@ -814,7 +814,7 @@ const styles = StyleSheet.create({
   },
   selectedPromptText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.success,
   },
   declineBtn: {

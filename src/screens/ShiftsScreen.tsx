@@ -387,7 +387,7 @@ const styles = StyleSheet.create({
   },
   greetingTitle: {
     fontSize: 22,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
     letterSpacing: -0.6,
     lineHeight: 27,
@@ -406,7 +406,7 @@ const styles = StyleSheet.create({
   },
   locPillText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.primaryDark,
   },
   searchRow: {
@@ -428,7 +428,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 14,
-    fontWeight: '500',
+    fontFamily: 'PlusJakartaSans_500Medium',
     letterSpacing: 0,
     color: theme.colors.ink,
   },
@@ -458,7 +458,7 @@ const styles = StyleSheet.create({
   filterCountText: {
     color: theme.colors.white,
     fontSize: 10,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
   },
   stripContainer: {
     backgroundColor: theme.colors.surface,
@@ -486,7 +486,7 @@ const styles = StyleSheet.create({
   },
   quickChipText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.ink,
   },
   quickChipTextActive: {
@@ -501,12 +501,12 @@ const styles = StyleSheet.create({
   },
   resultsCount: {
     fontSize: 13,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.inkSecondary,
   },
   resetLink: {
     fontSize: 13,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.primary,
   },
   nearestBanner: {
@@ -525,7 +525,7 @@ const styles = StyleSheet.create({
   nearestBannerText: {
     flex: 1,
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.primaryDark,
   },
   listContent: {

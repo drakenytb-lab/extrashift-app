@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 18,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   closeBtn: {
@@ -129,12 +129,12 @@ const styles = StyleSheet.create({
   nativeName: {
     flex: 1,
     fontSize: 15,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.ink,
   },
   nativeNameActive: {
     color: theme.colors.primaryDark,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
   },
   codePill: {
     paddingHorizontal: 8,
@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
   },
   codeText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.inkSecondary,
   },
   codeTextActive: {

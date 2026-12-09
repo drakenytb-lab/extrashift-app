@@ -294,7 +294,7 @@ const styles = StyleSheet.create({
   },
   screenTitle: {
     fontSize: 24,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
     letterSpacing: -0.6,
   },
@@ -319,7 +319,7 @@ const styles = StyleSheet.create({
   },
   name: {
     fontSize: 19,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.white,
   },
   cityLine: {
@@ -340,7 +340,7 @@ const styles = StyleSheet.create({
   },
   verifiedText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.white,
   },
   metricsBar: {
@@ -359,12 +359,12 @@ const styles = StyleSheet.create({
   },
   metricValue: {
     fontSize: 15,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.white,
   },
   metricLabel: {
     fontSize: 10,
-    fontWeight: '600',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     color: theme.colors.onDarkSubtle,
     marginTop: 2,
   },
@@ -378,13 +378,13 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
     marginBottom: 10,
   },
   subTitle: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.inkMuted,
     marginBottom: 8,
   },
@@ -406,7 +406,7 @@ const styles = StyleSheet.create({
   },
   langName: {
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   langSub: {
@@ -421,7 +421,7 @@ const styles = StyleSheet.create({
   },
   changePillText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.primaryDark,
   },
   invoiceList: {
@@ -437,7 +437,7 @@ const styles = StyleSheet.create({
   },
   invoiceId: {
     fontSize: 13,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   invoicePeriod: {
@@ -449,17 +449,17 @@ const styles = StyleSheet.create({
   },
   invoiceAmount: {
     fontSize: 14,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   invoiceStatus: {
     fontSize: 11,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.success,
   },
   hqTitle: {
     fontSize: 14,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   hqAddress: {
@@ -482,7 +482,7 @@ const styles = StyleSheet.create({
   },
   supportText: {
     fontSize: 14,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.primaryDark,
   },
   waRow: {
@@ -529,7 +529,7 @@ const styles = StyleSheet.create({
   },
   coverCompanyText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
     flexShrink: 1,
   },

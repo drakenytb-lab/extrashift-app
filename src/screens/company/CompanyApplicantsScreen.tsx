@@ -432,7 +432,7 @@ const styles = StyleSheet.create({
   },
   screenTitle: {
     fontSize: 23,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
     letterSpacing: -0.5,
   },
@@ -455,12 +455,12 @@ const styles = StyleSheet.create({
   },
   segLabel: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.inkNav,
   },
   segLabelActive: {
     color: theme.colors.white,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
   },
   segBadge: {
     minWidth: 19,
@@ -476,7 +476,7 @@ const styles = StyleSheet.create({
   },
   segBadgeText: {
     fontSize: 10,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.inkSecondary,
   },
   segBadgeTextActive: {
@@ -501,7 +501,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12,
     lineHeight: 17,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.primaryDark,
   },
   card: {
@@ -528,12 +528,12 @@ const styles = StyleSheet.create({
   },
   name: {
     fontSize: 16,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   statsLine: {
     fontSize: 12,
-    fontWeight: '600',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     color: theme.colors.inkSecondary,
     marginTop: 2,
   },
@@ -556,7 +556,7 @@ const styles = StyleSheet.create({
   },
   liveBadgeText: {
     fontSize: 10,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.success,
   },
   confirmedBadge: {
@@ -567,7 +567,7 @@ const styles = StyleSheet.create({
   },
   confirmedText: {
     fontSize: 10,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.primaryDark,
   },
   approvedBadge: {
@@ -578,7 +578,7 @@ const styles = StyleSheet.create({
   },
   approvedText: {
     fontSize: 10,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.success,
   },
   shiftBanner: {
@@ -594,7 +594,7 @@ const styles = StyleSheet.create({
   shiftTitle: {
     flex: 1,
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.ink,
   },
   noteText: {
@@ -616,7 +616,7 @@ const styles = StyleSheet.create({
   },
   langPillText: {
     fontSize: 10,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.white,
   },
   certPill: {
@@ -627,7 +627,7 @@ const styles = StyleSheet.create({
   },
   certText: {
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.primaryDark,
   },
   actionsRow: {
@@ -655,7 +655,7 @@ const styles = StyleSheet.create({
   },
   hoursText: {
     fontSize: 13,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   costBreakdownCard: {
@@ -672,22 +672,22 @@ const styles = StyleSheet.create({
   },
   breakdownLabel: {
     fontSize: 12,
-    fontWeight: '600',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     color: theme.colors.inkSecondary,
   },
   breakdownVal: {
     fontSize: 13,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   breakdownFeeLabel: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.primaryDark,
   },
   breakdownFeeVal: {
     fontSize: 13,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.primary,
   },
   breakdownDivider: {
@@ -697,12 +697,12 @@ const styles = StyleSheet.create({
   },
   breakdownTotalLabel: {
     fontSize: 13,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   breakdownTotalVal: {
     fontSize: 16,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   approveBtn: {
@@ -720,7 +720,7 @@ const styles = StyleSheet.create({
   },
   ratedBadgeText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.warning,
   },
   modalBackdrop: {
@@ -747,7 +747,7 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 19,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
     textAlign: 'center',
   },

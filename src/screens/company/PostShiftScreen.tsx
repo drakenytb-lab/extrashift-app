@@ -712,7 +712,7 @@ const styles = StyleSheet.create({
   },
   screenTitle: {
     fontSize: 22,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.navy,
     letterSpacing: -0.5,
   },
@@ -736,7 +736,7 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     fontSize: 12,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.inkSecondary,
     textTransform: 'uppercase',
     letterSpacing: 0.4,
@@ -756,7 +756,7 @@ const styles = StyleSheet.create({
   },
   templateText: {
     fontSize: 13,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.primaryDark,
   },
   sectorChip: {
@@ -782,12 +782,12 @@ const styles = StyleSheet.create({
   },
   dateWk: {
     fontSize: 10,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.inkMuted,
   },
   dateDay: {
     fontSize: 16,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   wrapRow: {
@@ -817,7 +817,7 @@ const styles = StyleSheet.create({
   },
   chipText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.ink,
   },
   chipTextActive: {
@@ -831,7 +831,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     paddingVertical: 11,
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     color: theme.colors.ink,
   },
   textArea: {
@@ -857,7 +857,7 @@ const styles = StyleSheet.create({
   },
   stepperLabel: {
     fontSize: 11,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.inkSecondary,
     marginBottom: 8,
   },
@@ -876,7 +876,7 @@ const styles = StyleSheet.create({
   },
   stepValue: {
     fontSize: 16,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.navy,
   },
   togglesCard: {
@@ -897,7 +897,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingRight: 10,
     fontSize: 14,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.ink,
   },
   photoPreviewBox: {
@@ -938,7 +938,7 @@ const styles = StyleSheet.create({
   },
   previewRibbonText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.navy,
     flexShrink: 1,
   },
@@ -955,7 +955,7 @@ const styles = StyleSheet.create({
   },
   uploadThumbText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.primaryDark,
   },
   photoThumbBtn: {
@@ -1012,7 +1012,7 @@ const styles = StyleSheet.create({
   },
   costTitle: {
     fontSize: 13,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.white,
     marginBottom: 4,
   },
@@ -1024,16 +1024,16 @@ const styles = StyleSheet.create({
   costLabel: {
     fontSize: 13,
     color: theme.colors.onDarkSubtle,
-    fontWeight: '600',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
   },
   costValue: {
     fontSize: 14,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.white,
   },
   costTotal: {
     fontSize: 20,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.white,
   },
   costNote: {

@@ -382,7 +382,7 @@ const styles = StyleSheet.create({
   companyName: {
     color: theme.colors.white,
     fontSize: 16,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
   },
   companySub: {
     color: theme.colors.onDarkSubtle,
@@ -391,7 +391,7 @@ const styles = StyleSheet.create({
   },
   portalTitle: {
     fontSize: 22,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.white,
     letterSpacing: -0.5,
   },
@@ -416,7 +416,7 @@ const styles = StyleSheet.create({
   },
   kpiValue: {
     fontSize: 19,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.white,
   },
   kpiHighlight: {
@@ -424,7 +424,7 @@ const styles = StyleSheet.create({
   },
   kpiLabel: {
     fontSize: 10,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.onDarkSubtle,
     textAlign: 'center',
     marginTop: 2,
@@ -443,7 +443,7 @@ const styles = StyleSheet.create({
   },
   postWhiteBtnText: {
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.primaryDark,
   },
   feeCard: {
@@ -473,19 +473,19 @@ const styles = StyleSheet.create({
   },
   feeBadgeText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.primaryDark,
   },
   feeRateLarge: {
     fontSize: 17,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.primary,
   },
   feeDesc: {
     fontSize: 13,
     lineHeight: 19,
     color: theme.colors.inkSecondary,
-    fontWeight: '500',
+    fontFamily: 'PlusJakartaSans_500Medium',
   },
   feeEstRow: {
     marginTop: 2,
@@ -495,7 +495,7 @@ const styles = StyleSheet.create({
   },
   feeEstText: {
     fontSize: 13,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   section: {
@@ -503,7 +503,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 18,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   shiftCard: {
@@ -531,7 +531,7 @@ const styles = StyleSheet.create({
   },
   sectorText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.primaryDark,
   },
   planPill: {
@@ -542,7 +542,7 @@ const styles = StyleSheet.create({
   planPillText: {
     color: theme.colors.white,
     fontSize: 10,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
   },
   shiftTitleRow: {
     flexDirection: 'row',
@@ -553,7 +553,7 @@ const styles = StyleSheet.create({
   shiftTitle: {
     flex: 1,
     fontSize: 17,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
     lineHeight: 22,
   },
@@ -563,12 +563,12 @@ const styles = StyleSheet.create({
   },
   rateText: {
     fontSize: 19,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   rateUnit: {
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.primary,
   },
   shiftFeePill: {
@@ -579,13 +579,13 @@ const styles = StyleSheet.create({
   },
   shiftFeeText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.primaryDark,
   },
   shiftMeta: {
     fontSize: 13,
     color: theme.colors.inkSecondary,
-    fontWeight: '600',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     marginTop: 4,
   },
   fillBarRow: {
@@ -608,7 +608,7 @@ const styles = StyleSheet.create({
   },
   fillLabel: {
     fontSize: 12,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.inkNav,
   },
   cardFooter: {
@@ -631,7 +631,7 @@ const styles = StyleSheet.create({
   },
   newAppsText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.primaryDark,
   },
   langPill: {
@@ -639,7 +639,7 @@ const styles = StyleSheet.create({
   },
   langText: {
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.inkMuted,
   },
   previewBtn: {
@@ -655,7 +655,7 @@ const styles = StyleSheet.create({
   },
   previewText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.ink,
   },
 });

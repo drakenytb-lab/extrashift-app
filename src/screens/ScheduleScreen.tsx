@@ -626,7 +626,7 @@ const styles = StyleSheet.create({
   },
   screenTitle: {
     fontSize: 24,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
     letterSpacing: -0.6,
   },
@@ -647,12 +647,12 @@ const styles = StyleSheet.create({
   },
   segLabel: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.inkNav,
   },
   segLabelActive: {
     color: theme.colors.white,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
   },
   segBadge: {
     minWidth: 20,
@@ -668,7 +668,7 @@ const styles = StyleSheet.create({
   },
   segBadgeText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.inkSecondary,
   },
   segBadgeTextActive: {
@@ -699,12 +699,12 @@ const styles = StyleSheet.create({
   },
   companyName: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.inkSecondary,
   },
   shiftTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
     marginTop: 2,
     lineHeight: 21,
@@ -715,7 +715,7 @@ const styles = StyleSheet.create({
   },
   cardEarnings: {
     fontSize: 18,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   statusPill: {
@@ -731,7 +731,7 @@ const styles = StyleSheet.create({
   },
   statusText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
   },
   textSuccess: {
     color: theme.colors.success,
@@ -755,7 +755,7 @@ const styles = StyleSheet.create({
   },
   chipText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.inkNav,
   },
   liveBox: {
@@ -783,19 +783,19 @@ const styles = StyleSheet.create({
   },
   liveLabel: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.success,
   },
   timerValue: {
     fontSize: 18,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.success,
     fontVariant: ['tabular-nums'],
   },
   helperNote: {
     marginTop: 10,
     fontSize: 12,
-    fontWeight: '600',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     color: theme.colors.inkSecondary,
   },
   actionsRow: {
@@ -847,7 +847,7 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 20,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
     marginBottom: 4,
   },
@@ -866,12 +866,12 @@ const styles = StyleSheet.create({
   },
   checkoutLabel: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.inkSecondary,
   },
   checkoutHours: {
     fontSize: 19,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
     marginTop: 2,
   },
@@ -880,7 +880,7 @@ const styles = StyleSheet.create({
   },
   breakHeader: {
     fontSize: 13,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.inkNav,
     marginBottom: 8,
   },
@@ -904,7 +904,7 @@ const styles = StyleSheet.create({
   },
   breakText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.ink,
   },
   breakTextActive: {
@@ -923,12 +923,12 @@ const styles = StyleSheet.create({
   },
   totalLabel: {
     fontSize: 13,
-    fontWeight: '600',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     color: theme.colors.inkSecondary,
   },
   totalValue: {
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   modalFooter: {
@@ -948,7 +948,7 @@ const styles = StyleSheet.create({
   },
   ratedText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.warning,
   },
   ratingBox: {
@@ -964,13 +964,13 @@ const styles = StyleSheet.create({
   },
   ratingTitle: {
     fontSize: 14,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
     textAlign: 'center',
   },
   ratingHint: {
     fontSize: 11,
-    fontWeight: '600',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     color: theme.colors.inkMuted,
   },
 });

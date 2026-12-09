@@ -236,16 +236,16 @@ const styles = StyleSheet.create({
   },
   compactLabel: {
     fontSize: 9,
-    fontWeight: '600',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     color: theme.colors.inkMuted,
   },
   compactLabelActive: {
     color: theme.colors.primaryDark,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
   },
   compactLabelSuccess: {
     color: theme.colors.success,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
   },
   card: {
     backgroundColor: theme.colors.surface,
@@ -269,7 +269,7 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   ratingPill: {
@@ -283,7 +283,7 @@ const styles = StyleSheet.create({
   },
   ratingPillText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.warning,
   },
   stepperRow: {
@@ -327,18 +327,18 @@ const styles = StyleSheet.create({
   },
   stepNum: {
     fontSize: 10,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.inkMuted,
   },
   nodeLabel: {
     fontSize: 10,
-    fontWeight: '600',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     color: theme.colors.inkMuted,
     textAlign: 'center',
   },
   nodeLabelActive: {
     color: theme.colors.ink,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
   },
   connector: {
     flex: 1,
@@ -369,7 +369,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12,
     lineHeight: 17,
-    fontWeight: '600',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     color: theme.colors.primaryDark,
   },
   hintTextSuccess: {

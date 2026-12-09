@@ -160,12 +160,12 @@ const styles = StyleSheet.create({
   primaryLabel: {
     color: theme.colors.white,
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     letterSpacing: -0.1,
   },
   otherLabel: {
     fontSize: 15,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     letterSpacing: -0.1,
   },
 });

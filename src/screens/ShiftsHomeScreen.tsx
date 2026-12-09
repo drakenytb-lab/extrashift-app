@@ -59,6 +59,6 @@ const styles = StyleSheet.create({
   },
   seg: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 11 },
   segActive: { backgroundColor: theme.colors.surface },
-  segText: { fontSize: 13, fontWeight: '700', color: theme.colors.inkMuted, letterSpacing: 0 },
+  segText: { fontSize: 13, fontFamily: 'PlusJakartaSans_700Bold', color: theme.colors.inkMuted, letterSpacing: 0 },
   segTextActive: { color: theme.colors.primary },
 });

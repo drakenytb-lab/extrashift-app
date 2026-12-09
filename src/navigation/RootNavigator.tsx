@@ -6,6 +6,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { FloatingTabBar } from '../components/FloatingTabBar';
 import { ExtraShiftLogo } from '../components/ExtraShiftLogo';
 import { useApp } from '../state/AppContext';
 import { theme } from '../theme/tokens';
@@ -40,28 +41,11 @@ const MainTabs: React.FC = () => {
 
   return (
     <WorkerTab.Navigator
+      tabBar={(props) => <FloatingTabBar {...props} />}
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarActiveTintColor: theme.colors.primary,
         tabBarInactiveTintColor: theme.colors.inkMuted,
-        tabBarStyle: {
-          backgroundColor: theme.colors.surface,
-          borderTopColor: theme.colors.border,
-          borderTopWidth: 1,
-          height: 62 + Math.max(insets.bottom, 8),
-          paddingTop: 7,
-          paddingBottom: Math.max(insets.bottom, 8),
-          shadowColor: '#111827',
-          shadowOffset: { width: 0, height: -4 },
-          shadowOpacity: 0.04,
-          shadowRadius: 12,
-          elevation: 4,
-        },
-        tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '700',
-          marginTop: 2,
-        },
         tabBarIcon: ({ focused, color, size }) => {
           let iconName: keyof typeof Ionicons.glyphMap = 'briefcase-outline';
           if (route.name === 'Shifts') {
@@ -109,28 +93,11 @@ const CompanyTabs: React.FC = () => {
 
   return (
     <CompanyTab.Navigator
+      tabBar={(props) => <FloatingTabBar {...props} />}
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarActiveTintColor: theme.colors.primary,
         tabBarInactiveTintColor: theme.colors.inkMuted,
-        tabBarStyle: {
-          backgroundColor: theme.colors.surface,
-          borderTopColor: theme.colors.border,
-          borderTopWidth: 1,
-          height: 62 + Math.max(insets.bottom, 8),
-          paddingTop: 7,
-          paddingBottom: Math.max(insets.bottom, 8),
-          shadowColor: '#111827',
-          shadowOffset: { width: 0, height: -4 },
-          shadowOpacity: 0.04,
-          shadowRadius: 12,
-          elevation: 4,
-        },
-        tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '700',
-          marginTop: 2,
-        },
         tabBarIcon: ({ focused, color, size }) => {
           let iconName: keyof typeof Ionicons.glyphMap = 'grid-outline';
           if (route.name === 'CompanyDashboard') {

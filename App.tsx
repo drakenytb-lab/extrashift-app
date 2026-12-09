@@ -1,10 +1,39 @@
 import React from 'react';
+import { Text, TextInput } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import {
+  useFonts,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+  PlusJakartaSans_800ExtraBold,
+} from '@expo-google-fonts/plus-jakarta-sans';
 import { AppProvider } from './src/state/AppContext';
 import { RootNavigator } from './src/navigation/RootNavigator';
 
+// Default font for any text without an explicit family.
+function applyDefaultFont(Component: unknown) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const C = Component as { render?: (props: any, ref: any) => unknown };
+  const original = C.render;
+  if (typeof original !== 'function' || (C as { __jakarta?: boolean }).__jakarta) return;
+  (C as { __jakarta?: boolean }).__jakarta = true;
+  C.render = function patched(this: unknown, props: { style?: unknown }, ref: unknown) {
+    return original.call(this, { ...props, style: [{ fontFamily: 'PlusJakartaSans_500Medium' }, props.style] }, ref);
+  };
+}
+applyDefaultFont(Text);
+applyDefaultFont(TextInput);
+
 export default function App() {
+  const [loaded] = useFonts({
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+    PlusJakartaSans_800ExtraBold,
+  });
+  if (!loaded) return null;
   return (
     <SafeAreaProvider>
       <AppProvider>

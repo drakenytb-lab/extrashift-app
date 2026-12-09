@@ -46,7 +46,7 @@ const styles = StyleSheet.create({
   },
   text: {
     color: '#5B21B6',
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     letterSpacing: 0,
   },
 });

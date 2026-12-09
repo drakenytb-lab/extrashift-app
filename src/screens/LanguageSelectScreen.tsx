@@ -119,13 +119,13 @@ const styles = StyleSheet.create({
   },
   eyebrow: {
     fontSize: 11,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     letterSpacing: 0.7,
     color: theme.colors.primary,
   },
   title: {
     fontSize: 32,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
     letterSpacing: -0.9,
     marginBottom: 6,
@@ -165,12 +165,12 @@ const styles = StyleSheet.create({
   },
   nativeName: {
     fontSize: 17,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.ink,
   },
   nativeNameActive: {
     color: theme.colors.primaryDark,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
   },
   codeBadge: {
     paddingHorizontal: 9,
@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
   },
   codeText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.inkSecondary,
   },
   codeTextActive: {

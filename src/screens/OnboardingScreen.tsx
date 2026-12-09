@@ -330,11 +330,11 @@ const styles = StyleSheet.create({
   stepText: {
     color: theme.colors.primary,
     fontSize: 12,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
   },
   heroTitle: {
     fontSize: 26,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
     letterSpacing: -0.7,
     marginBottom: 4,
@@ -359,7 +359,7 @@ const styles = StyleSheet.create({
   },
   roleHeader: {
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   roleSub: {
@@ -405,7 +405,7 @@ const styles = StyleSheet.create({
   },
   roleCardTitle: {
     fontSize: 14,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   roleCardDesc: {
@@ -438,7 +438,7 @@ const styles = StyleSheet.create({
   },
   highlightTitle: {
     fontSize: 14,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
     marginBottom: 2,
   },
@@ -452,7 +452,7 @@ const styles = StyleSheet.create({
   },
   fieldLabel: {
     fontSize: 13,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.inkNav,
     marginTop: 10,
     marginBottom: 4,
@@ -465,7 +465,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
-    fontWeight: '600',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     color: theme.colors.ink,
   },
   modeRow: {
@@ -487,7 +487,7 @@ const styles = StyleSheet.create({
   },
   modeTitle: {
     fontSize: 14,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   modeTitleActive: {
@@ -521,7 +521,7 @@ const styles = StyleSheet.create({
   },
   sectorPillText: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.ink,
   },
   sectorPillTextActive: {

@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
   backText: {
     color: theme.colors.primary,
     fontSize: 16,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
   },
   header: {
     backgroundColor: theme.colors.surface,
@@ -189,12 +189,12 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 16,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   sub: {
     fontSize: 12,
-    fontWeight: '600',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     color: theme.colors.primary,
   },
   flex: {

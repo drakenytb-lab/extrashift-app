@@ -155,7 +155,7 @@ const styles = StyleSheet.create({
   },
   screenTitle: {
     fontSize: 24,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
     letterSpacing: -0.6,
   },
@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
   },
   waText: {
     fontSize: 13,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.success,
   },
   listContent: {
@@ -214,17 +214,17 @@ const styles = StyleSheet.create({
   threadTitle: {
     flex: 1,
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   timeText: {
     fontSize: 11,
-    fontWeight: '600',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     color: theme.colors.inkMuted,
   },
   threadSub: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.primary,
     marginTop: 2,
   },
@@ -245,6 +245,6 @@ const styles = StyleSheet.create({
   unreadText: {
     color: theme.colors.white,
     fontSize: 11,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
   },
 });

@@ -32,7 +32,11 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "./plugins/withUnsignedIosBuild"
-    ]
+      "./plugins/withUnsignedIosBuild",
+      "expo-font"
+    ],
+    "experiments": {
+      "baseUrl": "/app"
+    }
   }
 }

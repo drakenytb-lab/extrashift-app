@@ -390,7 +390,7 @@ const styles = StyleSheet.create({
   },
   screenTitle: {
     fontSize: 24,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
     letterSpacing: -0.6,
   },
@@ -411,7 +411,7 @@ const styles = StyleSheet.create({
   },
   walletLabel: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.onDarkSubtle,
   },
   instantPill: {
@@ -425,12 +425,12 @@ const styles = StyleSheet.create({
   },
   instantPillText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.primaryDark,
   },
   walletAmount: {
     fontSize: 38,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.white,
     letterSpacing: -1.1,
     marginTop: 6,
@@ -455,12 +455,12 @@ const styles = StyleSheet.create({
   },
   statLabel: {
     fontSize: 10,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.onDarkSubtle,
   },
   statValue: {
     fontSize: 14,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.white,
     marginTop: 2,
   },
@@ -481,7 +481,7 @@ const styles = StyleSheet.create({
   },
   dpWhiteBtnText: {
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.primaryDark,
   },
   noBalanceHint: {
@@ -514,7 +514,7 @@ const styles = StyleSheet.create({
   },
   flowTitle: {
     fontSize: 14,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   flowSub: {
@@ -528,7 +528,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 17,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   payoutCard: {
@@ -554,7 +554,7 @@ const styles = StyleSheet.create({
   },
   payoutTitle: {
     fontSize: 14,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   payoutMeta: {
@@ -564,7 +564,7 @@ const styles = StyleSheet.create({
   },
   payoutNet: {
     fontSize: 17,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.success,
   },
   historyHeader: {
@@ -592,7 +592,7 @@ const styles = StyleSheet.create({
   },
   filterPillText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.inkSecondary,
   },
   filterPillTextActive: {
@@ -616,7 +616,7 @@ const styles = StyleSheet.create({
   },
   itemTitle: {
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   itemSub: {
@@ -630,7 +630,7 @@ const styles = StyleSheet.create({
   },
   itemTotal: {
     fontSize: 18,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   statusChip: {
@@ -646,7 +646,7 @@ const styles = StyleSheet.create({
   },
   itemStatus: {
     fontSize: 11,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
   },
   itemStatusOk: {
     color: theme.colors.success,
@@ -664,7 +664,7 @@ const styles = StyleSheet.create({
   },
   breakText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     color: theme.colors.inkMuted,
   },
   ratedRow: {
@@ -680,7 +680,7 @@ const styles = StyleSheet.create({
   },
   ratedText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.warning,
   },
   modalBackdrop: {
@@ -706,7 +706,7 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 20,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
     marginBottom: 4,
   },
@@ -731,17 +731,17 @@ const styles = StyleSheet.create({
   },
   dpLabel: {
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     color: theme.colors.inkSecondary,
   },
   dpValue: {
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   dpFee: {
     fontSize: 14,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.success,
   },
   dpDivider: {
@@ -750,12 +750,12 @@ const styles = StyleSheet.create({
   },
   dpNetLabel: {
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
   dpNetValue: {
     fontSize: 24,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.primary,
   },
   ibanBox: {
@@ -768,12 +768,12 @@ const styles = StyleSheet.create({
   },
   ibanLabel: {
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.inkMuted,
   },
   ibanValue: {
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
     marginTop: 2,
   },

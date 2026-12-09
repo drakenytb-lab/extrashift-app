@@ -607,13 +607,13 @@ const styles = StyleSheet.create({
   },
   wordmarkExtra: {
     fontSize: 24,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
     letterSpacing: -0.5,
   },
   wordmarkShift: {
     fontSize: 24,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontStyle: 'italic',
     color: theme.colors.primary,
     letterSpacing: -0.5,
@@ -622,7 +622,7 @@ const styles = StyleSheet.create({
     marginTop: 16,
     fontSize: 32,
     lineHeight: 38,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
     textAlign: 'center',
     letterSpacing: -1,
@@ -632,7 +632,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
     fontSize: 15,
     lineHeight: 22,
-    fontWeight: '500',
+    fontFamily: 'PlusJakartaSans_500Medium',
     color: theme.colors.inkSecondary,
     textAlign: 'center',
     paddingHorizontal: 14,
@@ -658,7 +658,7 @@ const styles = StyleSheet.create({
   },
   perkText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.inkNav,
   },
   bottomActions: {
@@ -681,7 +681,7 @@ const styles = StyleSheet.create({
   },
   primaryBtnText: {
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.white,
     letterSpacing: 0.4,
   },
@@ -699,7 +699,7 @@ const styles = StyleSheet.create({
   outlineBtnPressed: { backgroundColor: theme.colors.secondarySurface },
   outlineBtnText: {
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
     letterSpacing: 0.4,
   },
@@ -716,7 +716,7 @@ const styles = StyleSheet.create({
   },
   clientPromptLink: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.primaryDark,
   },
   authSafe: { flex: 1 },
@@ -740,7 +740,7 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.border,
     ...theme.shadow.soft,
   },
-  backText: { fontSize: 13, fontWeight: '700', color: theme.colors.ink },
+  backText: { fontSize: 13, fontFamily: 'PlusJakartaSans_700Bold', color: theme.colors.ink },
   clientBadge: {
     marginTop: 8,
     flexDirection: 'row',
@@ -753,12 +753,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
-  clientBadgeText: { fontSize: 12, fontWeight: '800', color: theme.colors.primaryDark },
+  clientBadgeText: { fontSize: 12, fontFamily: 'PlusJakartaSans_800ExtraBold', color: theme.colors.primaryDark },
   authHeader: { alignItems: 'center', marginBottom: 20 },
   authTitle: {
     marginTop: 12,
     fontSize: 26,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
     letterSpacing: -0.6,
     textAlign: 'center',
@@ -782,7 +782,7 @@ const styles = StyleSheet.create({
   fieldGroupLast: { marginBottom: 0 },
   fieldLabel: {
     fontSize: 12,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.inkNav,
     marginBottom: 8,
   },
@@ -794,7 +794,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     height: 50,
     fontSize: 16,
-    fontWeight: '600',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     color: theme.colors.ink,
   },
   codeInput: {
@@ -805,7 +805,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     height: 58,
     fontSize: 28,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     letterSpacing: 8,
     textAlign: 'center',
     color: theme.colors.ink,
@@ -821,7 +821,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     color: theme.colors.inkSecondary,
-    fontWeight: '600',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
   },
   prototypeBox: {
     marginTop: 14,
@@ -836,7 +836,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12,
     lineHeight: 17,
-    fontWeight: '600',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     color: theme.colors.primaryDark,
   },
   autofillPill: {
@@ -847,7 +847,7 @@ const styles = StyleSheet.create({
   },
   autofillText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.white,
   },
   errorBox: {
@@ -866,7 +866,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12,
     lineHeight: 17,
-    fontWeight: '700',
+    fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.danger,
   },
   demoCard: {
@@ -881,7 +881,7 @@ const styles = StyleSheet.create({
   },
   demoTitle: {
     fontSize: 12,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.inkSecondary,
     marginBottom: 2,
   },
@@ -910,8 +910,8 @@ const styles = StyleSheet.create({
     color: theme.colors.inkMuted,
     marginTop: 1,
   },
-  demoName: { fontSize: 14, fontWeight: '800', color: theme.colors.ink },
-  demoEmail: { fontSize: 13, fontWeight: '700', color: theme.colors.primaryDark },
+  demoName: { fontSize: 14, fontFamily: 'PlusJakartaSans_800ExtraBold', color: theme.colors.ink },
+  demoEmail: { fontSize: 13, fontFamily: 'PlusJakartaSans_700Bold', color: theme.colors.primaryDark },
   authSubmitOuter: {
     height: 54,
     borderRadius: 16,
@@ -931,8 +931,8 @@ const styles = StyleSheet.create({
     marginTop: 18,
     flexWrap: 'wrap',
   },
-  switchModePrompt: { fontSize: 13, fontWeight: '600', color: theme.colors.inkMuted },
-  switchModeLink: { fontSize: 13, fontWeight: '800', color: theme.colors.primary },
+  switchModePrompt: { fontSize: 13, fontFamily: 'PlusJakartaSans_600SemiBold', color: theme.colors.inkMuted },
+  switchModeLink: { fontSize: 13, fontFamily: 'PlusJakartaSans_800ExtraBold', color: theme.colors.primary },
   subCard: {
     marginTop: 18,
     flexDirection: 'row',
@@ -949,13 +949,13 @@ const styles = StyleSheet.create({
   subNote: {
     fontSize: 12,
     lineHeight: 17,
-    fontWeight: '600',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
     color: theme.colors.primaryDark,
   },
   subMailLink: {
     marginTop: 5,
     fontSize: 13,
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.primary,
   },
 });

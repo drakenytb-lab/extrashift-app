@@ -91,7 +91,7 @@ const styles = StyleSheet.create({
   },
   darkMonogram: {
     color: theme.colors.white,
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontStyle: 'italic',
     letterSpacing: -1.4,
   },
@@ -101,11 +101,11 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   wordExtra: {
-    fontWeight: '800',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     letterSpacing: -0.6,
   },
   wordShift: {
-    fontWeight: '900',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontStyle: 'italic',
     letterSpacing: -0.6,
   },
