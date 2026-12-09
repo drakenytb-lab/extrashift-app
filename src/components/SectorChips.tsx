@@ -78,12 +78,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
     borderRadius: theme.radius.pill,
     paddingHorizontal: 13,
     paddingVertical: 8,
   },
   chipActive: {
-    backgroundColor: theme.colors.primary,
+    backgroundColor: theme.colors.ink,
   },
   label: {
     fontSize: 13,

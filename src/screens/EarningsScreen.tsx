@@ -381,22 +381,20 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.background,
   },
   header: {
-    backgroundColor: theme.colors.deep,
+    backgroundColor: theme.colors.background,
     paddingHorizontal: theme.spacing.lg,
     paddingTop: 10,
-    paddingBottom: 22,
-    borderBottomLeftRadius: 34,
-    borderBottomRightRadius: 34,
+    paddingBottom: 10,
   },
   screenTitle: {
     fontSize: 30,
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    color: theme.colors.accent,
+    color: theme.colors.ink,
     letterSpacing: -0.9,
   },
   scrollContent: {
     padding: theme.spacing.lg,
-    paddingBottom: 32,
+    paddingBottom: 130,
     gap: 16,
   },
   walletCard: {

@@ -205,7 +205,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                     ...shift,
                     companyName: nextName.replace(/\s*B\.V\.$/, ''),
                     companyInitials: nextInitials,
-                    companyColor: '#7B2FF7',
+                    companyColor: '#7C3AED',
                   }
                 : shift
             )
@@ -313,7 +313,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             shiftId,
             flexerName: displayName,
             flexerInitials: workerInitials,
-            avatarColor: '#7B2FF7',
+            avatarColor: '#7C3AED',
             rating: prev.profile.rating,
             reliabilityScore: prev.profile.reliabilityScore,
             completedShifts: prev.profile.completedShiftsCount,
@@ -540,7 +540,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: `shift-comp-${Date.now()}`,
       companyName: state.companyProfile.companyName.replace(/\s*B\.V\.$/, ''),
       companyInitials: state.companyProfile.initials,
-      companyColor: '#7B2FF7',
+      companyColor: '#7C3AED',
       companyRating: state.companyProfile.rating,
       reviewCount: state.companyProfile.reviewCount,
       isCompanyOwned: true,

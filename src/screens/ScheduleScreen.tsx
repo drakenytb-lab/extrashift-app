@@ -676,7 +676,7 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingTop: 16,
-    paddingBottom: 28,
+    paddingBottom: 130,
   },
   card: {
     backgroundColor: theme.colors.surface,

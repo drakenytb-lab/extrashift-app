@@ -362,7 +362,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: theme.spacing.lg,
-    paddingBottom: 30,
+    paddingBottom: 130,
     gap: 16,
   },
   kpiHero: {

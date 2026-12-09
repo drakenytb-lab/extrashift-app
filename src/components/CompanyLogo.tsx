@@ -45,7 +45,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   text: {
-    color: '#5B21B6',
+    color: '#6D28D9',
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     letterSpacing: 0,
   },

@@ -484,7 +484,7 @@ const styles = StyleSheet.create({
   },
   listContent: {
     padding: theme.spacing.lg,
-    paddingBottom: 30,
+    paddingBottom: 130,
     gap: 14,
   },
   feeNoticeBanner: {

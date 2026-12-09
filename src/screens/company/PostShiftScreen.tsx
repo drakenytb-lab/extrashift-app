@@ -732,7 +732,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: theme.spacing.lg,
-    paddingBottom: 34,
+    paddingBottom: 130,
   },
   sectionLabel: {
     fontSize: 12,
@@ -930,7 +930,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 4,
     maxWidth: '85%',
-    shadowColor: '#2A0F7A',
+    shadowColor: '#1F1F26',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.14,
     shadowRadius: 5,

@@ -50,15 +50,15 @@ export const ShiftsHomeScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.colors.background },
-  top: { backgroundColor: theme.colors.deep, paddingHorizontal: theme.spacing.lg, paddingTop: 6, paddingBottom: 6 },
+  top: { backgroundColor: theme.colors.background, paddingHorizontal: theme.spacing.lg, paddingTop: 6, paddingBottom: 4 },
   toggle: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: '#EDEDF0',
     borderRadius: 16,
     padding: 3,
   },
   seg: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 11 },
-  segActive: { backgroundColor: theme.colors.accent },
-  segText: { fontSize: 13, fontFamily: 'PlusJakartaSans_700Bold', color: theme.colors.onDeepMuted, letterSpacing: 0 },
-  segTextActive: { color: theme.colors.deep },
+  segActive: { backgroundColor: theme.colors.surface, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
+  segText: { fontSize: 13, fontFamily: 'PlusJakartaSans_700Bold', color: theme.colors.inkMuted, letterSpacing: 0 },
+  segTextActive: { color: theme.colors.ink },
 });

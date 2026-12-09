@@ -44,6 +44,7 @@ const MainTabs: React.FC = () => {
       tabBar={(props) => <FloatingTabBar {...props} />}
       screenOptions={({ route }) => ({
         headerShown: false,
+        tabBarStyle: { position: 'absolute' },
         tabBarActiveTintColor: theme.colors.primary,
         tabBarInactiveTintColor: theme.colors.inkMuted,
         tabBarIcon: ({ focused, color, size }) => {
@@ -96,6 +97,7 @@ const CompanyTabs: React.FC = () => {
       tabBar={(props) => <FloatingTabBar {...props} />}
       screenOptions={({ route }) => ({
         headerShown: false,
+        tabBarStyle: { position: 'absolute' },
         tabBarActiveTintColor: theme.colors.primary,
         tabBarInactiveTintColor: theme.colors.inkMuted,
         tabBarIcon: ({ focused, color, size }) => {

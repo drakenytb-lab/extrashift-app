@@ -300,7 +300,7 @@ const styles = StyleSheet.create({
   },
   scroll: {
     padding: 16,
-    paddingBottom: 34,
+    paddingBottom: 130,
     gap: 14,
   },
   heroCard: {

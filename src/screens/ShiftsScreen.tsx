@@ -188,14 +188,14 @@ export const ShiftsScreen: React.FC = () => {
       {/* Temper-Clean White Greeting Header */}
       <SafeAreaView edges={[]} style={styles.header}>
         <View style={styles.topBar}>
-          <ExtraShiftLogo variant="dark" size="sm" onPress={handleLogoPress} />
+          <ExtraShiftLogo variant="light" size="sm" onPress={handleLogoPress} />
           <View style={styles.topActions}>
             <Pressable
               onPress={() => navigation.navigate('Messages')}
               style={styles.iconCircleBtn}
               hitSlop={6}
             >
-              <Ionicons name="chatbubble-ellipses-outline" size={18} color={theme.colors.white} />
+              <Ionicons name="chatbubble-ellipses-outline" size={18} color={theme.colors.ink} />
               {unreadMessages > 0 && <View style={styles.unreadDot} />}
             </Pressable>
             <LanguageButton
@@ -211,11 +211,11 @@ export const ShiftsScreen: React.FC = () => {
             {greetingText}
           </Text>
           <Pressable onPress={() => setLocVisible(true)} style={styles.locPill}>
-            <Ionicons name="location" size={14} color={theme.colors.accent} />
+            <Ionicons name="location" size={14} color={theme.colors.primary} />
             <Text style={styles.locPillText} numberOfLines={1}>
               {state.profile.city || 'Tilburg'} · {radiusLabel}
             </Text>
-            <Ionicons name="chevron-down" size={13} color={theme.colors.accent} />
+            <Ionicons name="chevron-down" size={13} color={theme.colors.inkSecondary} />
           </Pressable>
         </View>
 
@@ -247,7 +247,7 @@ export const ShiftsScreen: React.FC = () => {
             <Ionicons
               name="options-outline"
               size={20}
-              color={activeFilterCount > 0 ? theme.colors.white : theme.colors.deep}
+              color={activeFilterCount > 0 ? theme.colors.white : theme.colors.ink}
             />
             {activeFilterCount > 0 && (
               <View style={styles.filterCountBadge}>
@@ -342,11 +342,9 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.background,
   },
   header: {
-    backgroundColor: theme.colors.deep,
+    backgroundColor: theme.colors.background,
     paddingTop: 8,
-    paddingBottom: 24,
-    borderBottomLeftRadius: 34,
-    borderBottomRightRadius: 34,
+    paddingBottom: 8,
   },
   topBar: {
     flexDirection: 'row',
@@ -364,7 +362,9 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: 'rgba(255,255,255,0.14)',
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
@@ -376,9 +376,9 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: theme.colors.pink,
+    backgroundColor: theme.colors.primary,
     borderWidth: 1.5,
-    borderColor: theme.colors.deep,
+    borderColor: theme.colors.surface,
   },
   greetingRow: {
     paddingHorizontal: theme.spacing.lg,
@@ -388,7 +388,7 @@ const styles = StyleSheet.create({
   greetingTitle: {
     fontSize: 28,
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    color: theme.colors.white,
+    color: theme.colors.ink,
     letterSpacing: -0.9,
     lineHeight: 33,
   },
@@ -397,7 +397,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: 'rgba(198,255,61,0.14)',
+    backgroundColor: theme.colors.mutedSurface,
     borderRadius: theme.radius.pill,
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -405,7 +405,7 @@ const styles = StyleSheet.create({
   locPillText: {
     fontSize: 12,
     fontFamily: 'PlusJakartaSans_700Bold',
-    color: theme.colors.accent,
+    color: theme.colors.ink,
   },
   searchRow: {
     flexDirection: 'row',
@@ -419,6 +419,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
     borderRadius: 18,
     paddingHorizontal: 14,
     height: 48,
@@ -434,12 +436,15 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 18,
-    backgroundColor: theme.colors.accent,
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   filterBtnActive: {
     backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primary,
   },
   filterCountBadge: {
     position: 'absolute',
@@ -525,6 +530,6 @@ const styles = StyleSheet.create({
     color: theme.colors.primaryDark,
   },
   listContent: {
-    paddingBottom: 28,
+    paddingBottom: 130,
   },
 });
