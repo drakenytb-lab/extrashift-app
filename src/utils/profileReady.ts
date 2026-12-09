@@ -1,0 +1,21 @@
+import type { WorkerProfile } from '../types';
+
+function digits(value: string): string {
+  return value.replace(/\D/g, '');
+}
+
+/** True once the worker has given the details required to apply for a shift. */
+export function workerCanApply(profile: WorkerProfile): boolean {
+  return (
+    profile.fullName.trim().length >= 2 &&
+    digits(profile.phone).length >= 8 &&
+    profile.iban.replace(/\s/g, '').length >= 8 &&
+    profile.idVerified
+  );
+}
+
+export function last4(value: string): string {
+  const clean = value.replace(/\s/g, '');
+  if (clean.length <= 4) return clean;
+  return clean.slice(-4);
+}

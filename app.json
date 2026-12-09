@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "ExtraShift",
+    "slug": "extrashift",
+    "scheme": "extrashift",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "ios": {
+      "bundleIdentifier": "nl.extrashift.app",
+      "supportsTablet": false,
+      "infoPlist": {
+        "CFBundleDisplayName": "ExtraShift",
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryUsageDescription": "Allow ExtraShift to choose a profile photo or company shift cover banner."
+      }
+    },
+    "android": {
+      "package": "nl.extrashift.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#ffffff"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "./plugins/withUnsignedIosBuild"
+    ]
+  }
+}

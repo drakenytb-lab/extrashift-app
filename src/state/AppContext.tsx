@@ -1,0 +1,910 @@
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { brandConfig } from '../config/brand';
+import { createSeedData, DEFAULT_FILTERS, toLocalISODate } from '../data/seedShifts';
+import { SECTOR_DEFAULT_PHOTO } from '../data/shiftPhotos';
+import { getTranslations, type TranslationSchema } from '../i18n';
+import type {
+  AppState,
+  CompanyApplicant,
+  CompanyProfile,
+  LanguageCode,
+  NewShiftDraft,
+  PayoutRecord,
+  RegisteredWorkerAccount,
+  Shift,
+  ShiftApplication,
+  ShiftFilters,
+  UserRole,
+  WorkerProfile,
+} from '../types';
+
+const STORAGE_KEY = 'extrashift_state_v1';
+
+interface AppContextValue {
+  hydrated: boolean;
+  state: AppState;
+  t: TranslationSchema;
+  setLanguage: (lang: LanguageCode, markSelected?: boolean) => void;
+  setActiveRole: (role: UserRole) => void;
+  completeOnboarding: (
+    updates: Partial<WorkerProfile>,
+    role?: UserRole,
+    options?: { freshWorker?: boolean }
+  ) => void;
+  updateProfile: (updates: Partial<WorkerProfile>) => void;
+  updateCompanyProfile: (updates: Partial<CompanyProfile>) => void;
+  updateCompanyCoverPhoto: (uri: string | undefined) => void;
+  registerWorkerAccount: (account: RegisteredWorkerAccount) => void;
+  logout: () => void;
+  toggleCertificate: (cert: string) => void;
+  toggleSaveShift: (shiftId: string) => void;
+  applyToShift: (
+    shiftId: string,
+    note?: string,
+    options?: { activeForHours?: number; idSuffix?: string }
+  ) => ShiftApplication | null;
+  confirmShiftAgreement: (applicationId: string) => void;
+  simulateClientSelected: (applicationId: string) => void;
+  cancelApplication: (applicationId: string) => void;
+  demoApproveApplication: (applicationId: string) => void;
+  checkInShift: (applicationId: string) => void;
+  checkOutShift: (
+    applicationId: string,
+    workedMinutes: number,
+    breakMinutes: number,
+    workerRating: number
+  ) => void;
+  demoApproveHours: (applicationId: string) => void;
+  requestDirectPay: () => PayoutRecord | null;
+  publishCompanyShift: (draft: NewShiftDraft) => Shift;
+  reviewCompanyApplicant: (applicantId: string, decision: 'accepted' | 'declined') => void;
+  approveCompanyTimesheet: (applicantId: string, companyRating: number) => void;
+  openOrCreateApplicantThread: (applicant: CompanyApplicant) => string;
+  sendChatMessage: (threadId: string, text: string) => void;
+  markThreadRead: (threadId: string) => void;
+  openOrCreateShiftThread: (shift: Shift) => string;
+  setFilters: (patch: Partial<ShiftFilters>) => void;
+  resetFilters: () => void;
+  resetDemoData: () => void;
+}
+
+const AppContext = createContext<AppContextValue | undefined>(undefined);
+
+function buildInitialState(): AppState {
+  const seed = createSeedData();
+  return {
+    language: 'en',
+    languageSelected: true,
+    onboardingComplete: false,
+    activeRole: 'worker',
+    registeredWorkers: [],
+    ...seed,
+  };
+}
+
+function maskIban(iban: string): string {
+  const clean = iban.replace(/\s+/g, '');
+  if (clean.length < 8) return iban;
+  return `${clean.slice(0, 4)} •••• •••• ${clean.slice(-4)}`;
+}
+
+export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [state, setState] = useState<AppState>(buildInitialState);
+  const [hydrated, setHydrated] = useState(false);
+  const autoReplyTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const raw = await AsyncStorage.getItem(STORAGE_KEY);
+        if (raw && active) {
+          const parsed = JSON.parse(raw) as Partial<AppState>;
+          const freshSeed = createSeedData();
+          setState((prev) => ({
+            ...prev,
+            ...parsed,
+            // Refresh shifts list if empty while preserving user applications & settings
+            shifts:
+              Array.isArray(parsed.shifts) && parsed.shifts.length > 0
+                ? parsed.shifts
+                : freshSeed.shifts,
+            filters: {
+              ...DEFAULT_FILTERS,
+              ...(parsed.filters ?? {}),
+              // Always pre-select today whenever the app opens
+              selectedDate: toLocalISODate(new Date()),
+            },
+          }));
+        }
+      } catch {
+        // Fallback silently to fresh seed data
+      } finally {
+        if (active) setHydrated(true);
+      }
+    })();
+
+    return () => {
+      active = false;
+      autoReplyTimers.current.forEach(clearTimeout);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(() => {});
+  }, [state, hydrated]);
+
+  const setLanguage = (lang: LanguageCode, markSelected = true) => {
+    setState((prev) => ({
+      ...prev,
+      language: lang,
+      languageSelected: markSelected ? true : prev.languageSelected,
+    }));
+  };
+
+  const setActiveRole = (role: UserRole) => {
+    setState((prev) => ({
+      ...prev,
+      activeRole: role,
+    }));
+  };
+
+  const completeOnboarding = (
+    updates: Partial<WorkerProfile>,
+    role?: UserRole,
+    options?: { freshWorker?: boolean }
+  ) => {
+    setState((prev) => ({
+      ...prev,
+      onboardingComplete: true,
+      activeRole: role ?? prev.activeRole,
+      profile: {
+        ...prev.profile,
+        ...updates,
+      },
+      ...(options?.freshWorker
+        ? { applications: [], payouts: [], savedShiftIds: [] }
+        : {}),
+    }));
+  };
+
+  const updateProfile = (updates: Partial<WorkerProfile>) => {
+    setState((prev) => ({
+      ...prev,
+      profile: {
+        ...prev.profile,
+        ...updates,
+      },
+    }));
+  };
+
+  const updateCompanyProfile = (updates: Partial<CompanyProfile>) => {
+    setState((prev) => {
+      const nextName = updates.companyName?.trim();
+      let nextInitials = updates.initials ?? prev.companyProfile.initials;
+      if (nextName) {
+        const parts = nextName.split(/\s+/).filter(Boolean);
+        nextInitials =
+          parts.length >= 2
+            ? `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+            : nextName.slice(0, 2).toUpperCase();
+      }
+      return {
+        ...prev,
+        companyProfile: {
+          ...prev.companyProfile,
+          ...updates,
+          initials: nextInitials,
+        },
+        shifts: nextName
+          ? prev.shifts.map((shift) =>
+              shift.isCompanyOwned
+                ? {
+                    ...shift,
+                    companyName: nextName.replace(/\s*B\.V\.$/, ''),
+                    companyInitials: nextInitials,
+                    companyColor: '#7B2FF7',
+                  }
+                : shift
+            )
+          : prev.shifts,
+      };
+    });
+  };
+
+  const updateCompanyCoverPhoto = (uri: string | undefined) => {
+    setState((prev) => ({
+      ...prev,
+      companyProfile: {
+        ...prev.companyProfile,
+        coverPhotoUri: uri,
+      },
+      shifts: prev.shifts.map((s) =>
+        s.isCompanyOwned ? { ...s, customPhotoUri: uri } : s
+      ),
+    }));
+  };
+
+  const registerWorkerAccount = (account: RegisteredWorkerAccount) => {
+    const cleanEmail = account.email.trim().toLowerCase();
+    setState((prev) => {
+      const existing = prev.registeredWorkers ?? [];
+      const filtered = existing.filter((w) => w.email.trim().toLowerCase() !== cleanEmail);
+      return {
+        ...prev,
+        registeredWorkers: [...filtered, { ...account, email: cleanEmail }],
+      };
+    });
+  };
+
+  const logout = () => {
+    setState((prev) => ({
+      ...prev,
+      onboardingComplete: false,
+    }));
+  };
+
+  const toggleCertificate = (cert: string) => {
+    setState((prev) => {
+      const exists = prev.profile.certificates.includes(cert);
+      const next = exists
+        ? prev.profile.certificates.filter((c) => c !== cert)
+        : [...prev.profile.certificates, cert];
+      return {
+        ...prev,
+        profile: { ...prev.profile, certificates: next },
+      };
+    });
+  };
+
+  const toggleSaveShift = (shiftId: string) => {
+    setState((prev) => {
+      const exists = prev.savedShiftIds.includes(shiftId);
+      return {
+        ...prev,
+        savedShiftIds: exists
+          ? prev.savedShiftIds.filter((id) => id !== shiftId)
+          : [...prev.savedShiftIds, shiftId],
+      };
+    });
+  };
+
+  const applyToShift = (
+    shiftId: string,
+    note?: string,
+    options?: { activeForHours?: number; idSuffix?: string }
+  ): ShiftApplication | null => {
+    const shift = state.shifts.find((s) => s.id === shiftId);
+    if (!shift || shift.spotsLeft <= 0) return null;
+
+    const existing = state.applications.find(
+      (a) => a.shiftId === shiftId && a.status !== 'cancelled'
+    );
+    if (existing) {
+      return existing;
+    }
+
+    const created: ShiftApplication = {
+      id: `app-${Date.now()}-${options?.idSuffix ?? '0'}`,
+      shiftId,
+      status: 'pending',
+      appliedAt: new Date().toISOString(),
+      note: note?.trim() || undefined,
+      activeForHours: options?.activeForHours,
+    };
+
+    setState((prev) => {
+      if (prev.applications.some((a) => a.shiftId === shiftId && a.status !== 'cancelled')) {
+        return prev;
+      }
+      const displayName = prev.profile.fullName.trim() || prev.profile.email || 'ExtraShift';
+      const workerInitials =
+        displayName
+          .split(' ')
+          .filter(Boolean)
+          .slice(0, 2)
+          .map((p) => p[0]?.toUpperCase() ?? '')
+          .join('') || 'ES';
+      const mirroredApplicant: CompanyApplicant | null = shift.isCompanyOwned
+        ? {
+            id: `ca-user-${created.id}`,
+            shiftId,
+            flexerName: displayName,
+            flexerInitials: workerInitials,
+            avatarColor: '#7B2FF7',
+            rating: prev.profile.rating,
+            reliabilityScore: prev.profile.reliabilityScore,
+            completedShifts: prev.profile.completedShiftsCount,
+            languages: [prev.language.toUpperCase(), 'EN'],
+            certificates: prev.profile.certificates,
+            note: note?.trim() || 'Applied via ExtraShift.',
+            status: 'pending',
+            appliedAt: created.appliedAt,
+            isCurrentUser: true,
+          }
+        : null;
+      return {
+        ...prev,
+        applications: [created, ...prev.applications],
+        companyApplicants: mirroredApplicant
+          ? [mirroredApplicant, ...prev.companyApplicants]
+          : prev.companyApplicants,
+      };
+    });
+
+    return created;
+  };
+
+  const confirmShiftAgreement = (applicationId: string) => {
+    setState((prev) => {
+      const target = prev.applications.find((a) => a.id === applicationId);
+      if (!target || target.status !== 'selected') return prev;
+      return {
+        ...prev,
+        applications: prev.applications.map((a) =>
+          a.id === applicationId ? { ...a, status: 'confirmed' } : a
+        ),
+        shifts: prev.shifts.map((s) =>
+          s.id === target.shiftId && s.spotsLeft > 0
+            ? { ...s, spotsLeft: s.spotsLeft - 1 }
+            : s
+        ),
+        companyApplicants: prev.companyApplicants.map((ca) =>
+          ca.shiftId === target.shiftId && ca.isCurrentUser
+            ? { ...ca, status: 'accepted' }
+            : ca
+        ),
+      };
+    });
+  };
+
+  const simulateClientSelected = (applicationId: string) => {
+    setState((prev) => ({
+      ...prev,
+      applications: prev.applications.map((a) =>
+        a.id === applicationId && a.status === 'pending'
+          ? { ...a, status: 'selected' }
+          : a
+      ),
+    }));
+  };
+
+  const cancelApplication = (applicationId: string) => {
+    setState((prev) => {
+      const target = prev.applications.find((a) => a.id === applicationId);
+      if (!target) return prev;
+      const restoreSpot = target.status === 'confirmed';
+      return {
+        ...prev,
+        applications: prev.applications.map((a) =>
+          a.id === applicationId ? { ...a, status: 'cancelled' } : a
+        ),
+        shifts: restoreSpot
+          ? prev.shifts.map((s) =>
+              s.id === target.shiftId ? { ...s, spotsLeft: s.spotsLeft + 1 } : s
+            )
+          : prev.shifts,
+      };
+    });
+  };
+
+  const demoApproveApplication = (applicationId: string) => {
+    simulateClientSelected(applicationId);
+  };
+
+  const checkInShift = (applicationId: string) => {
+    setState((prev) => ({
+      ...prev,
+      applications: prev.applications.map((a) =>
+        a.id === applicationId && a.status === 'confirmed'
+          ? { ...a, status: 'checked_in', checkedInAt: new Date().toISOString() }
+          : a
+      ),
+    }));
+  };
+
+  const checkOutShift = (
+    applicationId: string,
+    workedMinutes: number,
+    breakMinutes: number,
+    workerRating: number
+  ) => {
+    const safeRating = Math.min(5, Math.max(1, Math.round(workerRating)));
+    setState((prev) => {
+      const app = prev.applications.find((a) => a.id === applicationId);
+      if (!app) return prev;
+      const shift = prev.shifts.find((s) => s.id === app.shiftId);
+      if (!shift) return prev;
+
+      const billableHours = Math.max(0.25, workedMinutes / 60);
+      const grossEarnings = Number((billableHours * shift.hourlyRate).toFixed(2));
+      const travelCompensation = Number(
+        (shift.distanceKm * 2 * shift.travelAllowancePerKm).toFixed(2)
+      );
+
+      return {
+        ...prev,
+        applications: prev.applications.map((a) =>
+          a.id === applicationId
+            ? {
+                ...a,
+                status: 'submitted',
+                checkedOutAt: new Date().toISOString(),
+                workedMinutes,
+                breakMinutes,
+                grossEarnings,
+                travelCompensation,
+                workerRating: safeRating,
+              }
+            : a
+        ),
+      };
+    });
+  };
+
+  const demoApproveHours = (applicationId: string) => {
+    setState((prev) => ({
+      ...prev,
+      applications: prev.applications.map((a) =>
+        a.id === applicationId && a.status === 'submitted'
+          ? { ...a, status: 'approved' }
+          : a
+      ),
+      profile: {
+        ...prev.profile,
+        completedShiftsCount: prev.profile.completedShiftsCount + 1,
+      },
+    }));
+  };
+
+  const requestDirectPay = (): PayoutRecord | null => {
+    const approvedApps = state.applications.filter((a) => a.status === 'approved');
+    if (approvedApps.length === 0) return null;
+
+    const grossAmount = Number(
+      approvedApps
+        .reduce(
+          (sum, app) =>
+            sum + (app.grossEarnings ?? 0) + (app.travelCompensation ?? 0),
+          0
+        )
+        .toFixed(2)
+    );
+
+    // Companies pay the worker directly. ExtraShift does not deduct a worker fee.
+    const feeAmount = 0;
+    const netAmount = grossAmount;
+    const payoutId = `payout-${Date.now()}`;
+
+    const createdPayout: PayoutRecord = {
+      id: payoutId,
+      createdAt: new Date().toISOString(),
+      type: 'directpay',
+      applicationIds: approvedApps.map((a) => a.id),
+      grossAmount,
+      feeAmount,
+      netAmount,
+      ibanMasked: maskIban(state.profile.iban),
+      status: 'paid',
+    };
+
+    const appIdsSet = new Set(approvedApps.map((a) => a.id));
+
+    setState((prev) => ({
+      ...prev,
+      payouts: [createdPayout, ...prev.payouts],
+      applications: prev.applications.map((a) =>
+        appIdsSet.has(a.id) ? { ...a, status: 'paid', payoutId } : a
+      ),
+    }));
+
+    return createdPayout;
+  };
+
+  const publishCompanyShift = (draft: NewShiftDraft): Shift => {
+    const cleanTitle = draft.title.trim() || 'Warehouse Order Picker';
+    const cleanSummary =
+      draft.summary.trim() ||
+      'Flexible shift posted on ExtraShift. The company hires and pays the worker directly.';
+    const loc = {
+      en: cleanTitle,
+      nl: cleanTitle,
+      ro: cleanTitle,
+      hu: cleanTitle,
+      pl: cleanTitle,
+    };
+    const locSum = {
+      en: cleanSummary,
+      nl: cleanSummary,
+      ro: cleanSummary,
+      hu: cleanSummary,
+      pl: cleanSummary,
+    };
+    const defaultTasks = [
+      'Complete shift tasks on schedule',
+      'Check in and out in the ExtraShift app',
+    ];
+    const customReqs =
+      draft.requirements.length > 0
+        ? draft.requirements
+        : ['S3 safety shoes or role-appropriate gear', 'Reliable punctuality'];
+
+    const dutchReqLine = (lang: LanguageCode) => {
+      const tr = getTranslations(lang);
+      return draft.dutchRequired ? tr.discover.dutchRequired : tr.discover.noDutchRequired;
+    };
+
+    const createdShift: Shift = {
+      id: `shift-comp-${Date.now()}`,
+      companyName: state.companyProfile.companyName.replace(/\s*B\.V\.$/, ''),
+      companyInitials: state.companyProfile.initials,
+      companyColor: '#7B2FF7',
+      companyRating: state.companyProfile.rating,
+      reviewCount: state.companyProfile.reviewCount,
+      isCompanyOwned: true,
+      photoKey: draft.photoKey ?? SECTOR_DEFAULT_PHOTO[draft.sector],
+      customPhotoUri: draft.customPhotoUri ?? state.companyProfile.coverPhotoUri,
+      dutchRequired: draft.dutchRequired,
+      sector: draft.sector,
+      workMode: draft.workMode,
+      title: loc,
+      summary: locSum,
+      tasks: {
+        en: defaultTasks,
+        nl: defaultTasks,
+        ro: defaultTasks,
+        hu: defaultTasks,
+        pl: defaultTasks,
+      },
+      requirements: {
+        en: [dutchReqLine('en'), ...customReqs],
+        nl: [dutchReqLine('nl'), ...customReqs],
+        ro: [dutchReqLine('ro'), ...customReqs],
+        hu: [dutchReqLine('hu'), ...customReqs],
+        pl: [dutchReqLine('pl'), ...customReqs],
+      },
+      dressCode: {
+        en: 'S3 safety shoes & neat work attire.',
+        nl: 'S3 werkschoenen en nette werkkleding.',
+        ro: 'Bocanci S3 și ținută de lucru.',
+        hu: 'S3 munkacipő és kényelmes munkaruha.',
+        pl: 'Buty S3 i wygodna odzież robocza.',
+      },
+      city: draft.city.trim() || state.companyProfile.city,
+      address: draft.address.trim() || state.companyProfile.address,
+      distanceKm: 3.5,
+      dateISO: draft.dateISO,
+      startTime: draft.startTime,
+      endTime: draft.endTime,
+      durationHours: draft.durationHours,
+      breakMinutes: draft.breakMinutes,
+      timeOfDay: draft.timeOfDay,
+      hourlyRate: draft.hourlyRate,
+      travelAllowancePerKm: 0.23,
+      spotsTotal: draft.spotsTotal,
+      spotsLeft: draft.spotsTotal,
+      directPayEligible: draft.directPayEligible,
+      instantConfirm: draft.instantConfirm,
+      acceptedLanguages:
+        draft.acceptedLanguages.length > 0 ? draft.acceptedLanguages : ['EN', 'NL'],
+    };
+
+    setState((prev) => ({
+      ...prev,
+      shifts: [createdShift, ...prev.shifts],
+    }));
+
+    return createdShift;
+  };
+
+  const reviewCompanyApplicant = (
+    applicantId: string,
+    decision: 'accepted' | 'declined'
+  ) => {
+    setState((prev) => {
+      const target = prev.companyApplicants.find((a) => a.id === applicantId);
+      if (!target || target.status !== 'pending') return prev;
+
+      const updatedShifts =
+        decision === 'accepted' && !target.isCurrentUser
+          ? prev.shifts.map((s) =>
+              s.id === target.shiftId && s.spotsLeft > 0
+                ? { ...s, spotsLeft: s.spotsLeft - 1 }
+                : s
+            )
+          : prev.shifts;
+
+      const updatedApps = target.isCurrentUser
+        ? prev.applications.map((app) =>
+            app.shiftId === target.shiftId && app.status === 'pending'
+              ? {
+                  ...app,
+                  status: decision === 'accepted' ? ('selected' as const) : ('cancelled' as const),
+                }
+              : app
+          )
+        : prev.applications;
+
+      return {
+        ...prev,
+        shifts: updatedShifts,
+        applications: updatedApps,
+        companyApplicants: prev.companyApplicants.map((a) =>
+          a.id === applicantId ? { ...a, status: decision } : a
+        ),
+      };
+    });
+  };
+
+  const approveCompanyTimesheet = (applicantId: string, companyRating: number) => {
+    const safeRating = Math.min(5, Math.max(1, Math.round(companyRating)));
+    setState((prev) => {
+      const target = prev.companyApplicants.find((a) => a.id === applicantId);
+      if (!target || target.status !== 'hours_submitted') return prev;
+
+      const addedHours = target.workedHours ?? 8;
+      const workerCost = target.totalCost ?? addedHours * 21.5;
+      const platformFee = Number((addedHours * brandConfig.platformFeePerHour).toFixed(2));
+      const addedSpend = Number((workerCost + platformFee).toFixed(2));
+
+      const updatedApps = target.isCurrentUser
+        ? prev.applications.map((app) =>
+            app.shiftId === target.shiftId && app.status === 'submitted'
+              ? { ...app, status: 'approved' as const }
+              : app
+          )
+        : prev.applications;
+
+      const updatedProfile = target.isCurrentUser
+        ? {
+            ...prev.profile,
+            rating: Number(((prev.profile.rating * 4 + safeRating) / 5).toFixed(1)),
+            completedShiftsCount: prev.profile.completedShiftsCount + 1,
+          }
+        : prev.profile;
+
+      return {
+        ...prev,
+        profile: updatedProfile,
+        applications: updatedApps,
+        companyProfile: {
+          ...prev.companyProfile,
+          hoursFilled: Number((prev.companyProfile.hoursFilled + addedHours).toFixed(1)),
+          monthlySpend: Number((prev.companyProfile.monthlySpend + addedSpend).toFixed(2)),
+        },
+        companyApplicants: prev.companyApplicants.map((a) =>
+          a.id === applicantId
+            ? { ...a, status: 'hours_approved', companyRating: safeRating }
+            : a
+        ),
+      };
+    });
+  };
+
+  const openOrCreateApplicantThread = (applicant: CompanyApplicant): string => {
+    const threadId = `thread-applicant-${applicant.id}`;
+    const existing = state.threads.find((th) => th.id === threadId);
+    if (existing) return existing.id;
+
+    setState((prev) => {
+      if (prev.threads.some((th) => th.id === threadId)) return prev;
+      return {
+        ...prev,
+        threads: [
+          ...prev.threads,
+          {
+            id: threadId,
+            title: applicant.flexerName,
+            subtitle: {
+              en: `${applicant.rating.toFixed(1)} ★ · ${applicant.completedShifts} shifts`,
+              nl: `${applicant.rating.toFixed(1)} ★ · ${applicant.completedShifts} shifts`,
+              ro: `${applicant.rating.toFixed(1)} ★ · ${applicant.completedShifts} ture`,
+              hu: `${applicant.rating.toFixed(1)} ★ · ${applicant.completedShifts} műszak`,
+              pl: `${applicant.rating.toFixed(1)} ★ · ${applicant.completedShifts} zmian`,
+            },
+            initials: applicant.flexerInitials,
+            accentColor: applicant.avatarColor,
+            shiftId: applicant.shiftId,
+            unreadCount: 0,
+            messages: [
+              {
+                id: `msg-app-${Date.now()}`,
+                sender: 'counterparty',
+                text: `Hi! I'm ${applicant.flexerName}. ${applicant.note}`,
+                localizedText: applicant.localizedNote
+                  ? {
+                      en: `Hi! I'm ${applicant.flexerName}. ${applicant.localizedNote.en}`,
+                      nl: `Hoi! Ik ben ${applicant.flexerName}. ${applicant.localizedNote.nl}`,
+                      ro: `Salut! Sunt ${applicant.flexerName}. ${applicant.localizedNote.ro}`,
+                      hu: `Szia! ${applicant.flexerName} vagyok. ${applicant.localizedNote.hu}`,
+                      pl: `Cześć! Jestem ${applicant.flexerName}. ${applicant.localizedNote.pl}`,
+                    }
+                  : undefined,
+                timestamp: new Date().toISOString(),
+              },
+            ],
+          },
+        ],
+      };
+    });
+    return threadId;
+  };
+
+  const sendChatMessage = (threadId: string, text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+
+    const msgId = `msg-${Date.now()}`;
+    const nowIso = new Date().toISOString();
+
+    setState((prev) => ({
+      ...prev,
+      threads: prev.threads.map((thread) =>
+        thread.id === threadId
+          ? {
+              ...thread,
+              unreadCount: 0,
+              messages: [
+                ...thread.messages,
+                { id: msgId, sender: 'worker', text: trimmed, timestamp: nowIso },
+              ],
+            }
+          : thread
+      ),
+    }));
+
+    const timer = setTimeout(() => {
+      setState((prev) => {
+        const currentT = getTranslations(prev.language);
+        return {
+          ...prev,
+          threads: prev.threads.map((thread) => {
+            if (thread.id !== threadId) return thread;
+            const replyKey = thread.isSupport ? 'autoReplySupport' : 'autoReplyClient';
+            const replyText = currentT.messages[replyKey];
+            const localizedReply = {
+              en: getTranslations('en').messages[replyKey],
+              nl: getTranslations('nl').messages[replyKey],
+              ro: getTranslations('ro').messages[replyKey],
+              hu: getTranslations('hu').messages[replyKey],
+              pl: getTranslations('pl').messages[replyKey],
+            };
+            return {
+              ...thread,
+              messages: [
+                ...thread.messages,
+                {
+                  id: `msg-reply-${Date.now()}`,
+                  sender: 'counterparty',
+                  text: replyText,
+                  localizedText: localizedReply,
+                  timestamp: new Date().toISOString(),
+                },
+              ],
+            };
+          }),
+        };
+      });
+    }, 650);
+
+    autoReplyTimers.current.push(timer);
+  };
+
+  const markThreadRead = (threadId: string) => {
+    setState((prev) => ({
+      ...prev,
+      threads: prev.threads.map((tItem) =>
+        tItem.id === threadId ? { ...tItem, unreadCount: 0 } : tItem
+      ),
+    }));
+  };
+
+  const openOrCreateShiftThread = (shift: Shift): string => {
+    const existing = state.threads.find((th) => th.shiftId === shift.id);
+    if (existing) return existing.id;
+
+    const threadId = `thread-${shift.id}`;
+    setState((prev) => {
+      if (prev.threads.some((th) => th.id === threadId)) return prev;
+      return {
+        ...prev,
+        threads: [
+          ...prev.threads,
+          {
+            id: threadId,
+            title: shift.companyName,
+            subtitle: shift.title,
+            initials: shift.companyInitials,
+            accentColor: shift.companyColor,
+            shiftId: shift.id,
+            unreadCount: 0,
+            messages: [
+              {
+                id: `msg-welcome-${Date.now()}`,
+                sender: 'counterparty',
+                text: `${shift.companyName}: ${shift.title.en} (${shift.city}, ${shift.startTime}–${shift.endTime}).`,
+                localizedText: {
+                  en: `${shift.companyName}: ${shift.title.en} (${shift.city}, ${shift.startTime}–${shift.endTime}).`,
+                  nl: `${shift.companyName}: ${shift.title.nl} (${shift.city}, ${shift.startTime}–${shift.endTime}).`,
+                  ro: `${shift.companyName}: ${shift.title.ro} (${shift.city}, ${shift.startTime}–${shift.endTime}).`,
+                  hu: `${shift.companyName}: ${shift.title.hu} (${shift.city}, ${shift.startTime}–${shift.endTime}).`,
+                  pl: `${shift.companyName}: ${shift.title.pl} (${shift.city}, ${shift.startTime}–${shift.endTime}).`,
+                },
+                timestamp: new Date().toISOString(),
+              },
+            ],
+          },
+        ],
+      };
+    });
+    return threadId;
+  };
+
+  const setFilters = (patch: Partial<ShiftFilters>) => {
+    setState((prev) => ({
+      ...prev,
+      filters: { ...prev.filters, ...patch },
+    }));
+  };
+
+  const resetFilters = () => {
+    setState((prev) => ({
+      ...prev,
+      filters: { ...DEFAULT_FILTERS, selectedDate: toLocalISODate(new Date()) },
+    }));
+  };
+
+  const resetDemoData = () => {
+    AsyncStorage.removeItem(STORAGE_KEY).catch(() => {});
+    setState(buildInitialState());
+  };
+
+  const t = useMemo(() => getTranslations(state.language), [state.language]);
+
+  const value: AppContextValue = {
+    hydrated,
+    state,
+    t,
+    setLanguage,
+    setActiveRole,
+    completeOnboarding,
+    updateProfile,
+    updateCompanyProfile,
+    updateCompanyCoverPhoto,
+    registerWorkerAccount,
+    logout,
+    toggleCertificate,
+    toggleSaveShift,
+    applyToShift,
+    confirmShiftAgreement,
+    simulateClientSelected,
+    cancelApplication,
+    demoApproveApplication,
+    checkInShift,
+    checkOutShift,
+    demoApproveHours,
+    requestDirectPay,
+    publishCompanyShift,
+    reviewCompanyApplicant,
+    approveCompanyTimesheet,
+    openOrCreateApplicantThread,
+    sendChatMessage,
+    markThreadRead,
+    openOrCreateShiftThread,
+    setFilters,
+    resetFilters,
+    resetDemoData,
+  };
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+};
+
+export function useApp(): AppContextValue {
+  const ctx = useContext(AppContext);
+  if (!ctx) {
+    throw new Error('useApp must be used inside AppProvider');
+  }
+  return ctx;
+}

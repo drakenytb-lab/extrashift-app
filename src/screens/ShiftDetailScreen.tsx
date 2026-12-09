@@ -1,0 +1,832 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Image,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { Ionicons } from '@expo/vector-icons';
+import { calculateDistanceKm } from '../data/dutchCities';
+import { toLocalISODate } from '../data/seedShifts';
+import { SHIFT_PHOTOS } from '../data/shiftPhotos';
+import { formatEuro, formatFullDate, interpolate } from '../i18n';
+import { useApp } from '../state/AppContext';
+import { ApplyModal, type ApplyConfirmPayload } from '../components/ApplyModal';
+import { CompanyLogo } from '../components/CompanyLogo';
+import { PrimaryButton } from '../components/PrimaryButton';
+import { SECTOR_ICONS } from '../components/SectorChips';
+import { ShiftTimeline } from '../components/ShiftTimeline';
+import type { RootStackParamList } from '../navigation/types';
+import { theme } from '../theme/tokens';
+import { showAlert, showConfirm } from '../utils/alerts';
+import { hapticSelection, hapticSuccess } from '../utils/haptics';
+import { workerCanApply } from '../utils/profileReady';
+
+export const ShiftDetailScreen: React.FC = () => {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const route = useRoute<RouteProp<RootStackParamList, 'ShiftDetail'>>();
+  const {
+    state,
+    t,
+    toggleSaveShift,
+    applyToShift,
+    updateProfile,
+    confirmShiftAgreement,
+    simulateClientSelected,
+    checkInShift,
+    cancelApplication,
+    openOrCreateShiftThread,
+  } = useApp();
+
+  const [applyOpen, setApplyOpen] = useState(false);
+
+  const shift = useMemo(
+    () => state.shifts.find((s) => s.id === route.params.shiftId),
+    [state.shifts, route.params.shiftId]
+  );
+
+  const existingApplication = useMemo(
+    () =>
+      state.applications.find(
+        (a) => a.shiftId === route.params.shiftId && a.status !== 'cancelled'
+      ),
+    [state.applications, route.params.shiftId]
+  );
+
+  if (!shift) {
+    return (
+      <SafeAreaView style={styles.missingContainer}>
+        <PrimaryButton label={t.common.back} onPress={() => navigation.goBack()} />
+      </SafeAreaView>
+    );
+  }
+
+  const saved = state.savedShiftIds.includes(shift.id);
+  const displayDistance = calculateDistanceKm(
+    state.profile.city,
+    shift.city,
+    shift.distanceKm
+  );
+  const estTotal = shift.hourlyRate * shift.durationHours;
+  const estTravel = displayDistance * 2 * shift.travelAllowancePerKm;
+  const coverSource = shift.customPhotoUri
+    ? { uri: shift.customPhotoUri }
+    : SHIFT_PHOTOS[shift.photoKey];
+
+  const siblingShifts = state.shifts
+    .filter(
+      (item) =>
+        item.companyName === shift.companyName &&
+        item.title.en === shift.title.en &&
+        item.spotsLeft > 0 &&
+        item.dateISO >= toLocalISODate(new Date()) &&
+        !state.applications.some(
+          (application) => application.shiftId === item.id && application.status !== 'cancelled'
+        )
+    )
+    .sort((a, b) => a.dateISO.localeCompare(b.dateISO) || a.startTime.localeCompare(b.startTime));
+  const dateChoices = siblingShifts.some((item) => item.id === shift.id)
+    ? siblingShifts
+    : [shift, ...siblingShifts];
+
+  const handleConfirmApply = (payload: ApplyConfirmPayload) => {
+    if (payload.profilePatch) updateProfile(payload.profilePatch);
+    const created = payload.shiftIds.filter((id, index) =>
+      Boolean(
+        applyToShift(id, payload.note, {
+          activeForHours: payload.activeForHours,
+          idSuffix: String(index),
+        })
+      )
+    );
+    setApplyOpen(false);
+    if (created.length === 0) return;
+
+    showAlert(
+      t.applyModal.successPendingTitle,
+      `${t.applyModal.successPendingBody}\n${t.applyModal.successWindow.replace('{hours}', String(payload.activeForHours))}`
+    );
+  };
+
+  const handleOpenChat = () => {
+    const threadId = openOrCreateShiftThread(shift);
+    navigation.navigate('ChatDetail', { threadId });
+  };
+
+  const handleOpenMaps = () => {
+    const q = encodeURIComponent(`${shift.address}, ${shift.city}, Netherlands`);
+    Linking.openURL(`https://maps.google.com/?q=${q}`).catch(() => {});
+  };
+
+  const handleConfirmDeal = () => {
+    if (!existingApplication) return;
+    hapticSuccess();
+    confirmShiftAgreement(existingApplication.id);
+  };
+
+  const handleCancelOrDecline = () => {
+    if (!existingApplication) return;
+    showConfirm(
+      t.schedule.cancelConfirmTitle,
+      t.schedule.cancelConfirmBody,
+      t.schedule.yesCancel,
+      t.schedule.keepShift,
+      () => cancelApplication(existingApplication.id),
+      true
+    );
+  };
+
+  const isAgreementConfirmed =
+    existingApplication &&
+    (existingApplication.status === 'confirmed' ||
+      existingApplication.status === 'checked_in' ||
+      existingApplication.status === 'submitted' ||
+      existingApplication.status === 'approved' ||
+      existingApplication.status === 'paid');
+
+  return (
+    <View style={styles.root}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollBody}>
+        {/* Full-bleed 16:9 Cover Hero */}
+        <View style={styles.photoHeroWrap}>
+          <Image source={coverSource} style={StyleSheet.absoluteFill} resizeMode="cover" />
+          <LinearGradient
+            colors={['rgba(17, 24, 39, 0.34)', 'transparent', 'rgba(17, 24, 39, 0.34)']}
+            locations={[0, 0.45, 1]}
+            style={StyleSheet.absoluteFill}
+          />
+          <SafeAreaView edges={['top']} style={styles.photoOverlay}>
+            <View style={styles.heroNav}>
+              <Pressable onPress={() => navigation.goBack()} style={styles.circleBtn}>
+                <Ionicons name="arrow-back" size={20} color={theme.colors.ink} />
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  hapticSelection();
+                  toggleSaveShift(shift.id);
+                }}
+                style={styles.circleBtn}
+              >
+                <Ionicons
+                  name={saved ? 'bookmark' : 'bookmark-outline'}
+                  size={20}
+                  color={saved ? theme.colors.primary : theme.colors.ink}
+                />
+              </Pressable>
+            </View>
+
+            <View style={styles.heroBottomRibbon}>
+              <View
+                style={[
+                  styles.photoDutchPill,
+                  shift.dutchRequired ? styles.photoDutchReq : styles.photoDutchFree,
+                ]}
+              >
+                <Text style={styles.photoDutchText}>
+                  {shift.dutchRequired ? t.discover.dutchRequired : t.discover.noDutchRequired}
+                </Text>
+              </View>
+            </View>
+          </SafeAreaView>
+        </View>
+
+        {/* Rounded White Temper Summary Sheet */}
+        <View style={styles.summaryHeader}>
+          <View style={styles.companyRow}>
+            <CompanyLogo
+              name={shift.companyName}
+              initials={shift.companyInitials}
+              color={shift.companyColor}
+              size={46}
+              borderRadius={14}
+              borderWidth={1}
+              borderColor={theme.colors.border}
+            />
+            <View style={styles.companyTextCol}>
+              <Text style={styles.companyName}>{shift.companyName}</Text>
+              <View style={styles.ratingRow}>
+                <Ionicons name="star" size={13} color="#F59E0B" />
+                <Text style={styles.ratingText}>
+                  {shift.companyRating.toFixed(1)} · {t.sectors[shift.sector]}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.rateHeroBox}>
+              <Text style={styles.rateHeroValue}>
+                {formatEuro(shift.hourlyRate)}
+                <Text style={styles.rateHeroUnit}>{t.common.perHour}</Text>
+              </Text>
+              <Text style={styles.rateHeroEst}>~{formatEuro(estTotal)}</Text>
+            </View>
+          </View>
+
+          <Text style={styles.title}>{shift.title[state.language]}</Text>
+          <Text style={styles.summary}>{shift.summary[state.language]}</Text>
+
+          {/* Clean Date, Time & Distance Chips */}
+          <View style={styles.infoChipsWrap}>
+            <View style={styles.chipBox}>
+              <Ionicons name="calendar-outline" size={14} color={theme.colors.primary} />
+              <Text style={styles.chipBoxText}>
+                {formatFullDate(shift.dateISO, state.language)} · {shift.startTime}–{shift.endTime}
+              </Text>
+            </View>
+            <View style={styles.chipBox}>
+              <Ionicons name="time-outline" size={14} color={theme.colors.primary} />
+              <Text style={styles.chipBoxText}>
+                {shift.durationHours}
+                {t.common.hourShort} · {interpolate(t.shiftDetail.breakLabel, { minutes: shift.breakMinutes })}
+              </Text>
+            </View>
+            <View style={styles.chipBox}>
+              <Ionicons name="car-outline" size={14} color={theme.colors.primary} />
+              <Text style={styles.chipBoxText}>
+                {displayDistance.toFixed(1)} {t.common.km} (+{formatEuro(estTravel)})
+              </Text>
+            </View>
+            <View style={styles.chipBox}>
+              <Ionicons name="people-outline" size={14} color={theme.colors.primary} />
+              <Text style={styles.chipBoxText}>
+                {shift.spotsLeft <= 0
+                  ? t.discover.crewSelected
+                  : interpolate(t.shiftDetail.spotsRemaining, { count: shift.spotsLeft })}
+              </Text>
+            </View>
+          </View>
+
+          <Pressable onPress={handleOpenMaps} style={styles.mapsRow}>
+            <Ionicons name="location-outline" size={16} color={theme.colors.primary} />
+            <Text style={styles.mapsAddr} numberOfLines={1}>
+              {shift.address}, {shift.city}
+            </Text>
+            <Text style={styles.mapsLink}>{t.shiftDetail.openMaps} →</Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.cards}>
+          {/* Status Timeline when user has applied */}
+          {existingApplication && existingApplication.status !== 'cancelled' && (
+            <View style={styles.timelineBlock}>
+              <ShiftTimeline
+                status={existingApplication.status}
+                t={t}
+                variant="detailed"
+                workerRating={existingApplication.workerRating}
+              />
+              {existingApplication.status === 'pending' && (
+                <PrimaryButton
+                  label={t.schedule.demoClientSelect}
+                  variant="secondary"
+                  icon="sparkles-outline"
+                  compact
+                  onPress={() => {
+                    hapticSelection();
+                    simulateClientSelected(existingApplication.id);
+                  }}
+                />
+              )}
+              {existingApplication.status === 'confirmed' && (
+                <PrimaryButton
+                  label={t.schedule.checkIn}
+                  icon="log-in-outline"
+                  compact
+                  onPress={() => {
+                    hapticSuccess();
+                    checkInShift(existingApplication.id);
+                  }}
+                />
+              )}
+              {existingApplication.status === 'approved' && (
+                <PrimaryButton
+                  label={t.shiftDetail.goToEarnings}
+                  variant="success"
+                  icon="wallet-outline"
+                  compact
+                  onPress={() => navigation.navigate('MainTabs', { screen: 'Earnings' })}
+                />
+              )}
+            </View>
+          )}
+
+          {/* Card 1: Requirements, Dutch & Dress Code */}
+          <View style={styles.card}>
+            <View style={styles.cardHeader}>
+              <Ionicons name="shield-checkmark-outline" size={18} color={theme.colors.primary} />
+              <Text style={styles.cardTitle}>{t.shiftDetail.requirements}</Text>
+            </View>
+
+            {shift.requirements[state.language].map((req, idx) => (
+              <View key={idx} style={styles.bulletRow}>
+                <Ionicons name="checkmark-circle" size={15} color={theme.colors.primary} />
+                <Text style={styles.bulletText}>{req}</Text>
+              </View>
+            ))}
+
+            <View style={styles.compactFooter}>
+              <Text style={styles.dressCodeLine}>
+                <Text style={styles.dressLabel}>{t.shiftDetail.dressCode}: </Text>
+                {shift.dressCode[state.language]}
+              </Text>
+              <View style={styles.langChips}>
+                {shift.acceptedLanguages.map((code) => (
+                  <View key={code} style={styles.langPill}>
+                    <Text style={styles.langPillText}>{code}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          </View>
+
+          {/* Card 2: Key Tasks & Protection */}
+          <View style={styles.card}>
+            <View style={styles.cardHeader}>
+              <Ionicons name={SECTOR_ICONS[shift.sector]} size={18} color={theme.colors.primary} />
+              <Text style={styles.cardTitle}>{t.shiftDetail.tasks}</Text>
+            </View>
+            {shift.tasks[state.language].map((task, idx) => (
+              <View key={idx} style={styles.bulletRow}>
+                <View style={styles.bulletDot} />
+                <Text style={styles.bulletText}>{task}</Text>
+              </View>
+            ))}
+            <View style={styles.cancelBanner}>
+              <Ionicons name="time-outline" size={15} color={theme.colors.primaryDark} />
+              <Text style={styles.cancelNote}>{t.shiftDetail.cancelPolicy}</Text>
+            </View>
+          </View>
+        </View>
+      </ScrollView>
+
+      {/* Sticky Bottom CTA Bar */}
+      <SafeAreaView edges={['bottom']} style={styles.bottomSafe}>
+        {state.activeRole === 'company' ? (
+          <View style={styles.appliedBar}>
+            <PrimaryButton
+              label={t.common.back}
+              variant="outline"
+              onPress={() => navigation.goBack()}
+              style={styles.mainCta}
+            />
+          </View>
+        ) : !existingApplication && shift.spotsLeft <= 0 ? (
+          <View style={styles.appliedBar}>
+            <View style={styles.fullBanner}>
+              <Ionicons name="people" size={18} color={theme.colors.warning} />
+              <Text style={styles.fullBannerText}>{t.shiftDetail.crewSelectedFull}</Text>
+            </View>
+          </View>
+        ) : !existingApplication ? (
+          <View style={styles.appliedBar}>
+            <PrimaryButton
+              label={t.shiftDetail.applySimple}
+              onPress={() => setApplyOpen(true)}
+              style={styles.mainCta}
+            />
+          </View>
+        ) : existingApplication.status === 'pending' ? (
+          <View style={styles.appliedBar}>
+            <View style={styles.waitingPill}>
+              <Ionicons name="hourglass-outline" size={16} color={theme.colors.primaryDark} />
+              <Text style={styles.waitingText} numberOfLines={1}>
+                {t.shiftDetail.waitingClient}
+              </Text>
+            </View>
+            <PrimaryButton
+              label={t.shiftDetail.cancelApplication}
+              variant="danger"
+              compact
+              onPress={handleCancelOrDecline}
+              style={styles.compactRightBtn}
+            />
+          </View>
+        ) : existingApplication.status === 'selected' ? (
+          <View style={styles.selectedBarWrap}>
+            <View style={styles.selectedPromptRow}>
+              <Ionicons name="sparkles" size={15} color={theme.colors.success} />
+              <Text style={styles.selectedPromptText}>{t.shiftDetail.selectedPrompt}</Text>
+            </View>
+            <View style={styles.appliedBar}>
+              <PrimaryButton
+                label={t.shiftDetail.declineOffer}
+                variant="outline"
+                compact
+                onPress={handleCancelOrDecline}
+                style={styles.declineBtn}
+              />
+              <PrimaryButton
+                label={t.shiftDetail.confirmDealCta}
+                icon="checkmark-circle"
+                compact
+                onPress={handleConfirmDeal}
+                style={styles.confirmBtn}
+              />
+            </View>
+          </View>
+        ) : isAgreementConfirmed ? (
+          <View style={styles.appliedBar}>
+            <PrimaryButton
+              label={t.shiftDetail.messageClient}
+              variant="outline"
+              icon="chatbubble-outline"
+              compact
+              onPress={handleOpenChat}
+              style={styles.chatBtn}
+            />
+            <PrimaryButton
+              label={
+                existingApplication.status === 'approved'
+                  ? t.shiftDetail.goToEarnings
+                  : t.shiftDetail.openSchedule
+              }
+              icon={
+                existingApplication.status === 'approved'
+                  ? 'wallet-outline'
+                  : 'calendar-outline'
+              }
+              compact
+              onPress={() =>
+                navigation.navigate('MainTabs', {
+                  screen: existingApplication.status === 'approved' ? 'Earnings' : 'Schedule',
+                })
+              }
+              style={styles.schedBtn}
+            />
+          </View>
+        ) : null}
+      </SafeAreaView>
+
+      <ApplyModal
+        visible={applyOpen}
+        shift={shift}
+        siblingShifts={dateChoices}
+        profile={state.profile}
+        needsProfile={!workerCanApply(state.profile)}
+        language={state.language}
+        t={t}
+        onClose={() => setApplyOpen(false)}
+        onConfirm={handleConfirmApply}
+      />
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: theme.colors.background,
+  },
+  missingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: 24,
+  },
+  scrollBody: {
+    paddingBottom: 24,
+  },
+  photoHeroWrap: {
+    width: '100%',
+    aspectRatio: 16 / 9,
+    minHeight: 230,
+    position: 'relative',
+    overflow: 'hidden',
+    backgroundColor: theme.colors.mutedSurface,
+  },
+  photoOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 28,
+    justifyContent: 'space-between',
+  },
+  heroNav: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  circleBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.94)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...theme.shadow.soft,
+  },
+  heroBottomRibbon: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'flex-end',
+  },
+  photoDutchPill: {
+    borderRadius: theme.radius.pill,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+  },
+  photoDutchReq: {
+    backgroundColor: 'rgba(180, 83, 9, 0.92)',
+  },
+  photoDutchFree: {
+    backgroundColor: 'rgba(13, 138, 78, 0.92)',
+  },
+  photoDutchText: {
+    color: theme.colors.white,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  summaryHeader: {
+    backgroundColor: theme.colors.surface,
+    marginTop: -18,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 18,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+  },
+  companyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 14,
+  },
+  companyTextCol: {
+    flex: 1,
+  },
+  companyName: {
+    color: theme.colors.ink,
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  ratingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 2,
+  },
+  ratingText: {
+    color: theme.colors.inkSecondary,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  rateHeroBox: {
+    alignItems: 'flex-end',
+  },
+  rateHeroValue: {
+    fontSize: 26,
+    fontWeight: '900',
+    color: theme.colors.ink,
+    letterSpacing: -0.7,
+  },
+  rateHeroUnit: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: theme.colors.primary,
+  },
+  rateHeroEst: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: theme.colors.inkSecondary,
+  },
+  title: {
+    color: theme.colors.ink,
+    fontSize: 23,
+    fontWeight: '900',
+    letterSpacing: -0.6,
+    lineHeight: 28,
+  },
+  summary: {
+    color: theme.colors.inkSecondary,
+    fontSize: 14,
+    lineHeight: 20,
+    marginTop: 6,
+  },
+  infoChipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 14,
+  },
+  chipBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: theme.colors.background,
+    borderRadius: 11,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+  },
+  chipBoxText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: theme.colors.inkNav,
+  },
+  mapsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: theme.colors.secondarySurface,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginTop: 12,
+  },
+  mapsAddr: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '700',
+    color: theme.colors.ink,
+  },
+  mapsLink: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: theme.colors.primary,
+  },
+  cards: {
+    padding: 16,
+    gap: 14,
+  },
+  timelineBlock: {
+    gap: 10,
+  },
+  card: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.card,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    padding: 18,
+    ...theme.shadow.card,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 12,
+  },
+  cardTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: theme.colors.ink,
+  },
+  bulletRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 9,
+    marginBottom: 8,
+  },
+  bulletDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: theme.colors.primary,
+    marginTop: 7,
+  },
+  bulletText: {
+    flex: 1,
+    fontSize: 14,
+    lineHeight: 20,
+    color: theme.colors.inkNav,
+    fontWeight: '500',
+  },
+  compactFooter: {
+    marginTop: 8,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.mutedSurface,
+    gap: 8,
+  },
+  dressCodeLine: {
+    fontSize: 13,
+    color: theme.colors.inkSecondary,
+    lineHeight: 18,
+  },
+  dressLabel: {
+    fontWeight: '800',
+    color: theme.colors.ink,
+  },
+  langChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  langPill: {
+    backgroundColor: theme.colors.secondarySurface,
+    borderRadius: 8,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
+  langPillText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: theme.colors.primaryDark,
+  },
+  cancelBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    marginTop: 8,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.mutedSurface,
+  },
+  cancelNote: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    color: theme.colors.inkSecondary,
+  },
+  bottomSafe: {
+    backgroundColor: theme.colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.border,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 6,
+  },
+  appliedBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  mainCta: {
+    flex: 1,
+  },
+  fullBanner: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: theme.colors.warningBg,
+    borderWidth: 1,
+    borderColor: theme.colors.warningBorder,
+    borderRadius: theme.radius.button,
+    paddingVertical: 13,
+  },
+  fullBannerText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: theme.colors.warning,
+  },
+  waitingPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    backgroundColor: theme.colors.secondarySurface,
+    borderWidth: 1,
+    borderColor: theme.colors.primaryBorder,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+  },
+  waitingText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '800',
+    color: theme.colors.primaryDark,
+  },
+  compactRightBtn: {
+    paddingHorizontal: 16,
+  },
+  selectedBarWrap: {
+    gap: 8,
+  },
+  selectedPromptRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: theme.colors.successBg,
+    borderRadius: 10,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+  },
+  selectedPromptText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: theme.colors.success,
+  },
+  declineBtn: {
+    flex: 1,
+  },
+  confirmBtn: {
+    flex: 2,
+  },
+  chatBtn: {
+    flex: 1,
+  },
+  schedBtn: {
+    flex: 1.5,
+  },
+});

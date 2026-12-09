@@ -1,0 +1,87 @@
+name: Build ExtraShift iOS IPA (Sideloadly)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-unsigned-ipa:
+    name: Build Unsigned iOS IPA
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck and verify app
+        run: |
+          npm run typecheck
+          npm run verify
+
+      - name: Prebuild iOS native project (unsigned mode)
+        env:
+          UNSIGNED_IOS_BUILD: '1'
+          EXPO_NO_TELEMETRY: '1'
+        run: npx expo prebuild --platform ios --clean --non-interactive
+
+      - name: Install CocoaPods dependencies
+        run: |
+          cd ios
+          pod install
+
+      - name: Build unsigned Release app bundle
+        run: |
+          cd ios
+          WORKSPACE="$(find . -maxdepth 1 -name '*.xcworkspace' -print -quit)"
+          test -n "$WORKSPACE"
+          SCHEME="$(basename "$WORKSPACE" .xcworkspace)"
+          echo "Building workspace=$WORKSPACE scheme=$SCHEME"
+          xcodebuild \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            build
+
+      - name: Package and verify unsigned IPA
+        run: |
+          APP_PATH="$(find ios/build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' -print -quit)"
+          test -n "$APP_PATH"
+          echo "Found app bundle: $APP_PATH"
+          if [ ! -f "$APP_PATH/main.jsbundle" ]; then
+            echo "ERROR: main.jsbundle missing inside $APP_PATH"
+            ls -la "$APP_PATH"
+            exit 1
+          fi
+          rm -rf Payload ExtraShift-unsigned.ipa
+          mkdir -p Payload
+          cp -a "$APP_PATH" Payload/
+          zip -ry ExtraShift-unsigned.ipa Payload
+          rm -rf Payload
+          ls -lh ExtraShift-unsigned.ipa
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ExtraShift-unsigned-ipa
+          path: ExtraShift-unsigned.ipa
+          retention-days: 30
+          if-no-files-found: error
