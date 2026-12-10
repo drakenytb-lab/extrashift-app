@@ -19,6 +19,9 @@ import {
   TEST_COMPANY_ACCOUNTS,
   TEST_WORKER_ACCOUNTS,
 } from '../data/testAccounts';
+import { readWebEntry } from '../lib/deviceLanguage';
+import { isDemoMode } from '../lib/supabaseClient';
+import { remoteSignIn, remoteSignUp } from '../services/sync';
 import { interpolate } from '../i18n';
 import { useApp } from '../state/AppContext';
 import { CompanyLogo } from '../components/CompanyLogo';
@@ -63,15 +66,25 @@ export const WelcomeAuthScreen: React.FC = () => {
     completeOnboarding,
     updateCompanyProfile,
     registerWorkerAccount,
+    signUpLocal,
+    signInLocal,
+    refreshRemote,
   } = useApp();
 
-  const [view, setView] = useState<AuthView>('landing');
-  const [authRole, setAuthRole] = useState<UserRole>('worker');
-  const [authMode, setAuthMode] = useState<AuthMode>('signup');
+  const employerEntry = readWebEntry().portal === 'employer';
+  const [view, setView] = useState<AuthView>(employerEntry ? 'email' : 'landing');
+  const [authRole, setAuthRole] = useState<UserRole>(employerEntry ? 'company' : 'worker');
+  const [authMode, setAuthMode] = useState<AuthMode>(employerEntry ? 'signup' : 'signup');
   const [langModalOpen, setLangModalOpen] = useState(false);
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [companyName, setCompanyName] = useState('');
+  const [companyCity, setCompanyCity] = useState('Rotterdam');
+  const [kvkNumber, setKvkNumber] = useState('');
+  const [fullName, setFullName] = useState('');
   const [code, setCode] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [busy, setBusy] = useState(false);
 
   const openAuth = (role: UserRole, mode: AuthMode) => {
     hapticSelection();
@@ -87,11 +100,129 @@ export const WelcomeAuthScreen: React.FC = () => {
     setView('landing');
   };
 
-  const handleEmailContinue = () => {
+  const handleEmailContinue = async () => {
     const cleanEmail = email.trim().toLowerCase();
     if (!isEmail(cleanEmail)) {
       hapticError();
       setErrorMsg(t.welcomeAuth.errorEmail);
+      return;
+    }
+
+    if (!isDemoMode) {
+      if (password.trim().length < 6) {
+        hapticError();
+        setErrorMsg(t.market.passwordTooShort);
+        return;
+      }
+      if (authRole === 'company' && authMode === 'signup' && companyName.trim().length < 2) {
+        hapticError();
+        setErrorMsg(t.welcomeAuth.errorSignupFields);
+        return;
+      }
+      setBusy(true);
+      const result =
+        authMode === 'signup'
+          ? await remoteSignUp({
+              email: cleanEmail,
+              password: password.trim(),
+              role: authRole === 'company' ? 'employer' : 'worker',
+              fullName: fullName.trim(),
+              companyName: companyName.trim(),
+              city: companyCity.trim(),
+              kvkNumber: kvkNumber.trim(),
+            })
+          : await remoteSignIn(cleanEmail, password.trim());
+      setBusy(false);
+      if (!result.ok) {
+        hapticError();
+        setErrorMsg(result.message);
+        return;
+      }
+      if ('needsEmailConfirm' in result && result.needsEmailConfirm) {
+        setErrorMsg(t.market.checkEmail);
+        return;
+      }
+      hapticSuccess();
+      if (authRole === 'company') {
+        updateCompanyProfile({
+          companyName: companyName.trim() || state.companyProfile.companyName,
+          city: companyCity.trim() || state.companyProfile.city,
+          address: companyCity.trim(),
+          kvkNumber: kvkNumber.trim(),
+          email: cleanEmail,
+        });
+        completeOnboarding({}, 'company', { sessionEmail: cleanEmail });
+      } else {
+        finishWorker(cleanEmail);
+      }
+      await refreshRemote();
+      return;
+    }
+
+    if (authRole === 'company' && authMode === 'signup') {
+      if (companyName.trim().length < 2 || companyCity.trim().length < 2) {
+        hapticError();
+        setErrorMsg(t.welcomeAuth.errorSignupFields);
+        return;
+      }
+      if (password.trim().length < 6) {
+        hapticError();
+        setErrorMsg(t.market.passwordTooShort);
+        return;
+      }
+      const ok = signUpLocal({
+        email: cleanEmail,
+        password: password.trim(),
+        role: 'company',
+        companyName: companyName.trim(),
+        city: companyCity.trim(),
+        address: companyCity.trim(),
+        kvkNumber: kvkNumber.trim(),
+      });
+      if (!ok) {
+        hapticError();
+        setErrorMsg(t.market.accountExists);
+        return;
+      }
+      hapticSuccess();
+      return;
+    }
+
+    if (authRole === 'worker' && authMode === 'signup') {
+      if (password.trim().length < 6) {
+        hapticError();
+        setErrorMsg(t.market.passwordTooShort);
+        return;
+      }
+      const ok = signUpLocal({
+        email: cleanEmail,
+        password: password.trim(),
+        role: 'worker',
+        fullName: fullName.trim() || cleanEmail.split('@')[0],
+        city: 'Rotterdam',
+        languagesSpoken: ['English'],
+      });
+      if (!ok) {
+        hapticError();
+        setErrorMsg(t.market.accountExists);
+        return;
+      }
+      hapticSuccess();
+      return;
+    }
+
+    if (password.trim().length > 0) {
+      if (password.trim().length < 6) {
+        hapticError();
+        setErrorMsg(t.market.passwordTooShort);
+        return;
+      }
+      if (!signInLocal(cleanEmail, password.trim())) {
+        hapticError();
+        setErrorMsg(t.market.wrongPassword);
+        return;
+      }
+      hapticSuccess();
       return;
     }
 
@@ -106,7 +237,8 @@ export const WelcomeAuthScreen: React.FC = () => {
         findDemoWorker(cleanEmail) ||
         (state.registeredWorkers ?? []).some(
           (account) => account.email.toLowerCase() === cleanEmail
-        );
+        ) ||
+        (state.localAccounts ?? []).some((account) => account.email === cleanEmail);
       if (!known) {
         hapticError();
         setErrorMsg(t.welcomeAuth.errorInvalidWorker);
@@ -213,7 +345,9 @@ export const WelcomeAuthScreen: React.FC = () => {
     view === 'code'
       ? t.welcomeAuth.codeTitle
       : authRole === 'company'
-        ? t.welcomeAuth.companyLoginTitle
+        ? authMode === 'signup'
+          ? t.market.createCompany
+          : t.welcomeAuth.companyLoginTitle
         : authMode === 'login'
           ? t.welcomeAuth.workerLoginTitle
           : t.welcomeAuth.workerSignupTitle;
@@ -360,6 +494,47 @@ export const WelcomeAuthScreen: React.FC = () => {
             <View style={styles.formCard}>
               {view === 'email' ? (
                 <View style={styles.fieldGroupLast}>
+                  {authRole === 'company' && authMode === 'signup' ? (
+                    <>
+                      <Text style={styles.fieldLabel}>{t.welcomeAuth.companyNameLabel}</Text>
+                      <TextInput
+                        value={companyName}
+                        onChangeText={setCompanyName}
+                        placeholder={t.welcomeAuth.companyNamePlaceholder}
+                        placeholderTextColor={theme.colors.inkMuted}
+                        style={styles.input}
+                      />
+                      <Text style={styles.fieldLabel}>{t.welcomeAuth.cityLabel}</Text>
+                      <TextInput
+                        value={companyCity}
+                        onChangeText={setCompanyCity}
+                        placeholder="Rotterdam"
+                        placeholderTextColor={theme.colors.inkMuted}
+                        style={styles.input}
+                      />
+                      <Text style={styles.fieldLabel}>{t.market.kvkOptional}</Text>
+                      <TextInput
+                        value={kvkNumber}
+                        onChangeText={setKvkNumber}
+                        placeholder="12345678"
+                        placeholderTextColor={theme.colors.inkMuted}
+                        keyboardType="number-pad"
+                        style={styles.input}
+                      />
+                    </>
+                  ) : null}
+                  {authRole === 'worker' && authMode === 'signup' ? (
+                    <>
+                      <Text style={styles.fieldLabel}>{t.welcomeAuth.fullNameLabel}</Text>
+                      <TextInput
+                        value={fullName}
+                        onChangeText={setFullName}
+                        placeholder={t.onboarding.fullNamePlaceholder}
+                        placeholderTextColor={theme.colors.inkMuted}
+                        style={styles.input}
+                      />
+                    </>
+                  ) : null}
                   <Text style={styles.fieldLabel}>{t.welcomeAuth.emailLabel}</Text>
                   <TextInput
                     value={email}
@@ -379,10 +554,36 @@ export const WelcomeAuthScreen: React.FC = () => {
                     autoComplete="email"
                     style={styles.input}
                   />
-                  {authRole === 'worker' ? (
+                  <Text style={styles.fieldLabel}>{t.welcomeAuth.passwordLabel}</Text>
+                  <TextInput
+                    value={password}
+                    onChangeText={(txt) => {
+                      setErrorMsg('');
+                      setPassword(txt);
+                    }}
+                    placeholder={t.welcomeAuth.passwordPlaceholder}
+                    placeholderTextColor={theme.colors.inkMuted}
+                    secureTextEntry
+                    autoCapitalize="none"
+                    style={styles.input}
+                  />
+                  <Pressable
+                    onPress={() => {
+                      setErrorMsg('');
+                      setAuthMode(authMode === 'login' ? 'signup' : 'login');
+                    }}
+                    style={styles.hintRow}
+                  >
+                    <Text style={styles.hint}>
+                      {authMode === 'login'
+                        ? t.welcomeAuth.switchToSignupPrompt
+                        : t.welcomeAuth.switchToLoginPrompt}
+                    </Text>
+                  </Pressable>
+                  {isDemoMode ? (
                     <View style={styles.hintRow}>
-                      <Ionicons name="shield-checkmark-outline" size={15} color={theme.colors.primary} />
-                      <Text style={styles.hint}>{t.welcomeAuth.emailStepHint}</Text>
+                      <Ionicons name="information-circle-outline" size={15} color={theme.colors.primary} />
+                      <Text style={styles.hint}>{t.market.demoBannerBody}</Text>
                     </View>
                   ) : null}
                 </View>
@@ -444,7 +645,13 @@ export const WelcomeAuthScreen: React.FC = () => {
                 style={styles.primaryBtnInner}
               >
                 <Text style={styles.primaryBtnText}>
-                  {view === 'email' ? t.welcomeAuth.sendCode : t.welcomeAuth.loginBtn}
+                  {busy
+                    ? t.common.loading
+                    : view === 'email'
+                      ? authMode === 'signup'
+                        ? t.welcomeAuth.signupBtn
+                        : t.welcomeAuth.loginBtn
+                      : t.welcomeAuth.loginBtn}
                 </Text>
               </LinearGradient>
             </Pressable>
@@ -785,6 +992,7 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.inkNav,
     marginBottom: 8,
+    marginTop: 12,
   },
   input: {
     backgroundColor: theme.colors.formSurface,
@@ -796,6 +1004,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: 'PlusJakartaSans_600SemiBold',
     color: theme.colors.ink,
+    marginBottom: 2,
   },
   codeInput: {
     backgroundColor: theme.colors.formSurface,

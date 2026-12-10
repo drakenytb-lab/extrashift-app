@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy — Extra Shift</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/site.css" />
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/">Extra <span>Shift</span></a>
+    <button type="button" class="lang" id="lang-toggle">EN</button>
+  </header>
+  <main>
+    <div class="draft">
+      <strong data-en="DRAFT — to be reviewed before publication." data-nl="CONCEPT — nog te controleren vóór publicatie.">DRAFT — to be reviewed before publication.</strong>
+      <p data-en="This page is a placeholder privacy notice, not a finished AVG/GDPR document." data-nl="Deze pagina is een placeholder privacyverklaring, geen afgerond AVG-document.">This page is a placeholder privacy notice, not a finished AVG/GDPR document.</p>
+    </div>
+    <h1 data-en="Privacy" data-nl="Privacy">Privacy</h1>
+    <p class="lead" data-en="Without Supabase keys the app runs in demo mode. Accounts, shifts and applications then stay in this browser only. They are not sent to Extra Shift." data-nl="Zonder Supabase-sleutels draait de app in demomodus. Accounts, shifts en aanmeldingen blijven dan alleen in deze browser. Ze gaan niet naar Extra Shift.">Without Supabase keys the app runs in demo mode. Accounts, shifts and applications then stay in this browser only. They are not sent to Extra Shift.</p>
+    <p data-en="When a Supabase project is connected, email, company profile, shifts and applications are stored there so companies and workers can sign in. We do not sell that data. A full privacy notice, including retention and your rights, still has to be written and reviewed." data-nl="Als een Supabase-project is gekoppeld, slaan we daar e-mail, bedrijfsprofiel, shifts en aanmeldingen op zodat bedrijven en workers kunnen inloggen. We verkopen die gegevens niet. Een volledige privacyverklaring, inclusief bewaartermijnen en je rechten, moet nog worden geschreven en gecontroleerd.">When a Supabase project is connected, email, company profile, shifts and applications are stored there so companies and workers can sign in. We do not sell that data. A full privacy notice, including retention and your rights, still has to be written and reviewed.</p>
+    <p><a href="/terms.html" data-en="Terms" data-nl="Voorwaarden">Terms</a> · <a href="/">Home</a></p>
+  </main>
+  <script>
+    const key = 'extrashift_public_lang';
+    let lang = localStorage.getItem(key) === 'nl' ? 'nl' : (localStorage.getItem(key) === 'en' ? 'en' : ((navigator.language || '').toLowerCase().startsWith('nl') ? 'nl' : 'en'));
+    const toggle = document.getElementById('lang-toggle');
+    function apply() {
+      document.documentElement.lang = lang;
+      toggle.textContent = lang === 'nl' ? 'EN' : 'NL';
+      document.querySelectorAll('[data-en]').forEach((node) => {
+        node.textContent = node.getAttribute(lang === 'nl' ? 'data-nl' : 'data-en');
+      });
+    }
+    toggle.addEventListener('click', () => {
+      lang = lang === 'nl' ? 'en' : 'nl';
+      localStorage.setItem(key, lang);
+      apply();
+    });
+    apply();
+  </script>
+</body>
+</html>

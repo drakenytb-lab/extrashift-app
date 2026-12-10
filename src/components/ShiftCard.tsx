@@ -3,11 +3,14 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { SHIFT_PHOTOS } from '../data/shiftPhotos';
+import { toLocalISODate } from '../data/seedShifts';
+import { estimateNetHourly } from '../config/wage';
 import { formatEuro, formatShortDate, type TranslationSchema } from '../i18n';
 import { theme } from '../theme/tokens';
-import type { LanguageCode, Shift, ShiftApplicationStatus } from '../types';
+import type { LanguageCode, Shift, ShiftApplication, ShiftApplicationStatus } from '../types';
 import { hapticSelection } from '../utils/haptics';
 import { CompanyLogo } from './CompanyLogo';
+import { LiveMark } from './LiveMark';
 
 interface ShiftCardProps {
   shift: Shift;
@@ -15,7 +18,9 @@ interface ShiftCardProps {
   t: TranslationSchema;
   saved: boolean;
   applicationStatus?: ShiftApplicationStatus;
+  applicationOutcome?: ShiftApplication['outcome'];
   distanceKmOverride?: number;
+  hideDistance?: boolean;
   onPress: () => void;
   onToggleSave: () => void;
 }
@@ -26,12 +31,16 @@ export const ShiftCard: React.FC<ShiftCardProps> = ({
   t,
   saved,
   applicationStatus,
+  applicationOutcome,
   distanceKmOverride,
+  hideDistance = false,
   onPress,
   onToggleSave,
 }) => {
   const estTotal = Math.round(shift.hourlyRate * shift.durationHours);
+  const netHourly = estimateNetHourly(shift.hourlyRate);
   const displayDist = (distanceKmOverride ?? shift.distanceKm).toFixed(1);
+  const isLive = Boolean(shift.urgent) && shift.dateISO === toLocalISODate(new Date());
   const spotsFilled = shift.spotsLeft <= 0;
   const spotsLabel = spotsFilled
     ? t.discover.crewSelected
@@ -48,11 +57,23 @@ export const ShiftCard: React.FC<ShiftCardProps> = ({
     ? { uri: shift.customPhotoUri }
     : SHIFT_PHOTOS[shift.photoKey];
 
-  const statusConfig =
-    applicationStatus && applicationStatus !== 'cancelled'
+  const statusConfig = applicationOutcome
+    ? {
+        label:
+          applicationOutcome === 'rejected'
+            ? t.market.statusDeclined
+            : applicationOutcome === 'no_show'
+              ? t.market.statusNoShow
+              : t.market.statusCompleted,
+        bg: applicationOutcome === 'completed' ? theme.colors.successBg : theme.colors.dangerBg,
+        border:
+          applicationOutcome === 'completed' ? theme.colors.successBorder : theme.colors.dangerBorder,
+        textColor: applicationOutcome === 'completed' ? theme.colors.success : theme.colors.danger,
+      }
+    : applicationStatus && applicationStatus !== 'cancelled'
       ? applicationStatus === 'selected'
         ? {
-            label: t.discover.selectedByClient,
+            label: t.market.statusAccepted,
             bg: theme.colors.successBg,
             border: theme.colors.successBorder,
             textColor: theme.colors.success,
@@ -102,6 +123,8 @@ export const ShiftCard: React.FC<ShiftCardProps> = ({
                   {statusConfig.label}
                 </Text>
               </View>
+            ) : isLive ? (
+              <LiveMark label={t.market.liveWord} />
             ) : (
               <View style={styles.sectorGlassPill}>
                 <Text style={styles.sectorGlassText}>{t.sectors[shift.sector]}</Text>
@@ -151,9 +174,14 @@ export const ShiftCard: React.FC<ShiftCardProps> = ({
           </View>
 
           <View style={styles.rateCol}>
-            <Text style={styles.rateValue}>
-              {formatEuro(shift.hourlyRate)}
-              <Text style={styles.rateUnit}>{t.common.perHour}</Text>
+            <Text style={styles.rateValue}>{formatEuro(shift.hourlyRate)}</Text>
+            <Text style={styles.rateUnit}>
+              {t.market.grossLabel}
+              {t.common.perHour}
+            </Text>
+            <Text style={styles.netValue}>{formatEuro(netHourly)}</Text>
+            <Text style={styles.estimateTag}>
+              {t.market.estimateLabel} · {t.market.netPerHour}
             </Text>
             <Text style={styles.estTotalText}>~€{estTotal}</Text>
           </View>
@@ -176,7 +204,7 @@ export const ShiftCard: React.FC<ShiftCardProps> = ({
           <View style={styles.infoChip}>
             <Ionicons name="location-outline" size={13} color={theme.colors.primary} />
             <Text style={styles.infoChipText} numberOfLines={1}>
-              {shift.city} · {displayDist} {t.common.km}
+              {hideDistance ? shift.city : `${shift.city} · ${displayDist} ${t.common.km}`}
             </Text>
           </View>
         </View>
@@ -324,15 +352,31 @@ const styles = StyleSheet.create({
     paddingLeft: 4,
   },
   rateValue: {
-    fontSize: 22,
+    fontSize: 28,
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
-    letterSpacing: -0.6,
+    letterSpacing: -1,
+    fontVariant: ['tabular-nums'],
   },
   rateUnit: {
-    fontSize: 12,
+    fontSize: 11,
     fontFamily: 'PlusJakartaSans_700Bold',
+    color: theme.colors.inkMuted,
+    textAlign: 'right',
+  },
+  netValue: {
+    marginTop: 4,
+    fontSize: 16,
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.primary,
+    letterSpacing: -0.4,
+    fontVariant: ['tabular-nums'],
+  },
+  estimateTag: {
+    fontSize: 10,
+    fontFamily: 'PlusJakartaSans_700Bold',
+    color: theme.colors.inkMuted,
+    textAlign: 'right',
   },
   estTotalText: {
     fontSize: 12,

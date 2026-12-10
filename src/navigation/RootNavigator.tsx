@@ -64,7 +64,7 @@ const MainTabs: React.FC = () => {
         name="Shifts"
         component={ShiftsHomeScreen}
         options={{
-          tabBarLabel: 'Shifts',
+          tabBarLabel: t.tabs.schedule,
           tabBarBadge: activeShiftCount > 0 ? activeShiftCount : undefined,
           tabBarBadgeStyle: { backgroundColor: theme.colors.primary, fontSize: 10 },
         }}
@@ -72,12 +72,12 @@ const MainTabs: React.FC = () => {
       <WorkerTab.Screen
         name="Money"
         component={EarningsScreen}
-        options={{ tabBarLabel: 'Money 🤑' }}
+        options={{ tabBarLabel: t.tabs.money }}
       />
       <WorkerTab.Screen
         name="Profile"
         component={ProfileScreen}
-        options={{ tabBarLabel: 'Profile' }}
+        options={{ tabBarLabel: t.tabs.account }}
       />
     </WorkerTab.Navigator>
   );

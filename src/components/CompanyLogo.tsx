@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Image, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { theme } from '../theme/tokens';
 
 interface CompanyLogoProps {
@@ -11,6 +11,7 @@ interface CompanyLogoProps {
   borderColor?: string;
   borderWidth?: number;
   style?: StyleProp<ViewStyle>;
+  logoUri?: string;
 }
 
 /** Our own placeholder badge: company initials on a soft brand tint. */
@@ -22,6 +23,7 @@ export const CompanyLogo: React.FC<CompanyLogoProps> = ({
   borderColor = theme.colors.border,
   borderWidth = 1,
   style,
+  logoUri,
 }) => {
   const text = (initials || name.trim().slice(0, 2)).slice(0, 2).toUpperCase();
   return (
@@ -32,7 +34,11 @@ export const CompanyLogo: React.FC<CompanyLogoProps> = ({
         style,
       ]}
     >
-      <Text style={[styles.text, { fontSize: Math.max(11, size * 0.34) }]}>{text}</Text>
+      {logoUri ? (
+        <Image source={{ uri: logoUri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+      ) : (
+        <Text style={[styles.text, { fontSize: Math.max(11, size * 0.34) }]}>{text}</Text>
+      )}
     </View>
   );
 };

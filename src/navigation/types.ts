@@ -1,4 +1,4 @@
-export type ShiftsSegment = 'find' | 'booked';
+export type ShiftsSegment = 'find' | 'live' | 'booked';
 
 export type MainTabParamList = {
   Shifts: { segment?: ShiftsSegment } | undefined;

@@ -12,6 +12,8 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { brandConfig } from '../../config/brand';
+import { PLACEMENT_FEE_EUR } from '../../config/pricing';
+import { companyOwnsShift } from '../../lib/ownership';
 import { formatEuro, interpolate } from '../../i18n';
 import { useApp } from '../../state/AppContext';
 import { EmptyState } from '../../components/EmptyState';
@@ -33,6 +35,7 @@ export const CompanyApplicantsScreen: React.FC = () => {
     reviewCompanyApplicant,
     approveCompanyTimesheet,
     openOrCreateApplicantThread,
+    settleApplicant,
   } = useApp();
 
   const [tab, setTab] = useState<ApplicantTab>('new');
@@ -44,25 +47,38 @@ export const CompanyApplicantsScreen: React.FC = () => {
     [state.shifts]
   );
 
+  const ownedApplicants = useMemo(
+    () =>
+      state.companyApplicants.filter((applicant) => {
+        const shift = state.shifts.find((item) => item.id === applicant.shiftId);
+        return shift ? companyOwnsShift(shift, state) : false;
+      }),
+    [state.companyApplicants, state.shifts, state.sessionEmail, state.localAccounts]
+  );
+
   const newApplicants = useMemo(
-    () => state.companyApplicants.filter((a) => a.status === 'pending'),
-    [state.companyApplicants]
+    () => ownedApplicants.filter((a) => a.status === 'pending'),
+    [ownedApplicants]
   );
 
   const crewApplicants = useMemo(
     () =>
-      state.companyApplicants.filter(
-        (a) => a.status === 'accepted' || a.status === 'checked_in'
+      ownedApplicants.filter(
+        (a) =>
+          a.status === 'accepted' ||
+          a.status === 'checked_in' ||
+          a.status === 'completed' ||
+          a.status === 'no_show'
       ),
-    [state.companyApplicants]
+    [ownedApplicants]
   );
 
   const hoursApplicants = useMemo(
     () =>
-      state.companyApplicants.filter(
+      ownedApplicants.filter(
         (a) => a.status === 'hours_submitted' || a.status === 'hours_approved'
       ),
-    [state.companyApplicants]
+    [ownedApplicants]
   );
 
   const activeList =
@@ -194,17 +210,35 @@ export const CompanyApplicantsScreen: React.FC = () => {
         {(item.status === 'accepted' || item.status === 'checked_in') && (
           <View style={styles.actionsRow}>
             <PrimaryButton
-              label={t.companyApplicants.messageFlexer}
-              variant="secondary"
-              icon="chatbubble-outline"
+              label={t.market.markNoShow}
+              variant="danger"
               compact
               onPress={() => {
-                const threadId = openOrCreateApplicantThread(item);
-                stackNav.navigate('ChatDetail', { threadId });
+                hapticSelection();
+                settleApplicant(item.id, 'no_show');
+              }}
+              style={styles.flex1}
+            />
+            <PrimaryButton
+              label={t.market.markCompleted}
+              icon="checkmark"
+              compact
+              onPress={() => {
+                hapticSuccess();
+                settleApplicant(item.id, 'completed');
               }}
               style={styles.flex1}
             />
           </View>
+        )}
+
+        {item.status === 'no_show' && (
+          <Text style={styles.noteText}>{t.market.noShowNote}</Text>
+        )}
+        {item.status === 'completed' && (
+          <Text style={styles.noteText}>
+            {interpolate(t.market.completedNote, { fee: PLACEMENT_FEE_EUR })}
+          </Text>
         )}
 
         {(isHoursSubmitted || isHoursApproved) && (

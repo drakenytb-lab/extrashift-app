@@ -1,14 +1,26 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { brandConfig } from '../config/brand';
+import { meetsMinimumWage } from '../config/wage';
 import { createSeedData, DEFAULT_FILTERS, toLocalISODate } from '../data/seedShifts';
 import { SECTOR_DEFAULT_PHOTO } from '../data/shiftPhotos';
 import { getTranslations, type TranslationSchema } from '../i18n';
+import { detectDefaultWorkerLanguage, readWebEntry } from '../lib/deviceLanguage';
+import { supabase } from '../lib/supabaseClient';
+import { workerSeesApplication } from '../lib/ownership';
+import {
+  pullMarketplace,
+  pushApplication,
+  pushApplicationStatus,
+  pushCompany,
+  pushShift,
+} from '../services/sync';
 import type {
   AppState,
   CompanyApplicant,
   CompanyProfile,
   LanguageCode,
+  LocalAccount,
   NewShiftDraft,
   PayoutRecord,
   RegisteredWorkerAccount,
@@ -30,13 +42,20 @@ interface AppContextValue {
   completeOnboarding: (
     updates: Partial<WorkerProfile>,
     role?: UserRole,
-    options?: { freshWorker?: boolean }
+    options?: { freshWorker?: boolean; sessionEmail?: string }
   ) => void;
   updateProfile: (updates: Partial<WorkerProfile>) => void;
   updateCompanyProfile: (updates: Partial<CompanyProfile>) => void;
   updateCompanyCoverPhoto: (uri: string | undefined) => void;
   registerWorkerAccount: (account: RegisteredWorkerAccount) => void;
+  signUpLocal: (account: LocalAccount) => boolean;
+  signInLocal: (email: string, password: string) => boolean;
   logout: () => void;
+  toggleSpokenLanguage: (language: string) => void;
+  raiseLivePay: (shiftId: string, nextRate: number) => boolean;
+  setShiftUrgent: (shiftId: string, urgent: boolean) => void;
+  settleApplicant: (applicantId: string, outcome: 'completed' | 'no_show') => void;
+  refreshRemote: () => Promise<void>;
   toggleCertificate: (cert: string) => void;
   toggleSaveShift: (shiftId: string) => void;
   applyToShift: (
@@ -57,7 +76,7 @@ interface AppContextValue {
   ) => void;
   demoApproveHours: (applicationId: string) => void;
   requestDirectPay: () => PayoutRecord | null;
-  publishCompanyShift: (draft: NewShiftDraft) => Shift;
+  publishCompanyShift: (draft: NewShiftDraft) => Shift | null;
   reviewCompanyApplicant: (applicantId: string, decision: 'accepted' | 'declined') => void;
   approveCompanyTimesheet: (applicantId: string, companyRating: number) => void;
   openOrCreateApplicantThread: (applicant: CompanyApplicant) => string;
@@ -71,6 +90,71 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
 
+function initialsFrom(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  return (name.trim().slice(0, 2) || 'ES').toUpperCase();
+}
+
+function withAccount(prev: AppState, account: LocalAccount): AppState {
+  const email = account.email.trim().toLowerCase();
+  const next: AppState = {
+    ...prev,
+    onboardingComplete: true,
+    activeRole: account.role,
+    sessionEmail: email,
+  };
+  if (account.role === 'company') {
+    const companyName = account.companyName?.trim() || prev.companyProfile.companyName;
+    return {
+      ...next,
+      companyProfile: {
+        ...prev.companyProfile,
+        companyName,
+        initials: initialsFrom(companyName),
+        city: account.city || prev.companyProfile.city,
+        address: account.address || account.city || prev.companyProfile.address,
+        kvkNumber: account.kvkNumber || '',
+        email,
+        logoUri: account.logoUri,
+        monthlySpend: 0,
+        hoursFilled: 0,
+        avgHourlyRate: 0,
+        rating: 0,
+        reviewCount: 0,
+      },
+    };
+  }
+  return {
+    ...next,
+    profile: {
+      ...prev.profile,
+      fullName: account.fullName || '',
+      city: account.city || '',
+      phone: account.phone || '',
+      email,
+      certificates: account.certificates ?? [],
+      languagesSpoken: account.languagesSpoken ?? ['English'],
+      iban: '',
+      kvkNumber: '',
+      btwNumber: '',
+      idVerified: false,
+      rating: 0,
+      reliabilityScore: 100,
+      completedShiftsCount: 0,
+      preferredSectors: [],
+      workMode: 'flex',
+    },
+  };
+}
+
+function patchLocalAccount(prev: AppState, patch: Partial<LocalAccount>): LocalAccount[] {
+  const email = prev.sessionEmail.trim().toLowerCase();
+  return (prev.localAccounts ?? []).map((account) =>
+    account.email === email ? { ...account, ...patch } : account
+  );
+}
+
 function buildInitialState(): AppState {
   const seed = createSeedData();
   return {
@@ -78,6 +162,8 @@ function buildInitialState(): AppState {
     languageSelected: true,
     onboardingComplete: false,
     activeRole: 'worker',
+    sessionEmail: '',
+    localAccounts: [],
     registeredWorkers: [],
     ...seed,
   };
@@ -99,12 +185,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (async () => {
       try {
         const raw = await AsyncStorage.getItem(STORAGE_KEY);
+        const entry = readWebEntry();
+        const entryLanguage: LanguageCode =
+          entry.portal === 'employer'
+            ? (entry.lang ?? 'nl')
+            : detectDefaultWorkerLanguage();
         if (raw && active) {
           const parsed = JSON.parse(raw) as Partial<AppState>;
           const freshSeed = createSeedData();
           setState((prev) => ({
             ...prev,
             ...parsed,
+            sessionEmail: parsed.sessionEmail ?? '',
+            localAccounts: Array.isArray(parsed.localAccounts) ? parsed.localAccounts : [],
+            language: entry.portal === 'employer' ? entryLanguage : (parsed.language ?? prev.language),
             // Refresh shifts list if empty while preserving user applications & settings
             shifts:
               Array.isArray(parsed.shifts) && parsed.shifts.length > 0
@@ -116,6 +210,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               // Always pre-select today whenever the app opens
               selectedDate: toLocalISODate(new Date()),
             },
+          }));
+        } else if (active) {
+          setState((prev) => ({
+            ...prev,
+            language: entryLanguage,
+            languageSelected: true,
           }));
         }
       } catch {
@@ -154,19 +254,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const completeOnboarding = (
     updates: Partial<WorkerProfile>,
     role?: UserRole,
-    options?: { freshWorker?: boolean }
+    options?: { freshWorker?: boolean; sessionEmail?: string }
   ) => {
     setState((prev) => ({
       ...prev,
       onboardingComplete: true,
       activeRole: role ?? prev.activeRole,
+      sessionEmail: (options?.sessionEmail || updates.email || prev.sessionEmail || '')
+        .trim()
+        .toLowerCase(),
       profile: {
         ...prev.profile,
         ...updates,
       },
-      ...(options?.freshWorker
-        ? { applications: [], payouts: [], savedShiftIds: [] }
-        : {}),
+      ...(options?.freshWorker ? { payouts: [], savedShiftIds: [] } : {}),
     }));
   };
 
@@ -177,6 +278,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...prev.profile,
         ...updates,
       },
+      localAccounts: patchLocalAccount(prev, {
+        fullName: updates.fullName,
+        city: updates.city,
+        phone: updates.phone,
+        certificates: updates.certificates,
+        languagesSpoken: updates.languagesSpoken,
+      }),
     }));
   };
 
@@ -191,16 +299,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             ? `${parts[0][0]}${parts[1][0]}`.toUpperCase()
             : nextName.slice(0, 2).toUpperCase();
       }
+      const nextProfile = {
+        ...prev.companyProfile,
+        ...updates,
+        initials: nextInitials,
+      };
+      const email = prev.sessionEmail.trim().toLowerCase();
       return {
         ...prev,
-        companyProfile: {
-          ...prev.companyProfile,
-          ...updates,
-          initials: nextInitials,
-        },
+        companyProfile: nextProfile,
+        localAccounts: patchLocalAccount(prev, {
+          companyName: nextProfile.companyName,
+          city: nextProfile.city,
+          address: nextProfile.address,
+          kvkNumber: nextProfile.kvkNumber,
+          logoUri: nextProfile.logoUri,
+        }),
         shifts: nextName
           ? prev.shifts.map((shift) =>
-              shift.isCompanyOwned
+              shift.ownerEmail && shift.ownerEmail.toLowerCase() === email
                 ? {
                     ...shift,
                     companyName: nextName.replace(/\s*B\.V\.$/, ''),
@@ -222,7 +339,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         coverPhotoUri: uri,
       },
       shifts: prev.shifts.map((s) =>
-        s.isCompanyOwned ? { ...s, customPhotoUri: uri } : s
+        s.ownerEmail && s.ownerEmail.toLowerCase() === prev.sessionEmail.toLowerCase()
+          ? { ...s, customPhotoUri: uri }
+          : s
       ),
     }));
   };
@@ -239,11 +358,75 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
+  const signUpLocal = (account: LocalAccount): boolean => {
+    const email = account.email.trim().toLowerCase();
+    if (!email || account.password.trim().length < 6) return false;
+    if ((state.localAccounts ?? []).some((item) => item.email === email)) return false;
+    const stored: LocalAccount = { ...account, email };
+    setState((prev) => {
+      if ((prev.localAccounts ?? []).some((item) => item.email === email)) return prev;
+      return {
+        ...withAccount(prev, stored),
+        localAccounts: [...(prev.localAccounts ?? []), stored],
+      };
+    });
+    return true;
+  };
+
+  const signInLocal = (emailRaw: string, password: string): boolean => {
+    const email = emailRaw.trim().toLowerCase();
+    const account = (state.localAccounts ?? []).find(
+      (item) => item.email === email && item.password === password
+    );
+    if (!account) return false;
+    setState((prev) => withAccount(prev, account));
+    return true;
+  };
+
   const logout = () => {
-    setState((prev) => ({
-      ...prev,
-      onboardingComplete: false,
-    }));
+    setState((prev) => {
+      if (prev.activeRole === 'worker' && typeof window !== 'undefined' && window.history) {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('portal');
+        url.searchParams.delete('lang');
+        const search = url.searchParams.toString();
+        window.history.replaceState({}, '', `${url.pathname}${search ? `?${search}` : ''}${url.hash}`);
+      }
+      return {
+        ...prev,
+        onboardingComplete: false,
+        sessionEmail: '',
+      };
+    });
+    if (supabase) void supabase.auth.signOut();
+  };
+
+  const refreshRemote = async () => {
+    const bundle = await pullMarketplace();
+    if (!bundle) return;
+    setState((prev) => {
+      const shiftIds = new Set(bundle.shifts.map((shift) => shift.id));
+      const appIds = new Set(bundle.applications.map((app) => app.id));
+      const applicantIds = new Set(bundle.applicants.map((app) => app.id));
+      return {
+        ...prev,
+        shifts: [
+          ...bundle.shifts,
+          ...prev.shifts.filter((shift) => !shiftIds.has(shift.id)),
+        ],
+        applications: [
+          ...bundle.applications,
+          ...prev.applications.filter((app) => !appIds.has(app.id)),
+        ],
+        companyApplicants: [
+          ...bundle.applicants,
+          ...prev.companyApplicants.filter((app) => !applicantIds.has(app.id)),
+        ],
+        companyProfile: bundle.company
+          ? { ...prev.companyProfile, ...bundle.company }
+          : prev.companyProfile,
+      };
+    });
   };
 
   const toggleCertificate = (cert: string) => {
@@ -255,6 +438,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return {
         ...prev,
         profile: { ...prev.profile, certificates: next },
+        localAccounts: patchLocalAccount(prev, { certificates: next }),
+      };
+    });
+  };
+
+  const toggleSpokenLanguage = (language: string) => {
+    setState((prev) => {
+      const current = prev.profile.languagesSpoken ?? [];
+      const next = current.includes(language)
+        ? current.filter((item) => item !== language)
+        : [...current, language];
+      return {
+        ...prev,
+        profile: { ...prev.profile, languagesSpoken: next },
+        localAccounts: patchLocalAccount(prev, { languagesSpoken: next }),
       };
     });
   };
@@ -280,7 +478,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!shift || shift.spotsLeft <= 0) return null;
 
     const existing = state.applications.find(
-      (a) => a.shiftId === shiftId && a.status !== 'cancelled'
+      (a) =>
+        a.shiftId === shiftId &&
+        a.status !== 'cancelled' &&
+        workerSeesApplication(a, state.sessionEmail || state.profile.email)
     );
     if (existing) {
       return existing;
@@ -293,10 +494,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       appliedAt: new Date().toISOString(),
       note: note?.trim() || undefined,
       activeForHours: options?.activeForHours,
+      workerEmail: (state.sessionEmail || state.profile.email).trim().toLowerCase(),
     };
 
     setState((prev) => {
-      if (prev.applications.some((a) => a.shiftId === shiftId && a.status !== 'cancelled')) {
+      const viewer = (prev.sessionEmail || prev.profile.email).trim().toLowerCase();
+      if (
+        prev.applications.some(
+          (a) => a.shiftId === shiftId && a.status !== 'cancelled' && workerSeesApplication(a, viewer)
+        )
+      ) {
         return prev;
       }
       const displayName = prev.profile.fullName.trim() || prev.profile.email || 'Extra Shift';
@@ -320,9 +527,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             languages: [prev.language.toUpperCase(), 'EN'],
             certificates: prev.profile.certificates,
             note: note?.trim() || 'Applied via Extra Shift.',
+            localizedNote: note?.trim()
+              ? undefined
+              : {
+                  en: 'Applied via Extra Shift.',
+                  nl: 'Aangemeld via Extra Shift.',
+                  ro: 'Aplicat prin Extra Shift.',
+                  hu: 'Jelentkezés az Extra Shiften.',
+                  pl: 'Zgłoszenie przez Extra Shift.',
+                },
             status: 'pending',
             appliedAt: created.appliedAt,
             isCurrentUser: true,
+            workerEmail: viewer,
+            applicationId: created.id,
           }
         : null;
       return {
@@ -334,6 +552,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
     });
 
+    void pushApplication(created, null);
     return created;
   };
 
@@ -346,11 +565,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         applications: prev.applications.map((a) =>
           a.id === applicationId ? { ...a, status: 'confirmed' } : a
         ),
-        shifts: prev.shifts.map((s) =>
-          s.id === target.shiftId && s.spotsLeft > 0
-            ? { ...s, spotsLeft: s.spotsLeft - 1 }
-            : s
-        ),
+        shifts: target.spotHeld
+          ? prev.shifts
+          : prev.shifts.map((s) =>
+              s.id === target.shiftId && s.spotsLeft > 0
+                ? { ...s, spotsLeft: s.spotsLeft - 1 }
+                : s
+            ),
         companyApplicants: prev.companyApplicants.map((ca) =>
           ca.shiftId === target.shiftId && ca.isCurrentUser
             ? { ...ca, status: 'accepted' }
@@ -503,7 +724,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return createdPayout;
   };
 
-  const publishCompanyShift = (draft: NewShiftDraft): Shift => {
+  const publishCompanyShift = (draft: NewShiftDraft): Shift | null => {
+    if (!meetsMinimumWage(draft.hourlyRate)) return null;
+    const todayISO = toLocalISODate(new Date());
     const cleanTitle = draft.title.trim() || 'Warehouse Order Picker';
     const cleanSummary =
       draft.summary.trim() ||
@@ -589,14 +812,80 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       instantConfirm: draft.instantConfirm,
       acceptedLanguages:
         draft.acceptedLanguages.length > 0 ? draft.acceptedLanguages : ['EN', 'NL'],
+      urgent: Boolean(draft.urgent) && draft.dateISO === todayISO,
+      ownerEmail: (state.sessionEmail || state.companyProfile.email || '').trim().toLowerCase() || undefined,
     };
 
     setState((prev) => ({
       ...prev,
       shifts: [createdShift, ...prev.shifts],
     }));
+    void pushShift(createdShift);
+    void pushCompany(state.companyProfile);
 
     return createdShift;
+  };
+
+  const raiseLivePay = (shiftId: string, nextRate: number): boolean => {
+    const shift = state.shifts.find((item) => item.id === shiftId);
+    if (!shift || !shift.urgent) return false;
+    if (!meetsMinimumWage(nextRate)) return false;
+    if (nextRate + 1e-9 < shift.hourlyRate) return false;
+    const hourlyRate = Number(nextRate.toFixed(2));
+    if (hourlyRate === shift.hourlyRate) return false;
+    const updated = { ...shift, hourlyRate };
+    setState((prev) => ({
+      ...prev,
+      shifts: prev.shifts.map((item) => (item.id === shiftId ? updated : item)),
+    }));
+    void pushShift(updated);
+    return true;
+  };
+
+  const setShiftUrgent = (shiftId: string, urgent: boolean) => {
+    const todayISO = toLocalISODate(new Date());
+    setState((prev) => ({
+      ...prev,
+      shifts: prev.shifts.map((shift) => {
+        if (shift.id !== shiftId) return shift;
+        if (shift.ownerEmail && shift.ownerEmail.toLowerCase() !== prev.sessionEmail.toLowerCase()) {
+          return shift;
+        }
+        if (urgent && shift.dateISO !== todayISO) return shift;
+        const next = { ...shift, urgent };
+        void pushShift(next);
+        return next;
+      }),
+    }));
+  };
+
+  const settleApplicant = (applicantId: string, outcome: 'completed' | 'no_show') => {
+    setState((prev) => {
+      const target = prev.companyApplicants.find((item) => item.id === applicantId);
+      if (!target) return prev;
+      if (target.status !== 'accepted' && target.status !== 'checked_in' && target.status !== 'hours_approved') {
+        return prev;
+      }
+      const status = outcome === 'completed' ? 'completed' : 'no_show';
+      const applications = prev.applications.map((app) => {
+        const match = target.applicationId
+          ? app.id === target.applicationId
+          : app.shiftId === target.shiftId && app.status !== 'cancelled';
+        if (!match) return app;
+        return { ...app, outcome, status: outcome === 'completed' ? ('approved' as const) : app.status };
+      });
+      return {
+        ...prev,
+        applications,
+        companyApplicants: prev.companyApplicants.map((item) =>
+          item.id === applicantId ? { ...item, status } : item
+        ),
+      };
+    });
+    const target = state.companyApplicants.find((item) => item.id === applicantId);
+    if (target?.applicationId) {
+      void pushApplicationStatus(target.applicationId, outcome === 'completed' ? 'completed' : 'no_show');
+    }
   };
 
   const reviewCompanyApplicant = (
@@ -607,25 +896,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const target = prev.companyApplicants.find((a) => a.id === applicantId);
       if (!target || target.status !== 'pending') return prev;
 
-      const updatedShifts =
-        decision === 'accepted' && !target.isCurrentUser
-          ? prev.shifts.map((s) =>
-              s.id === target.shiftId && s.spotsLeft > 0
-                ? { ...s, spotsLeft: s.spotsLeft - 1 }
-                : s
-            )
-          : prev.shifts;
-
-      const updatedApps = target.isCurrentUser
-        ? prev.applications.map((app) =>
-            app.shiftId === target.shiftId && app.status === 'pending'
-              ? {
-                  ...app,
-                  status: decision === 'accepted' ? ('selected' as const) : ('cancelled' as const),
-                }
-              : app
+      const holdSpot = decision === 'accepted' && (!target.isCurrentUser || Boolean(target.applicationId));
+      const updatedShifts = holdSpot
+        ? prev.shifts.map((s) =>
+            s.id === target.shiftId && s.spotsLeft > 0
+              ? { ...s, spotsLeft: s.spotsLeft - 1 }
+              : s
           )
-        : prev.applications;
+        : prev.shifts;
+
+      const updatedApps = prev.applications.map((app) => {
+        const match = target.applicationId
+          ? app.id === target.applicationId
+          : target.isCurrentUser && app.shiftId === target.shiftId && app.status === 'pending';
+        if (!match) return app;
+        return {
+          ...app,
+          status: decision === 'accepted' ? ('selected' as const) : ('cancelled' as const),
+          outcome: decision === 'declined' ? ('rejected' as const) : undefined,
+          spotHeld: decision === 'accepted' ? true : app.spotHeld,
+        };
+      });
 
       return {
         ...prev,
@@ -636,6 +927,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ),
       };
     });
+    const target = state.companyApplicants.find((item) => item.id === applicantId);
+    if (target?.applicationId) {
+      void pushApplicationStatus(
+        target.applicationId,
+        decision === 'accepted' ? 'accepted' : 'rejected'
+      );
+    }
   };
 
   const approveCompanyTimesheet = (applicantId: string, companyRating: number) => {
@@ -874,8 +1172,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     updateCompanyProfile,
     updateCompanyCoverPhoto,
     registerWorkerAccount,
+    signUpLocal,
+    signInLocal,
     logout,
     toggleCertificate,
+    toggleSpokenLanguage,
+    raiseLivePay,
+    setShiftUrgent,
+    settleApplicant,
+    refreshRemote,
     toggleSaveShift,
     applyToShift,
     confirmShiftAgreement,

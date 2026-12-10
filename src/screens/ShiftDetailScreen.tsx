@@ -17,6 +17,8 @@ import { calculateDistanceKm } from '../data/dutchCities';
 import { toLocalISODate } from '../data/seedShifts';
 import { SHIFT_PHOTOS } from '../data/shiftPhotos';
 import { formatEuro, formatFullDate, interpolate } from '../i18n';
+import { estimateNetHourly } from '../config/wage';
+import { workerSeesApplication } from '../lib/ownership';
 import { useApp } from '../state/AppContext';
 import { ApplyModal, type ApplyConfirmPayload } from '../components/ApplyModal';
 import { CompanyLogo } from '../components/CompanyLogo';
@@ -55,9 +57,12 @@ export const ShiftDetailScreen: React.FC = () => {
   const existingApplication = useMemo(
     () =>
       state.applications.find(
-        (a) => a.shiftId === route.params.shiftId && a.status !== 'cancelled'
+        (a) =>
+          a.shiftId === route.params.shiftId &&
+          a.status !== 'cancelled' &&
+          workerSeesApplication(a, state.sessionEmail || state.profile.email)
       ),
-    [state.applications, route.params.shiftId]
+    [state.applications, route.params.shiftId, state.sessionEmail, state.profile.email]
   );
 
   if (!shift) {
@@ -223,7 +228,10 @@ export const ShiftDetailScreen: React.FC = () => {
                 {formatEuro(shift.hourlyRate)}
                 <Text style={styles.rateHeroUnit}>{t.common.perHour}</Text>
               </Text>
-              <Text style={styles.rateHeroEst}>~{formatEuro(estTotal)}</Text>
+              <Text style={styles.rateHeroEst}>
+                {formatEuro(estimateNetHourly(shift.hourlyRate))} {t.market.netPerHour}
+              </Text>
+              <Text style={styles.rateHeroEst}>{t.market.estimateLabel}</Text>
             </View>
           </View>
 
@@ -583,10 +591,11 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   rateHeroValue: {
-    fontSize: 26,
+    fontSize: 34,
+    letterSpacing: -1,
+    fontVariant: ['tabular-nums'],
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
-    letterSpacing: -0.7,
   },
   rateHeroUnit: {
     fontSize: 13,

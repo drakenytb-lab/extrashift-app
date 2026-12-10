@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Linking,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -35,6 +36,7 @@ export const ProfileScreen: React.FC = () => {
     setLanguage,
     updateProfile,
     toggleCertificate,
+    toggleSpokenLanguage,
     logout,
     resetDemoData,
   } = useApp();
@@ -78,6 +80,14 @@ export const ProfileScreen: React.FC = () => {
     setEditing(false);
   };
 
+  const openLegal = (path: '/terms' | '/privacy') => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      window.location.assign(path);
+      return;
+    }
+    Linking.openURL(`https://extrashifts.nl${path}`).catch(() => {});
+  };
+
   const handlePickAvatar = async () => {
     const uri = await pickLibraryImage(
       [1, 1],
@@ -105,7 +115,7 @@ export const ProfileScreen: React.FC = () => {
   return (
     <View style={styles.root}>
       <SafeAreaView edges={['top']} style={styles.topHeader}>
-        <Text style={styles.screenTitle}>{t.profile.title}</Text>
+        <Text style={styles.screenTitle}>{t.market.accountTitle}</Text>
       </SafeAreaView>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
@@ -339,6 +349,27 @@ export const ProfileScreen: React.FC = () => {
           )}
         </View>
 
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>{t.market.languagesSpoken}</Text>
+          <Text style={styles.certHint}>{t.market.languagesHint}</Text>
+          <View style={styles.certsWrap}>
+            {['Dutch', 'English', 'Romanian', 'Hungarian', 'Polish', 'Arabic', 'Turkish', 'Spanish'].map(
+              (language) => {
+                const active = (state.profile.languagesSpoken ?? []).includes(language);
+                return (
+                  <Pressable
+                    key={language}
+                    onPress={() => toggleSpokenLanguage(language)}
+                    style={[styles.certChip, active && styles.certChipActive]}
+                  >
+                    <Text style={[styles.certText, active && styles.certTextActive]}>{language}</Text>
+                  </Pressable>
+                );
+              }
+            )}
+          </View>
+        </View>
+
         {/* Certificates */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>{t.profile.certificatesSection}</Text>
@@ -401,6 +432,15 @@ export const ProfileScreen: React.FC = () => {
               </Text>
             </Pressable>
           </View>
+        </View>
+
+        <View style={styles.supportButtons}>
+          <Pressable onPress={() => openLegal('/terms')} style={styles.supportRow}>
+            <Text style={styles.supportText}>{t.market.terms}</Text>
+          </Pressable>
+          <Pressable onPress={() => openLegal('/privacy')} style={styles.supportRow}>
+            <Text style={styles.supportText}>{t.market.privacy}</Text>
+          </Pressable>
         </View>
 
         <PrimaryButton

@@ -2,15 +2,19 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRoute, type RouteProp } from '@react-navigation/native';
+import { LiveNowScreen } from './LiveNowScreen';
 import { ScheduleScreen } from './ScheduleScreen';
 import { ShiftsScreen } from './ShiftsScreen';
+import { LiveMark } from '../components/LiveMark';
+import { useApp } from '../state/AppContext';
 import type { MainTabParamList, ShiftsSegment } from '../navigation/types';
 import { theme } from '../theme/tokens';
 import { hapticSelection } from '../utils/haptics';
 
-/** One "Shifts" tab: find shifts, or see your booked / saved shifts. */
+/** One Shifts tab: find work, live shifts, or your own shifts. */
 export const ShiftsHomeScreen: React.FC = () => {
   const route = useRoute<RouteProp<MainTabParamList, 'Shifts'>>();
+  const { t } = useApp();
   const [segment, setSegment] = useState<ShiftsSegment>('find');
 
   useEffect(() => {
@@ -18,8 +22,9 @@ export const ShiftsHomeScreen: React.FC = () => {
   }, [route.params?.segment]);
 
   const items: Array<{ key: ShiftsSegment; label: string }> = [
-    { key: 'find', label: '🔎 Find shifts' },
-    { key: 'booked', label: '📅 My shifts' },
+    { key: 'find', label: t.market.findTab },
+    { key: 'live', label: t.market.liveTab },
+    { key: 'booked', label: t.market.bookedTab },
   ];
 
   return (
@@ -37,28 +42,48 @@ export const ShiftsHomeScreen: React.FC = () => {
                 }}
                 style={[styles.seg, active && styles.segActive]}
               >
-                <Text style={[styles.segText, active && styles.segTextActive]}>{item.label}</Text>
+                {item.key === 'live' ? (
+                  <LiveMark compact label={t.market.liveWord} />
+                ) : (
+                  <Text style={[styles.segText, active && styles.segTextActive]}>{item.label}</Text>
+                )}
               </Pressable>
             );
           })}
         </View>
       </SafeAreaView>
-      {segment === 'find' ? <ShiftsScreen /> : <ScheduleScreen />}
+      {segment === 'find' ? <ShiftsScreen /> : segment === 'live' ? <LiveNowScreen /> : <ScheduleScreen />}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.colors.background },
-  top: { backgroundColor: theme.colors.background, paddingHorizontal: theme.spacing.lg, paddingTop: 6, paddingBottom: 4 },
+  top: {
+    backgroundColor: theme.colors.background,
+    paddingHorizontal: theme.spacing.lg,
+    paddingTop: 6,
+    paddingBottom: 4,
+  },
   toggle: {
     flexDirection: 'row',
     backgroundColor: '#EDEDF0',
     borderRadius: 16,
     padding: 3,
+    gap: 2,
   },
-  seg: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 11 },
-  segActive: { backgroundColor: theme.colors.surface, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
-  segText: { fontSize: 13, fontFamily: 'PlusJakartaSans_700Bold', color: theme.colors.inkMuted, letterSpacing: 0 },
+  seg: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 8, borderRadius: 13 },
+  segActive: {
+    backgroundColor: theme.colors.surface,
+    shadowColor: '#000',
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  segText: {
+    fontSize: 13,
+    fontFamily: 'PlusJakartaSans_700Bold',
+    color: theme.colors.inkMuted,
+  },
   segTextActive: { color: theme.colors.ink },
 });

@@ -14,6 +14,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { calculateDistanceKm } from '../data/dutchCities';
 import { formatEuro, formatShortDate, interpolate } from '../i18n';
+import { workerSeesApplication } from '../lib/ownership';
 import { useApp } from '../state/AppContext';
 import { CompanyLogo } from '../components/CompanyLogo';
 import { EmptyState } from '../components/EmptyState';
@@ -65,7 +66,10 @@ export const ScheduleScreen: React.FC = () => {
   const [breakMinutes, setBreakMinutes] = useState(30);
   const [checkoutRating, setCheckoutRating] = useState(0);
 
-  const hasCheckedIn = state.applications.some((a) => a.status === 'checked_in');
+  const myApplications = state.applications.filter((app) =>
+    workerSeesApplication(app, state.sessionEmail || state.profile.email)
+  );
+  const hasCheckedIn = myApplications.some((a) => a.status === 'checked_in');
 
   useEffect(() => {
     if (!hasCheckedIn) return;
@@ -80,30 +84,30 @@ export const ScheduleScreen: React.FC = () => {
 
   const upcomingItems = useMemo(
     () =>
-      state.applications
+      myApplications
         .filter((a) => a.status === 'confirmed' || a.status === 'checked_in')
         .map((app) => ({ app, shift: shiftById.get(app.shiftId) }))
         .filter((item): item is { app: ShiftApplication; shift: Shift } => Boolean(item.shift)),
-    [state.applications, shiftById]
+    [myApplications, shiftById]
   );
 
   const pendingItems = useMemo(
     () =>
-      state.applications
+      myApplications
         .filter((a) => a.status === 'pending' || a.status === 'selected')
         .sort((a, b) => (a.status === 'selected' && b.status !== 'selected' ? -1 : 1))
         .map((app) => ({ app, shift: shiftById.get(app.shiftId) }))
         .filter((item): item is { app: ShiftApplication; shift: Shift } => Boolean(item.shift)),
-    [state.applications, shiftById]
+    [myApplications, shiftById]
   );
 
   const completedItems = useMemo(
     () =>
-      state.applications
-        .filter((a) => a.status === 'submitted' || a.status === 'approved' || a.status === 'paid')
+      myApplications
+        .filter((a) => a.status === 'submitted' || a.status === 'approved' || a.status === 'paid' || a.outcome === 'completed' || a.outcome === 'no_show')
         .map((app) => ({ app, shift: shiftById.get(app.shiftId) }))
         .filter((item): item is { app: ShiftApplication; shift: Shift } => Boolean(item.shift)),
-    [state.applications, shiftById]
+    [myApplications, shiftById]
   );
 
   const savedShifts = useMemo(

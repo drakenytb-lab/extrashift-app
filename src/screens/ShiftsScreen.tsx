@@ -14,6 +14,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { calculateDistanceKm } from '../data/dutchCities';
+import { workerSeesApplication } from '../lib/ownership';
 import { toLocalISODate } from '../data/seedShifts';
 import { interpolate } from '../i18n';
 import { useApp } from '../state/AppContext';
@@ -72,12 +73,13 @@ export const ShiftsScreen: React.FC = () => {
   const applicationByShift = useMemo(() => {
     const map = new Map<string, (typeof state.applications)[number]>();
     for (const app of state.applications) {
-      if (app.status !== 'cancelled' && !map.has(app.shiftId)) {
+      if (!workerSeesApplication(app, state.sessionEmail || state.profile.email)) continue;
+      if ((app.status !== 'cancelled' || app.outcome) && !map.has(app.shiftId)) {
         map.set(app.shiftId, app);
       }
     }
     return map;
-  }, [state.applications]);
+  }, [state.applications, state.sessionEmail, state.profile.email]);
 
   const filteredShiftEntries = useMemo(() => {
     const q = filters.query.trim().toLowerCase();
@@ -288,6 +290,7 @@ export const ShiftsScreen: React.FC = () => {
             t={t}
             saved={state.savedShiftIds.includes(item.shift.id)}
             applicationStatus={applicationByShift.get(item.shift.id)?.status}
+            applicationOutcome={applicationByShift.get(item.shift.id)?.outcome}
             distanceKmOverride={item.distanceKm}
             onPress={() => navigation.navigate('ShiftDetail', { shiftId: item.shift.id })}
             onToggleSave={() => toggleSaveShift(item.shift.id)}

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Extra Shift — For businesses</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/site.css" />
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/">Extra <span>Shift</span></a>
+    <div class="top-actions">
+      <button type="button" class="lang" id="lang-toggle" aria-label="Language">EN</button>
+      <a class="ghost" href="/" data-nl="Voor workers" data-en="For workers">Voor workers</a>
+    </div>
+  </header>
+  <main>
+    <section class="hero">
+      <p class="eyebrow" data-nl="VOOR BEDRIJVEN" data-en="FOR BUSINESSES">VOOR BEDRIJVEN</p>
+      <h1 data-nl="Plaats een shift. Huur zelf." data-en="Post a shift. Hire directly.">Plaats een shift. Huur zelf.</h1>
+      <p class="lead" data-nl="Extra Shift is geen uitzendbureau en niet de werkgever. Jij plaatst de shift, kiest wie er komt, en betaalt de worker rechtstreeks. Workers betalen nooit." data-en="Extra Shift is not a staffing agency and not the employer. You post the shift, choose who comes, and pay the worker directly. Workers never pay.">Extra Shift is geen uitzendbureau en niet de werkgever. Jij plaatst de shift, kiest wie er komt, en betaalt de worker rechtstreeks. Workers betalen nooit.</p>
+      <div class="cta-row">
+        <a class="primary" id="open-app" href="/app/?portal=employer&amp;lang=nl" data-nl="Bedrijfsaccount openen" data-en="Open the company account">Bedrijfsaccount openen</a>
+      </div>
+      <div class="money-row">
+        <div>
+          <strong>€49–99</strong>
+          <span data-nl="per maand · eerste maand gratis" data-en="per month · first month free">per maand · eerste maand gratis</span>
+        </div>
+        <div>
+          <strong>€25</strong>
+          <span data-nl="per geslaagde plaatsing, alleen grote bedrijven. No-show: €0." data-en="per completed placement, large firms only. No-show: €0.">per geslaagde plaatsing, alleen grote bedrijven. No-show: €0.</span>
+        </div>
+      </div>
+    </section>
+    <section>
+      <h2 data-nl="Zo werkt het" data-en="How it works">Zo werkt het</h2>
+      <div class="cards">
+        <article class="shift">
+          <h3>1</h3>
+          <p data-nl="Maak een bedrijfsprofiel: naam, stad, KvK optioneel, logo optioneel." data-en="Create a company profile: name, city, optional KVK, optional logo.">Maak een bedrijfsprofiel: naam, stad, KvK optioneel, logo optioneel.</p>
+        </article>
+        <article class="shift">
+          <h3>2</h3>
+          <p data-nl="Plaats een shift met rol, datum, tijden, adres en uurloon. Minstens het wettelijk minimumloon." data-en="Post a shift with role, date, times, address and hourly pay. At least the statutory minimum wage.">Plaats een shift met rol, datum, tijden, adres en uurloon. Minstens het wettelijk minimumloon.</p>
+        </article>
+        <article class="shift">
+          <div class="live"><i></i> LIVE 👷</div>
+          <h3>3</h3>
+          <p data-nl="Zet een shift van vandaag op live. Je kunt het loon verhogen, nooit verlagen. Accepteer of wijs af. Rond af, of markeer no-show — dan betaal je niets." data-en="Flag today's shift as live. You can raise the pay, never lower it. Accept or reject. Mark completed, or no-show — then you pay nothing.">Zet een shift van vandaag op live. Je kunt het loon verhogen, nooit verlagen. Accepteer of wijs af. Rond af, of markeer no-show — dan betaal je niets.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <a href="/terms.html" data-nl="Voorwaarden" data-en="Terms">Voorwaarden</a>
+    <a href="/privacy.html">Privacy</a>
+    <span>Extra Shift · Tilburg</span>
+  </footer>
+  <script>
+    const key = 'extrashift_business_lang';
+    const stored = localStorage.getItem(key);
+    let lang = stored === 'en' ? 'en' : 'nl';
+    const toggle = document.getElementById('lang-toggle');
+    const openApp = document.getElementById('open-app');
+    function apply() {
+      document.documentElement.lang = lang;
+      toggle.textContent = lang === 'nl' ? 'EN' : 'NL';
+      openApp.href = '/app/?portal=employer&lang=' + lang;
+      document.querySelectorAll('[data-en]').forEach((node) => {
+        const value = node.getAttribute(lang === 'nl' ? 'data-nl' : 'data-en');
+        if (value) node.textContent = value;
+      });
+    }
+    toggle.addEventListener('click', () => {
+      lang = lang === 'nl' ? 'en' : 'nl';
+      localStorage.setItem(key, lang);
+      apply();
+    });
+    apply();
+  </script>
+</body>
+</html>
