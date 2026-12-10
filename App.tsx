@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text, TextInput } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
@@ -9,6 +9,7 @@ import {
   PlusJakartaSans_700Bold,
   PlusJakartaSans_800ExtraBold,
 } from '@expo-google-fonts/plus-jakarta-sans';
+import { DemoModeBanner } from './src/components/DemoModeBanner';
 import { AppProvider } from './src/state/AppContext';
 import { RootNavigator } from './src/navigation/RootNavigator';
 
@@ -38,7 +39,12 @@ export default function App() {
     <SafeAreaProvider>
       <AppProvider>
         <StatusBar style="dark" />
-        <RootNavigator />
+        <View style={{ flex: 1, backgroundColor: '#F4F6F8' }}>
+          <DemoModeBanner />
+          <View style={{ flex: 1 }}>
+            <RootNavigator />
+          </View>
+        </View>
       </AppProvider>
     </SafeAreaProvider>
   );

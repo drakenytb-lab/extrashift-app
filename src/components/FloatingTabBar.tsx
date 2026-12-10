@@ -1,13 +1,11 @@
 import React from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { BlurView } from 'expo-blur';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '../theme/tokens';
 import { hapticSelection } from '../utils/haptics';
 
-/** Liquid-glass floating tab bar: frosted blur, white rim, specular sheen, light glass active pill. */
+/** Clean floating tab bar: near-white pill, soft shadow, thin icons. */
 export const FloatingTabBar: React.FC<BottomTabBarProps> = ({ state, descriptors, navigation }) => {
   const insets = useSafeAreaInsets();
   return (
@@ -17,22 +15,11 @@ export const FloatingTabBar: React.FC<BottomTabBarProps> = ({ state, descriptors
     >
       <View style={styles.shadow}>
         <View style={styles.glass}>
-          <BlurView
-            intensity={60}
-            tint={Platform.OS === 'ios' ? 'systemChromeMaterialLight' : 'light'}
-            style={StyleSheet.absoluteFill}
-          />
-          <LinearGradient
-            colors={['rgba(255,255,255,0.65)', 'rgba(255,255,255,0.08)', 'rgba(255,255,255,0)']}
-            locations={[0, 0.45, 1]}
-            style={styles.sheen}
-            pointerEvents="none"
-          />
           <View style={styles.row}>
             {state.routes.map((route, index) => {
               const { options } = descriptors[route.key];
               const focused = state.index === index;
-              const color = focused ? theme.colors.primary : '#6B6B75';
+              const color = focused ? theme.colors.primary : '#8A8A96';
               const label =
                 typeof options.tabBarLabel === 'string'
                   ? options.tabBarLabel
@@ -54,7 +41,7 @@ export const FloatingTabBar: React.FC<BottomTabBarProps> = ({ state, descriptors
                   style={[styles.item, focused && styles.itemActive]}
                 >
                   <View>
-                    {options.tabBarIcon?.({ focused, color, size: 21 })}
+                    {options.tabBarIcon?.({ focused, color, size: 22 })}
                     {badge !== undefined && badge !== null && (
                       <View style={styles.badge}>
                         <Text style={styles.badgeText}>{String(badge)}</Text>
@@ -83,29 +70,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   shadow: {
-    borderRadius: 34,
-    shadowColor: '#000',
+    borderRadius: 32,
+    shadowColor: '#111114',
     shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.16,
+    shadowOpacity: 0.08,
     shadowRadius: 28,
-    elevation: 12,
+    elevation: 8,
   },
   glass: {
-    borderRadius: 34,
+    borderRadius: 32,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.6)',
-    backgroundColor: 'rgba(255,255,255,0.38)',
-    ...Platform.select({
-      web: {
-        backdropFilter: 'blur(26px) saturate(180%)',
-        WebkitBackdropFilter: 'blur(26px) saturate(180%)',
-        backgroundColor: 'rgba(255,255,255,0.45)',
-      } as object,
-      default: {},
-    }),
+    borderColor: '#E7E8EE',
+    backgroundColor: '#FFFFFF',
   },
-  sheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 34 },
   row: { flexDirection: 'row', alignItems: 'center', padding: 6 },
   item: {
     flex: 1,
@@ -118,12 +96,8 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   itemActive: {
-    backgroundColor: 'rgba(255,255,255,0.72)',
-    borderColor: 'rgba(255,255,255,0.95)',
-    shadowColor: '#000',
-    shadowOpacity: 0.07,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
+    backgroundColor: '#F3ECFF',
+    borderColor: 'transparent',
   },
   label: { fontSize: 11, fontFamily: 'PlusJakartaSans_700Bold', letterSpacing: 0 },
   badge: {

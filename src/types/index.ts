@@ -57,7 +57,9 @@ export type CompanyApplicantStatus =
   | 'declined'
   | 'checked_in'
   | 'hours_submitted'
-  | 'hours_approved';
+  | 'hours_approved'
+  | 'completed'
+  | 'no_show';
 
 export type LocalizedText = Record<LanguageCode, string>;
 export type LocalizedList = Record<LanguageCode, string[]>;
@@ -96,6 +98,10 @@ export interface Shift {
   directPayEligible: boolean;
   instantConfirm: boolean;
   acceptedLanguages: string[];
+  /** Urgent shift for today. Shown on the Live now board. */
+  urgent?: boolean;
+  /** Employer account that posted this shift. Seed listings omit it. */
+  ownerEmail?: string;
 }
 
 export interface ShiftApplication {
@@ -114,6 +120,10 @@ export interface ShiftApplication {
   travelCompensation?: number;
   payoutId?: string;
   workerRating?: number;
+  workerEmail?: string;
+  outcome?: 'rejected' | 'completed' | 'no_show';
+  /** Seat already taken when the employer accepted. */
+  spotHeld?: boolean;
 }
 
 export interface CompanyApplicant {
@@ -132,6 +142,9 @@ export interface CompanyApplicant {
   localizedNote?: LocalizedText;
   status: CompanyApplicantStatus;
   appliedAt: string;
+  workerEmail?: string;
+  /** Worker application id, so accept/reject hits one person. */
+  applicationId?: string;
   workedHours?: number;
   breakMinutes?: number;
   totalCost?: number;
@@ -153,6 +166,8 @@ export interface CompanyProfile {
   avgHourlyRate: number;
   accountManagerName: string;
   coverPhotoUri?: string;
+  email?: string;
+  logoUri?: string;
 }
 
 export interface NewShiftDraft {
@@ -177,6 +192,7 @@ export interface NewShiftDraft {
   photoKey?: ShiftPhotoKey;
   customPhotoUri?: string;
   acceptedLanguages: string[];
+  urgent?: boolean;
 }
 
 export interface PayoutRecord {
@@ -231,6 +247,7 @@ export interface WorkerProfile {
   rating: number;
   reliabilityScore: number;
   completedShiftsCount: number;
+  languagesSpoken?: string[];
 }
 
 export interface ShiftFilters {
@@ -247,6 +264,21 @@ export interface ShiftFilters {
   noDutchOnly: boolean;
 }
 
+export interface LocalAccount {
+  email: string;
+  password: string;
+  role: UserRole;
+  fullName?: string;
+  city?: string;
+  phone?: string;
+  companyName?: string;
+  address?: string;
+  kvkNumber?: string;
+  logoUri?: string;
+  languagesSpoken?: string[];
+  certificates?: string[];
+}
+
 export interface RegisteredWorkerAccount {
   email: string;
   fullName: string;
@@ -259,6 +291,8 @@ export interface AppState {
   languageSelected: boolean;
   onboardingComplete: boolean;
   activeRole: UserRole;
+  sessionEmail: string;
+  localAccounts: LocalAccount[];
   profile: WorkerProfile;
   companyProfile: CompanyProfile;
   registeredWorkers?: RegisteredWorkerAccount[];

@@ -46,6 +46,9 @@ function ll(
 }
 
 export const AVAILABLE_CERTIFICATES = [
+  'VCA',
+  'EPT',
+  'Forklift / Heftruck',
   'VCA Safety',
   'EPT / Forklift Cert',
   'Driver License B',

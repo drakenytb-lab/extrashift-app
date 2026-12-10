@@ -17,6 +17,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { brandConfig } from '../../config/brand';
+import { DUTCH_STATUTORY_MINIMUM_HOURLY_WAGE, meetsMinimumWage } from '../../config/wage';
 import {
   ALL_SECTORS,
   SHIFT_REQUIREMENT_PRESETS,
@@ -84,6 +85,20 @@ const TIME_PRESETS: Array<{
 
 const PHOTO_KEYS = Object.keys(SHIFT_PHOTOS) as ShiftPhotoKey[];
 
+function hoursBetween(start: string, end: string): number {
+  const parse = (value: string) => {
+    const [h, m] = value.split(':').map(Number);
+    if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
+    return h * 60 + m;
+  };
+  const startMin = parse(start);
+  const endMin = parse(end);
+  if (startMin == null || endMin == null) return 0;
+  let diff = endMin - startMin;
+  if (diff <= 0) diff += 24 * 60;
+  return Math.round((diff / 60) * 10) / 10;
+}
+
 const QUICK_TEMPLATES: Array<{
   label: string;
   sector: SectorId;
@@ -96,55 +111,48 @@ const QUICK_TEMPLATES: Array<{
   summary: string;
 }> = [
   {
-    label: '🛵 Thuisbezorgd Bike',
-    sector: 'transport',
-    photoKey: 'delivery_bike',
-    title: 'Thuisbezorgd.nl E-Bike Meal Courier',
-    rate: 19.5,
-    spots: 4,
+    label: '🍽️ Kitchen',
+    sector: 'hospitality',
+    photoKey: 'hospitality_kitchen',
+    title: 'Kitchen service',
+    rate: 16,
+    spots: 2,
     dutchRequired: false,
-    requirements: ['Valid ID / BSN', 'Comfortable riding an e-bike in city traffic'],
-    summary:
-      'Deliver warm restaurant meals by e-bike across central routes. Thermal backpack & gear provided.',
+    requirements: ['Closed shoes', 'Able to stand for the full shift'],
+    summary: 'Prep, plating and a clean station during service. The restaurant pays you directly.',
   },
   {
-    label: '📦 PostNL Sorter',
-    sector: 'logistics',
-    photoKey: 'parcel_warehouse',
-    title: 'PostNL Night Parcel Sorter',
-    rate: 21.5,
-    spots: 6,
-    dutchRequired: false,
-    requirements: ['Safety shoes (S3)', 'Valid ID / BSN'],
-    summary:
-      'Sort e-commerce parcels on automated conveyor belts into postcode cages at PostNL Sorting Hub.',
-  },
-  {
-    label: '🚜 ID Logistics EPT',
-    sector: 'logistics',
-    photoKey: 'ept_forklift',
-    title: 'ID Logistics Certified EPT Driver',
-    rate: 23.0,
+    label: '🏨 Hotel',
+    sector: 'hospitality',
+    photoKey: 'hotel',
+    title: 'Hotel housekeeping',
+    rate: 16.5,
     spots: 3,
     dutchRequired: false,
-    requirements: ['Valid EPT / Forklift certificate', 'Safety shoes (S3)'],
-    summary:
-      'Transport wrapped Euro pallets between receiving docks and staging lanes using an electric pallet truck.',
+    requirements: ['Comfortable shoes', 'Reliable punctuality'],
+    summary: 'Reset rooms to the hotel standard. The hotel hires and pays you directly.',
   },
   {
-    label: "🍔 McDonald's 8h (NL)",
-    sector: 'food',
-    photoKey: 'fast_food',
-    title: "McDonald's Crew Member (8h Day Shift)",
-    rate: 18.75,
-    spots: 2,
-    dutchRequired: true,
-    requirements: [
-      'Good spoken Dutch (order & guest contact)',
-      'Valid ID / BSN',
-    ],
-    summary:
-      'Work a full 8-hour day shift helping friendly crew prepare orders and serve guests.',
+    label: '📦 Warehouse',
+    sector: 'logistics',
+    photoKey: 'parcel_warehouse',
+    title: 'Warehouse order picker',
+    rate: 17,
+    spots: 4,
+    dutchRequired: false,
+    requirements: ['Safety shoes (S3)', 'Valid ID'],
+    summary: 'Pick and stage orders in the warehouse. The company pays you directly.',
+  },
+  {
+    label: '🚜 Forklift',
+    sector: 'logistics',
+    photoKey: 'ept_forklift',
+    title: 'Forklift / heftruck driver',
+    rate: 19,
+    spots: 1,
+    dutchRequired: false,
+    requirements: ['EPT or forklift certificate', 'Safety shoes (S3)'],
+    summary: 'Move pallets between the dock and the aisles. Certificate required.',
   },
 ];
 
@@ -160,12 +168,15 @@ export const PostShiftScreen: React.FC = () => {
   const [customPhotoUri, setCustomPhotoUri] = useState<string | undefined>(
     state.companyProfile.coverPhotoUri
   );
-  const [title, setTitle] = useState('PostNL Night Parcel Sorter');
+  const [title, setTitle] = useState('Kitchen service');
   const [city, setCity] = useState(state.companyProfile.city);
   const [address, setAddress] = useState(state.companyProfile.address);
-  const [dateISO, setDateISO] = useState(upcomingDates[1] ?? upcomingDates[0]);
-  const [timePresetKey, setTimePresetKey] = useState('afternoon');
-  const [hourlyRate, setHourlyRate] = useState(21.5);
+  const [dateISO, setDateISO] = useState(upcomingDates[0]);
+  const [timePresetKey, setTimePresetKey] = useState('day');
+  const [startTime, setStartTime] = useState('09:00');
+  const [endTime, setEndTime] = useState('17:00');
+  const [urgent, setUrgent] = useState(false);
+  const [hourlyRate, setHourlyRate] = useState(16);
   const [spotsTotal, setSpotsTotal] = useState(4);
   const [workMode, setWorkMode] = useState<WorkMode>('flex');
   const [directPayEligible, setDirectPayEligible] = useState(true);
@@ -178,15 +189,16 @@ export const PostShiftScreen: React.FC = () => {
   const [customReq, setCustomReq] = useState('');
   const [acceptedLanguages, setAcceptedLanguages] = useState<string[]>(['EN', 'NL', 'PL']);
   const [summary, setSummary] = useState(
-    'Sort e-commerce parcels on conveyor lines at our Tilburg distribution docks.'
+    'Prep, plating and a clean station during service. The company pays you directly.'
   );
 
   const selectedTime =
     TIME_PRESETS.find((p) => p.key === timePresetKey) ?? TIME_PRESETS[0];
+  const durationHours = hoursBetween(startTime, endTime) || selectedTime.durationHours;
 
-  const perWorkerEst = Number((hourlyRate * selectedTime.durationHours).toFixed(2));
+  const perWorkerEst = Number((hourlyRate * durationHours).toFixed(2));
   const platformFeeEst = Number(
-    (brandConfig.platformFeePerHour * selectedTime.durationHours).toFixed(2)
+    (brandConfig.platformFeePerHour * durationHours).toFixed(2)
   );
   const companyTotalPerWorker = Number((perWorkerEst + platformFeeEst).toFixed(2));
   const totalMaxEst = Number((companyTotalPerWorker * spotsTotal).toFixed(2));
@@ -234,6 +246,8 @@ export const PostShiftScreen: React.FC = () => {
     setDutchRequired(tpl.dutchRequired);
     setRequirements(tpl.requirements);
     setSummary(tpl.summary);
+    setStartTime('09:00');
+    setEndTime('17:00');
     if (tpl.dutchRequired) {
       setAcceptedLanguages(['NL', 'EN']);
     }
@@ -253,17 +267,23 @@ export const PostShiftScreen: React.FC = () => {
   };
 
   const handlePublish = () => {
-    hapticSuccess();
-    publishCompanyShift({
+    if (!meetsMinimumWage(hourlyRate) || durationHours <= 0) {
+      showAlert(
+        t.postShift.title,
+        interpolate(t.market.minWageError, { wage: DUTCH_STATUTORY_MINIMUM_HOURLY_WAGE.toFixed(2) })
+      );
+      return;
+    }
+    const created = publishCompanyShift({
       sector,
       title,
       summary,
       city,
       address,
       dateISO,
-      startTime: selectedTime.startTime,
-      endTime: selectedTime.endTime,
-      durationHours: selectedTime.durationHours,
+      startTime,
+      endTime,
+      durationHours,
       breakMinutes: selectedTime.breakMinutes,
       timeOfDay: selectedTime.timeOfDay,
       hourlyRate,
@@ -276,7 +296,16 @@ export const PostShiftScreen: React.FC = () => {
       photoKey,
       customPhotoUri,
       acceptedLanguages,
+      urgent: urgent && dateISO === upcomingDates[0],
     });
+    if (!created) {
+      showAlert(
+        t.postShift.title,
+        interpolate(t.market.minWageError, { wage: DUTCH_STATUTORY_MINIMUM_HOURLY_WAGE.toFixed(2) })
+      );
+      return;
+    }
+    hapticSuccess();
 
     showAlert(t.postShift.publishedTitle, t.postShift.publishedBody, () =>
       tabNav.navigate('CompanyDashboard')
@@ -462,6 +491,49 @@ export const PostShiftScreen: React.FC = () => {
             })}
           </ScrollView>
 
+          <View style={styles.steppersRow}>
+            <View style={styles.stepperCard}>
+              <Text style={styles.stepperLabel}>Start</Text>
+              <TextInput
+                value={startTime}
+                onChangeText={setStartTime}
+                placeholder="09:00"
+                style={styles.input}
+                autoCapitalize="none"
+              />
+            </View>
+            <View style={styles.stepperCard}>
+              <Text style={styles.stepperLabel}>End</Text>
+              <TextInput
+                value={endTime}
+                onChangeText={setEndTime}
+                placeholder="17:00"
+                style={styles.input}
+                autoCapitalize="none"
+              />
+            </View>
+          </View>
+
+          <View style={styles.toggleRow}>
+            <View style={styles.toggleCopy}>
+              <Text style={styles.toggleTitle}>{t.market.urgentToggle}</Text>
+              <Text style={styles.toggleSub}>{t.market.urgentHint}</Text>
+            </View>
+            <Switch
+              value={urgent && dateISO === upcomingDates[0]}
+              onValueChange={(value) => {
+                setUrgent(value);
+                if (value) setDateISO(upcomingDates[0]);
+              }}
+              trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
+            />
+          </View>
+          <Text style={styles.feeHint}>
+            {interpolate(t.market.minWageError, {
+              wage: DUTCH_STATUTORY_MINIMUM_HOURLY_WAGE.toFixed(2).replace('.', ','),
+            })}
+          </Text>
+
           {/* Time Preset */}
           <Text style={styles.sectionLabel}>{t.postShift.timePresetLabel}</Text>
           <View style={styles.wrapRow}>
@@ -470,7 +542,11 @@ export const PostShiftScreen: React.FC = () => {
               return (
                 <Pressable
                   key={preset.key}
-                  onPress={() => setTimePresetKey(preset.key)}
+                  onPress={() => {
+                    setTimePresetKey(preset.key);
+                    setStartTime(preset.startTime);
+                    setEndTime(preset.endTime);
+                  }}
                   style={[styles.optionChip, active && styles.chipActive]}
                 >
                   <Text style={[styles.chipText, active && styles.chipTextActive]}>
@@ -487,7 +563,11 @@ export const PostShiftScreen: React.FC = () => {
               <Text style={styles.stepperLabel}>{t.postShift.hourlyRateLabel}</Text>
               <View style={styles.stepperControls}>
                 <Pressable
-                  onPress={() => setHourlyRate((r) => Math.max(17, Number((r - 0.5).toFixed(2))))}
+                  onPress={() =>
+                    setHourlyRate((r) =>
+                      Math.max(DUTCH_STATUTORY_MINIMUM_HOURLY_WAGE, Number((r - 0.5).toFixed(2)))
+                    )
+                  }
                   style={styles.stepBtn}
                 >
                   <Ionicons name="remove" size={18} color={theme.colors.navy} />
@@ -892,6 +972,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 11,
+    gap: 12,
+  },
+  toggleCopy: { flex: 1, gap: 2 },
+  toggleTitle: {
+    fontSize: 14,
+    fontFamily: 'PlusJakartaSans_700Bold',
+    color: theme.colors.ink,
+  },
+  toggleSub: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontFamily: 'PlusJakartaSans_500Medium',
+    color: theme.colors.inkMuted,
+  },
+  feeHint: {
+    fontSize: 12,
+    color: theme.colors.inkMuted,
+    fontFamily: 'PlusJakartaSans_500Medium',
+    marginBottom: 8,
   },
   toggleLabel: {
     flex: 1,

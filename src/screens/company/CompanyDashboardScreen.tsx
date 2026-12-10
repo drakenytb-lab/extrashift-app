@@ -5,6 +5,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -14,10 +15,17 @@ import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { brandConfig } from '../../config/brand';
+import {
+  EMPLOYER_SUBSCRIPTION_FROM_EUR,
+  EMPLOYER_SUBSCRIPTION_TO_EUR,
+} from '../../config/pricing';
+import { DUTCH_STATUTORY_MINIMUM_HOURLY_WAGE } from '../../config/wage';
 import { toLocalISODate } from '../../data/seedShifts';
+import { companyOwnsShift } from '../../lib/ownership';
 import { formatEuro, formatShortDate, interpolate } from '../../i18n';
 import { useApp } from '../../state/AppContext';
 import { CompanyLogo } from '../../components/CompanyLogo';
+import { LiveMark } from '../../components/LiveMark';
 import { EmptyState } from '../../components/EmptyState';
 import { ExtraShiftLogo } from '../../components/ExtraShiftLogo';
 import { LanguageButton } from '../../components/LanguageButton';
@@ -25,12 +33,14 @@ import { LanguagePickerModal } from '../../components/LanguagePickerModal';
 import { SECTOR_ICONS } from '../../components/SectorChips';
 import type { CompanyTabParamList, RootStackParamList } from '../../navigation/types';
 import { theme } from '../../theme/tokens';
+import { showAlert } from '../../utils/alerts';
 import { hapticSelection } from '../../utils/haptics';
 
 export const CompanyDashboardScreen: React.FC = () => {
   const tabNav = useNavigation<BottomTabNavigationProp<CompanyTabParamList>>();
   const stackNav = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { state, t, setLanguage } = useApp();
+  const { state, t, setLanguage, raiseLivePay, setShiftUrgent } = useApp();
+  const [payDrafts, setPayDrafts] = useState<Record<string, string>>({});
   const [langVisible, setLangVisible] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -39,17 +49,17 @@ export const CompanyDashboardScreen: React.FC = () => {
 
   const companyShifts = useMemo(
     () =>
-      state.shifts.filter(
-        (s) => s.isCompanyOwned && s.dateISO >= todayISO
-      ),
-    [state.shifts, todayISO]
+      state.shifts.filter((s) => companyOwnsShift(s, state) && s.dateISO >= todayISO),
+    [state.shifts, state.sessionEmail, state.localAccounts, todayISO]
   );
 
   const stats = useMemo(() => {
-    const pendingCount = state.companyApplicants.filter((a) => a.status === 'pending').length;
-    const hoursCount = state.companyApplicants.filter(
-      (a) => a.status === 'hours_submitted'
-    ).length;
+    const ownedApplicants = state.companyApplicants.filter((applicant) => {
+      const shift = state.shifts.find((item) => item.id === applicant.shiftId);
+      return shift ? companyOwnsShift(shift, state) : false;
+    });
+    const pendingCount = ownedApplicants.filter((a) => a.status === 'pending').length;
+    const hoursCount = ownedApplicants.filter((a) => a.status === 'hours_submitted').length;
 
     const totalSpots = companyShifts.reduce((acc, s) => acc + s.spotsTotal, 0);
     const filledSpots = companyShifts.reduce(
@@ -64,7 +74,7 @@ export const CompanyDashboardScreen: React.FC = () => {
       pendingCount,
       hoursCount,
     };
-  }, [companyShifts, state.companyApplicants]);
+  }, [companyShifts, state.companyApplicants, state.shifts, state.sessionEmail, state.localAccounts]);
 
   const feeFormatted = formatEuro(brandConfig.platformFeePerHour);
   const estMonthlyFee = Number(
@@ -182,6 +192,12 @@ export const CompanyDashboardScreen: React.FC = () => {
             </Text>
           </View>
           <Text style={styles.feeDesc}>{t.companyDashboard.feeBannerDesc}</Text>
+          <Text style={styles.feeDesc}>
+            {interpolate(t.market.subscriptionNote, {
+              from: EMPLOYER_SUBSCRIPTION_FROM_EUR,
+              to: EMPLOYER_SUBSCRIPTION_TO_EUR,
+            })}
+          </Text>
           <View style={styles.feeEstRow}>
             <Text style={styles.feeEstText}>
               {interpolate(t.companyDashboard.feeMonthlyEst, {
@@ -214,6 +230,7 @@ export const CompanyDashboardScreen: React.FC = () => {
               const newAppsForShift = state.companyApplicants.filter(
                 (a) => a.shiftId === shift.id && a.status === 'pending'
               ).length;
+              const draftPay = payDrafts[shift.id] ?? shift.hourlyRate.toFixed(2);
               const hoursWaiting = state.companyApplicants.some(
                 (a) => a.shiftId === shift.id && a.status === 'hours_submitted'
               );
@@ -290,6 +307,46 @@ export const CompanyDashboardScreen: React.FC = () => {
                       })}
                     </Text>
                   </View>
+
+                  {shift.urgent ? <LiveMark label={t.market.liveWord} /> : null}
+                  {shift.dateISO === todayISO ? (
+                    <View style={styles.liveRow}>
+                      <Pressable
+                        onPress={() => setShiftUrgent(shift.id, !shift.urgent)}
+                        style={styles.liveToggle}
+                      >
+                        <Text style={styles.liveToggleText}>
+                          {shift.urgent ? t.market.liveTitle : t.market.urgentToggle}
+                        </Text>
+                      </Pressable>
+                      {shift.urgent ? (
+                        <View style={styles.raiseRow}>
+                          <TextInput
+                            value={draftPay}
+                            onChangeText={(value) =>
+                              setPayDrafts((prev) => ({ ...prev, [shift.id]: value }))
+                            }
+                            keyboardType="decimal-pad"
+                            style={styles.raiseInput}
+                          />
+                          <Pressable
+                            onPress={() => {
+                              const next = Number(String(draftPay).replace(',', '.'));
+                              if (!Number.isFinite(next) || next < shift.hourlyRate) {
+                                showAlert(t.market.cannotLower, t.market.cannotLower);
+                                return;
+                              }
+                              if (next < DUTCH_STATUTORY_MINIMUM_HOURLY_WAGE) return;
+                              raiseLivePay(shift.id, next);
+                            }}
+                            style={styles.raiseBtn}
+                          >
+                            <Text style={styles.raiseBtnText}>{t.market.raisePay}</Text>
+                          </Pressable>
+                        </View>
+                      ) : null}
+                    </View>
+                  ) : null}
 
                   <View style={styles.cardFooter}>
                     {newAppsForShift > 0 ? (
@@ -415,7 +472,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   kpiValue: {
-    fontSize: 19,
+    fontSize: 28,
+    letterSpacing: -0.8,
+    fontVariant: ['tabular-nums'],
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.white,
   },
@@ -610,6 +669,41 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.inkNav,
+  },
+  liveRow: { gap: 8, marginTop: 8 },
+  liveToggle: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#111114',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  liveToggleText: {
+    color: '#FFFFFF',
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 12,
+  },
+  raiseRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  raiseInput: {
+    flex: 1,
+    backgroundColor: theme.colors.background,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 18,
+    color: theme.colors.ink,
+  },
+  raiseBtn: {
+    backgroundColor: theme.colors.primary,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  raiseBtnText: {
+    color: '#FFFFFF',
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 13,
   },
   cardFooter: {
     flexDirection: 'row',

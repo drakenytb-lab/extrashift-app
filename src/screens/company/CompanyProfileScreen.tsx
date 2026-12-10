@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -36,10 +37,14 @@ export const CompanyProfileScreen: React.FC = () => {
     t,
     setLanguage,
     updateCompanyCoverPhoto,
+    updateCompanyProfile,
     logout,
     resetDemoData,
   } = useApp();
   const [langModalOpen, setLangModalOpen] = useState(false);
+  const [name, setName] = useState(state.companyProfile.companyName);
+  const [city, setCity] = useState(state.companyProfile.city);
+  const [kvk, setKvk] = useState(state.companyProfile.kvkNumber);
 
   const activeLang = getLanguageOption(state.language);
 
@@ -89,6 +94,7 @@ export const CompanyProfileScreen: React.FC = () => {
             <CompanyLogo
               name={state.companyProfile.companyName}
               initials={state.companyProfile.initials}
+              logoUri={state.companyProfile.logoUri}
               color={theme.colors.primary}
               size={60}
               borderRadius={18}
@@ -131,6 +137,52 @@ export const CompanyProfileScreen: React.FC = () => {
             </View>
           </View>
         </LinearGradient>
+
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>{t.companyProfile.title}</Text>
+          <TextInput value={name} onChangeText={setName} style={styles.editInput} />
+          <TextInput value={city} onChangeText={setCity} style={styles.editInput} />
+          <TextInput
+            value={kvk}
+            onChangeText={setKvk}
+            placeholder={t.market.kvkOptional}
+            placeholderTextColor={theme.colors.inkMuted}
+            style={styles.editInput}
+          />
+          <View style={styles.coverActions}>
+            <PrimaryButton
+              label={t.common.save}
+              compact
+              onPress={() => {
+                updateCompanyProfile({
+                  companyName: name.trim() || state.companyProfile.companyName,
+                  city: city.trim() || state.companyProfile.city,
+                  address: city.trim() || state.companyProfile.address,
+                  kvkNumber: kvk.trim(),
+                });
+                hapticSuccess();
+              }}
+              style={styles.coverUploadBtn}
+            />
+            <PrimaryButton
+              label="Logo"
+              variant="outline"
+              compact
+              onPress={async () => {
+                const uri = await pickLibraryImage(
+                  [1, 1],
+                  0.8,
+                  t.profile.photoPermissionTitle,
+                  t.profile.photoPermissionBody
+                );
+                if (uri) {
+                  updateCompanyProfile({ logoUri: uri });
+                  hapticSuccess();
+                }
+              }}
+            />
+          </View>
+        </View>
 
         {/* Company Branded Shift Cover Banner */}
         <View style={styles.card}>
@@ -375,6 +427,15 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.border,
     padding: 18,
     ...theme.shadow.card,
+  },
+  editInput: {
+    marginTop: 8,
+    backgroundColor: theme.colors.background,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    color: theme.colors.ink,
   },
   cardTitle: {
     fontSize: 15,
