@@ -1,1 +1,44 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Terms / Voorwaarden – Extra Shift</title><style>body{font-family:system-ui,sans-serif;max-width:640px;margin:60px auto;padding:0 22px;color:#14122B;line-height:1.6}a{color:#7B2FF7}</style></head><body><h1>Terms / Voorwaarden</h1><p>Placeholder. The full text will be published before the public launch. / Tijdelijke tekst; de volledige tekst volgt voor de lancering.</p><p><a href="/">← Extra Shift</a></p></body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Terms — Extra Shift</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/site.css" />
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/">Extra <span>Shift</span></a>
+    <button type="button" class="lang" id="lang-toggle">EN</button>
+  </header>
+  <main>
+    <div class="draft">
+      <strong data-en="DRAFT — to be reviewed by a lawyer before publication." data-nl="CONCEPT — nog te controleren door een jurist vóór publicatie.">DRAFT — to be reviewed by a lawyer before publication.</strong>
+      <p data-en="This page is a placeholder. It is not legal advice and not the final terms." data-nl="Deze pagina is een placeholder. Het is geen juridisch advies en niet de definitieve voorwaarden.">This page is a placeholder. It is not legal advice and not the final terms.</p>
+    </div>
+    <h1 data-en="Terms of use" data-nl="Gebruiksvoorwaarden">Terms of use</h1>
+    <p class="lead" data-en="Extra Shift introduces companies and workers. The company hires and pays the worker. Extra Shift is not the employer, not a payroll company, and not a staffing agency (uitzendbureau). Workers do not pay to use Extra Shift." data-nl="Extra Shift brengt bedrijven en workers bij elkaar. Het bedrijf neemt aan en betaalt. Extra Shift is niet de werkgever, geen payrollbedrijf en geen uitzendbureau. Workers betalen niet om Extra Shift te gebruiken.">Extra Shift introduces companies and workers. The company hires and pays the worker. Extra Shift is not the employer, not a payroll company, and not a staffing agency (uitzendbureau). Workers do not pay to use Extra Shift.</p>
+    <p data-en="Companies may subscribe (about €49–€99 per month, first month free). Large firms may pay €25 for a completed placement. A no-show means the company pays nothing for that shift. Hourly pay must be at least the Dutch statutory minimum wage." data-nl="Bedrijven kunnen een abonnement nemen (ongeveer €49–€99 per maand, eerste maand gratis). Grote bedrijven kunnen €25 betalen voor een voltooide plaatsing. Bij een no-show betaalt het bedrijf niets voor die shift. Het uurloon is minstens het Nederlandse wettelijk minimumloon.">Companies may subscribe (about €49–€99 per month, first month free). Large firms may pay €25 for a completed placement. A no-show means the company pays nothing for that shift. Hourly pay must be at least the Dutch statutory minimum wage.</p>
+    <p><a href="/privacy.html">Privacy</a> · <a href="/">Home</a></p>
+  </main>
+  <script>
+    const key = 'extrashift_public_lang';
+    let lang = localStorage.getItem(key) === 'nl' ? 'nl' : (localStorage.getItem(key) === 'en' ? 'en' : ((navigator.language || '').toLowerCase().startsWith('nl') ? 'nl' : 'en'));
+    const toggle = document.getElementById('lang-toggle');
+    function apply() {
+      document.documentElement.lang = lang;
+      toggle.textContent = lang === 'nl' ? 'EN' : 'NL';
+      document.querySelectorAll('[data-en]').forEach((node) => {
+        node.textContent = node.getAttribute(lang === 'nl' ? 'data-nl' : 'data-en');
+      });
+    }
+    toggle.addEventListener('click', () => {
+      lang = lang === 'nl' ? 'en' : 'nl';
+      localStorage.setItem(key, lang);
+      apply();
+    });
+    apply();
+  </script>
+</body>
+</html>
