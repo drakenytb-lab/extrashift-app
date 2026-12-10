@@ -202,7 +202,7 @@ export interface RemoteAuthInput {
 
 export async function remoteSignUp(
   input: RemoteAuthInput
-): Promise<{ ok: true; needsEmailConfirm: boolean } | { ok: false; message: string }> {
+): Promise<{ ok: true; needsEmailConfirm: boolean; warning?: string } | { ok: false; message: string }> {
   const client = supabase;
   if (!client) return { ok: false, message: 'Supabase is not configured.' };
   const { data, error } = await client.auth.signUp({
@@ -225,7 +225,9 @@ export async function remoteSignUp(
       address: input.city || '',
       kvk_number: input.kvkNumber || null,
     });
-    if (company.error) return { ok: false, message: company.error.message };
+    if (company.error) {
+      return { ok: true, needsEmailConfirm: !data.session, warning: company.error.message };
+    }
   }
   return { ok: true, needsEmailConfirm: !data.session };
 }
