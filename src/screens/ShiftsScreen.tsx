@@ -14,7 +14,8 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { calculateDistanceKm } from '../data/dutchCities';
-import { workerSeesApplication } from '../lib/ownership';
+import { isDemoMode } from '../lib/supabaseClient';
+import { shiftsForWorkerBrowse, workerSeesApplication } from '../lib/ownership';
 import { toLocalISODate } from '../data/seedShifts';
 import { interpolate } from '../i18n';
 import { useApp } from '../state/AppContext';
@@ -61,7 +62,7 @@ export const ShiftsScreen: React.FC = () => {
   const unreadMessages = state.threads.reduce((acc, th) => acc + th.unreadCount, 0);
 
   const upcomingShifts = useMemo(
-    () => state.shifts.filter((s) => s.dateISO >= todayISO),
+    () => shiftsForWorkerBrowse(state.shifts, isDemoMode).filter((s) => s.dateISO >= todayISO),
     [state.shifts, todayISO]
   );
 
