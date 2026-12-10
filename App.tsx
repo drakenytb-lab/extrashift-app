@@ -39,7 +39,7 @@ export default function App() {
     <SafeAreaProvider>
       <AppProvider>
         <StatusBar style="dark" />
-        <View style={{ flex: 1, backgroundColor: '#F7F7F8' }}>
+        <View style={{ flex: 1, backgroundColor: '#F4F6F8' }}>
           <DemoModeBanner />
           <View style={{ flex: 1 }}>
             <RootNavigator />

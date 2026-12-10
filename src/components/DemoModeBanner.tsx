@@ -4,8 +4,18 @@ import { isDemoMode } from '../lib/supabaseClient';
 import { useApp } from '../state/AppContext';
 /** Shown whenever the public Supabase keys are missing. Data stays on this device. */
 export const DemoModeBanner: React.FC = () => {
-  const { t } = useApp();
-  if (!isDemoMode) return null;
+  const { t, syncError, clearSyncError } = useApp();
+  if (!isDemoMode && !syncError) return null;
+  if (syncError) {
+    return (
+      <View style={styles.errorBar}>
+        <Text style={styles.kicker}>Supabase</Text>
+        <Text style={styles.body} onPress={clearSyncError}>
+          {syncError}
+        </Text>
+      </View>
+    );
+  }
   return (
     <View style={styles.bar}>
       <Text style={styles.kicker}>{t.market.demoBanner}</Text>
@@ -32,5 +42,11 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans_500Medium',
     fontSize: 12,
     lineHeight: 16,
+  },
+  errorBar: {
+    backgroundColor: '#9F1239',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    gap: 2,
   },
 });

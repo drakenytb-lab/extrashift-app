@@ -352,7 +352,7 @@ const styles = StyleSheet.create({
     paddingLeft: 4,
   },
   rateValue: {
-    fontSize: 28,
+    fontSize: 34,
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
     letterSpacing: -1,

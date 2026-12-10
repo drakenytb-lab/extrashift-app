@@ -1,9 +1,9 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { resolveSupabasePublicConfig } from '../config/supabasePublic';
 
-const url = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim() ?? '';
-const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim() ?? '';
+const { url, anonKey } = resolveSupabasePublicConfig();
 
-/** True when the public site has no Supabase project wired up yet. */
+/** True only when both the URL and the anon key are blank. Fallbacks keep production on the real project. */
 export const isDemoMode = url.length === 0 || anonKey.length === 0;
 
 export const supabase: SupabaseClient | null = isDemoMode

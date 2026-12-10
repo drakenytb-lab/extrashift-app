@@ -68,7 +68,7 @@ export const theme = {
     cyan: '#8B5CF6',
     cyanSoft: '#EDEDF0',
     eyebrowBlue: '#7C3AED',
-    background: '#F7F7F8',
+    background: '#F4F6F8',
     surface: '#FFFFFF',
     secondarySurface: '#F2F2F4',
     accentSurface: '#EDEDF0',
@@ -99,10 +99,10 @@ export const theme = {
   radius: {
     xs: 8,
     sm: 12,
-    button: 16,
+    button: 999,
     input: 14,
     md: 16,
-    card: 20,
+    card: 28,
     lg: 24,
     pill: 999,
   },
@@ -116,11 +116,11 @@ export const theme = {
   },
   shadow: {
     card: {
-      shadowColor: '#1F1F26',
-      shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.07,
-      shadowRadius: 24,
-      elevation: 3,
+      shadowColor: '#111114',
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: 0.06,
+      shadowRadius: 28,
+      elevation: 2,
     },
     soft: {
       shadowColor: '#111114',

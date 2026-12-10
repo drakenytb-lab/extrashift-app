@@ -56,6 +56,8 @@ interface AppContextValue {
   setShiftUrgent: (shiftId: string, urgent: boolean) => void;
   settleApplicant: (applicantId: string, outcome: 'completed' | 'no_show') => void;
   refreshRemote: () => Promise<void>;
+  syncError: string | null;
+  clearSyncError: () => void;
   toggleCertificate: (cert: string) => void;
   toggleSaveShift: (shiftId: string) => void;
   applyToShift: (
@@ -148,6 +150,30 @@ function withAccount(prev: AppState, account: LocalAccount): AppState {
   };
 }
 
+function mergeRemoteState(prev: AppState, bundle: {
+  shifts: Shift[];
+  applications: ShiftApplication[];
+  applicants: CompanyApplicant[];
+  company: Partial<CompanyProfile> | null;
+}): AppState {
+  const shiftIds = new Set(bundle.shifts.map((shift) => shift.id));
+  const appIds = new Set(bundle.applications.map((app) => app.id));
+  const applicantIds = new Set(bundle.applicants.map((app) => app.id));
+  return {
+    ...prev,
+    shifts: [...bundle.shifts, ...prev.shifts.filter((shift) => !shiftIds.has(shift.id))],
+    applications: [
+      ...bundle.applications,
+      ...prev.applications.filter((app) => !appIds.has(app.id)),
+    ],
+    companyApplicants: [
+      ...bundle.applicants,
+      ...prev.companyApplicants.filter((app) => !applicantIds.has(app.id)),
+    ],
+    companyProfile: bundle.company ? { ...prev.companyProfile, ...bundle.company } : prev.companyProfile,
+  };
+}
+
 function patchLocalAccount(prev: AppState, patch: Partial<LocalAccount>): LocalAccount[] {
   const email = prev.sessionEmail.trim().toLowerCase();
   return (prev.localAccounts ?? []).map((account) =>
@@ -178,6 +204,8 @@ function maskIban(iban: string): string {
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<AppState>(buildInitialState);
   const [hydrated, setHydrated] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const noteSync = (message: string | null) => setSyncError(message);
   const autoReplyTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   useEffect(() => {
@@ -404,30 +432,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const refreshRemote = async () => {
     const bundle = await pullMarketplace();
     if (!bundle) return;
-    setState((prev) => {
-      const shiftIds = new Set(bundle.shifts.map((shift) => shift.id));
-      const appIds = new Set(bundle.applications.map((app) => app.id));
-      const applicantIds = new Set(bundle.applicants.map((app) => app.id));
-      return {
-        ...prev,
-        shifts: [
-          ...bundle.shifts,
-          ...prev.shifts.filter((shift) => !shiftIds.has(shift.id)),
-        ],
-        applications: [
-          ...bundle.applications,
-          ...prev.applications.filter((app) => !appIds.has(app.id)),
-        ],
-        companyApplicants: [
-          ...bundle.applicants,
-          ...prev.companyApplicants.filter((app) => !applicantIds.has(app.id)),
-        ],
-        companyProfile: bundle.company
-          ? { ...prev.companyProfile, ...bundle.company }
-          : prev.companyProfile,
-      };
-    });
+    setState((prev) => mergeRemoteState(prev, bundle));
   };
+
+  useEffect(() => {
+    if (!hydrated || !supabase) return;
+    let active = true;
+    void (async () => {
+      const { data } = await supabase.auth.getSession();
+      if (!active || !data.session) return;
+      const bundle = await pullMarketplace();
+      if (!active || !bundle) return;
+      setState((prev) => mergeRemoteState(prev, bundle));
+    })();
+    return () => {
+      active = false;
+    };
+  }, [hydrated]);
 
   const toggleCertificate = (cert: string) => {
     setState((prev) => {
@@ -487,6 +508,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return existing;
     }
 
+    const viewerEmail = (state.sessionEmail || state.profile.email).trim().toLowerCase();
+    const displayName = state.profile.fullName.trim() || state.profile.email || 'Extra Shift';
+    const workerInitials =
+      displayName
+        .split(' ')
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0]?.toUpperCase() ?? '')
+        .join('') || 'ES';
     const created: ShiftApplication = {
       id: `app-${Date.now()}-${options?.idSuffix ?? '0'}`,
       shiftId,
@@ -494,8 +524,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       appliedAt: new Date().toISOString(),
       note: note?.trim() || undefined,
       activeForHours: options?.activeForHours,
-      workerEmail: (state.sessionEmail || state.profile.email).trim().toLowerCase(),
+      workerEmail: viewerEmail,
     };
+    const mirroredApplicant: CompanyApplicant | null = shift.isCompanyOwned
+      ? {
+          id: `ca-user-${created.id}`,
+          shiftId,
+          flexerName: displayName,
+          flexerInitials: workerInitials,
+          avatarColor: '#111114',
+          rating: state.profile.rating,
+          reliabilityScore: state.profile.reliabilityScore,
+          completedShifts: state.profile.completedShiftsCount,
+          languages: state.profile.languagesSpoken?.length
+            ? state.profile.languagesSpoken
+            : [state.language.toUpperCase(), 'EN'],
+          certificates: state.profile.certificates,
+          note: note?.trim() || 'Applied via Extra Shift.',
+          localizedNote: note?.trim()
+            ? undefined
+            : {
+                en: 'Applied via Extra Shift.',
+                nl: 'Aangemeld via Extra Shift.',
+                ro: 'Aplicat prin Extra Shift.',
+                hu: 'Jelentkezés az Extra Shiften.',
+                pl: 'Zgłoszenie przez Extra Shift.',
+              },
+          status: 'pending',
+          appliedAt: created.appliedAt,
+          isCurrentUser: true,
+          workerEmail: viewerEmail,
+          applicationId: created.id,
+        }
+      : null;
 
     setState((prev) => {
       const viewer = (prev.sessionEmail || prev.profile.email).trim().toLowerCase();
@@ -506,43 +567,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ) {
         return prev;
       }
-      const displayName = prev.profile.fullName.trim() || prev.profile.email || 'Extra Shift';
-      const workerInitials =
-        displayName
-          .split(' ')
-          .filter(Boolean)
-          .slice(0, 2)
-          .map((p) => p[0]?.toUpperCase() ?? '')
-          .join('') || 'ES';
-      const mirroredApplicant: CompanyApplicant | null = shift.isCompanyOwned
-        ? {
-            id: `ca-user-${created.id}`,
-            shiftId,
-            flexerName: displayName,
-            flexerInitials: workerInitials,
-            avatarColor: '#7C3AED',
-            rating: prev.profile.rating,
-            reliabilityScore: prev.profile.reliabilityScore,
-            completedShifts: prev.profile.completedShiftsCount,
-            languages: [prev.language.toUpperCase(), 'EN'],
-            certificates: prev.profile.certificates,
-            note: note?.trim() || 'Applied via Extra Shift.',
-            localizedNote: note?.trim()
-              ? undefined
-              : {
-                  en: 'Applied via Extra Shift.',
-                  nl: 'Aangemeld via Extra Shift.',
-                  ro: 'Aplicat prin Extra Shift.',
-                  hu: 'Jelentkezés az Extra Shiften.',
-                  pl: 'Zgłoszenie przez Extra Shift.',
-                },
-            status: 'pending',
-            appliedAt: created.appliedAt,
-            isCurrentUser: true,
-            workerEmail: viewer,
-            applicationId: created.id,
-          }
-        : null;
       return {
         ...prev,
         applications: [created, ...prev.applications],
@@ -552,7 +576,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
     });
 
-    void pushApplication(created, null);
+    void pushApplication(created, mirroredApplicant).then(noteSync);
     return created;
   };
 
@@ -820,8 +844,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...prev,
       shifts: [createdShift, ...prev.shifts],
     }));
-    void pushShift(createdShift);
-    void pushCompany(state.companyProfile);
+    void pushShift(createdShift).then(noteSync);
+    void pushCompany(state.companyProfile).then(noteSync);
 
     return createdShift;
   };
@@ -838,7 +862,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...prev,
       shifts: prev.shifts.map((item) => (item.id === shiftId ? updated : item)),
     }));
-    void pushShift(updated);
+    void pushShift(updated).then(noteSync);
     return true;
   };
 
@@ -853,7 +877,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
         if (urgent && shift.dateISO !== todayISO) return shift;
         const next = { ...shift, urgent };
-        void pushShift(next);
+        void pushShift(next).then(noteSync);
         return next;
       }),
     }));
@@ -884,7 +908,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
     const target = state.companyApplicants.find((item) => item.id === applicantId);
     if (target?.applicationId) {
-      void pushApplicationStatus(target.applicationId, outcome === 'completed' ? 'completed' : 'no_show');
+      const application = state.applications.find((item) => item.id === target.applicationId);
+      void pushApplicationStatus(target.applicationId, outcome === 'completed' ? 'completed' : 'no_show', {
+        application: application
+          ? { ...application, outcome, status: outcome === 'completed' ? 'approved' : application.status }
+          : undefined,
+        applicant: { ...target, status: outcome === 'completed' ? 'completed' : 'no_show' },
+      }).then(noteSync);
     }
   };
 
@@ -929,10 +959,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
     const target = state.companyApplicants.find((item) => item.id === applicantId);
     if (target?.applicationId) {
-      void pushApplicationStatus(
-        target.applicationId,
-        decision === 'accepted' ? 'accepted' : 'rejected'
-      );
+      const application = state.applications.find((item) => item.id === target.applicationId);
+      const shift = state.shifts.find((item) => item.id === target.shiftId);
+      if (decision === 'accepted' && shift && shift.spotsLeft > 0) {
+        void pushShift({ ...shift, spotsLeft: shift.spotsLeft - 1 }).then(noteSync);
+      }
+      void pushApplicationStatus(target.applicationId, decision === 'accepted' ? 'accepted' : 'rejected', {
+        application: application
+          ? {
+              ...application,
+              status: decision === 'accepted' ? 'selected' : 'cancelled',
+              outcome: decision === 'declined' ? 'rejected' : undefined,
+              spotHeld: decision === 'accepted' ? true : application.spotHeld,
+            }
+          : undefined,
+        applicant: { ...target, status: decision },
+      }).then(noteSync);
     }
   };
 
@@ -1181,6 +1223,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setShiftUrgent,
     settleApplicant,
     refreshRemote,
+    syncError,
+    clearSyncError: () => setSyncError(null),
     toggleSaveShift,
     applyToShift,
     confirmShiftAgreement,

@@ -26,12 +26,14 @@ npx expo start --web
 
 ## Demo mode and Supabase
 
-If `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` are missing, the app runs in **demo mode**. A banner says so. Accounts, shifts and applications stay in local storage on that device, so the public site works before a Supabase project exists. Copy `.env.example` to `.env` when you have keys. Do not commit `.env`.
+The public project URL and anon key in `src/config/supabasePublic.ts` are used when `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` are missing, so the website talks to Supabase without GitHub Actions secrets. Set the env vars to point a build at a different project. The anon key is public. Never commit the service-role key.
+
+Demo mode remains only if both values are blank.
 
 ### Create the Supabase project
 
 1. Create a free project at [supabase.com](https://supabase.com).
-2. Open **SQL Editor** and run `supabase/migrations/20261210120000_init.sql` (or use the Supabase CLI to push `supabase/migrations`).
+2. Open **SQL Editor** and run `supabase/migrations/20261210120000_init.sql`, then `supabase/migrations/20261210170000_grants.sql`. The second file grants the `authenticated` role access to the tables. Without it the API returns `permission denied for table`.
 3. Open **Authentication → Providers → Email** and enable Email.
 4. For the first test, turn **Confirm email** off so sign-up returns a session immediately. Turn it back on before a real launch. The app tells the user to check their email when confirmation is required.
 5. In **Project Settings → API**, copy the project URL and the `anon` `public` key. Never put the `service_role` key in the app or in GitHub.
