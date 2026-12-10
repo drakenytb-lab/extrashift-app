@@ -157,7 +157,7 @@ export const WelcomeAuthScreen: React.FC = () => {
         });
         completeOnboarding({}, 'company', { sessionEmail: cleanEmail });
       } else {
-        finishWorker(cleanEmail);
+        finishWorker(cleanEmail, fullName.trim());
       }
       await refreshRemote();
       return;
@@ -256,7 +256,7 @@ export const WelcomeAuthScreen: React.FC = () => {
     setView('code');
   };
 
-  const finishWorker = (cleanEmail: string) => {
+  const finishWorker = (cleanEmail: string, signupName = '') => {
     const demo = findDemoWorker(cleanEmail);
     const registered = (state.registeredWorkers ?? []).find(
       (account) => account.email.toLowerCase() === cleanEmail
@@ -286,7 +286,7 @@ export const WelcomeAuthScreen: React.FC = () => {
     }
 
     const emptyProfile: Partial<WorkerProfile> = {
-      fullName: demo?.fullName || registered?.fullName || '',
+      fullName: demo?.fullName || registered?.fullName || signupName.trim() || '',
       city: demo?.city || registered?.city || '',
       phone: demo?.phone || registered?.phone || '',
       email: cleanEmail,
@@ -342,7 +342,7 @@ export const WelcomeAuthScreen: React.FC = () => {
       finishCompany(cleanEmail);
       return;
     }
-    finishWorker(cleanEmail);
+    finishWorker(cleanEmail, fullName.trim());
   };
 
   const formTitle =
