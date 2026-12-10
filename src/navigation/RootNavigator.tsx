@@ -21,6 +21,7 @@ import { CompanyDashboardScreen } from '../screens/company/CompanyDashboardScree
 import { PostShiftScreen } from '../screens/company/PostShiftScreen';
 import { CompanyApplicantsScreen } from '../screens/company/CompanyApplicantsScreen';
 import { CompanyProfileScreen } from '../screens/company/CompanyProfileScreen';
+import { CompanyPublicScreen } from '../screens/CompanyPublicScreen';
 import type {
   CompanyTabParamList,
   MainTabParamList,
@@ -180,6 +181,7 @@ export const RootNavigator: React.FC = () => {
           <Stack.Screen name="MainTabs" component={MainTabs} />
         )}
         <Stack.Screen name="ShiftDetail" component={ShiftDetailScreen} />
+        <Stack.Screen name="CompanyPublic" component={CompanyPublicScreen} />
         <Stack.Screen name="Messages" component={MessagesScreen} />
         <Stack.Screen name="ChatDetail" component={ChatDetailScreen} />
       </Stack.Navigator>

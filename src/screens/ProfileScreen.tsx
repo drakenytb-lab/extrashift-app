@@ -121,7 +121,7 @@ export const ProfileScreen: React.FC = () => {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         {/* Inset 24px Rounded ExtraShift Gradient Profile Card */}
         <LinearGradient
-          colors={theme.gradients.brand}
+          colors={['#FFFFFF', '#FFFFFF']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.heroCard}
@@ -543,12 +543,12 @@ const styles = StyleSheet.create({
   name: {
     fontSize: 21,
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    color: theme.colors.white,
+    color: theme.colors.ink,
     letterSpacing: -0.4,
   },
   cityLine: {
     fontSize: 13,
-    color: theme.colors.onDarkSubtle,
+    color: theme.colors.inkMuted,
     marginTop: 2,
   },
   verifiedPill: {
@@ -556,7 +556,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    backgroundColor: '#F3ECFF',
     borderRadius: theme.radius.pill,
     paddingHorizontal: 9,
     paddingVertical: 3,
@@ -564,11 +564,11 @@ const styles = StyleSheet.create({
   verifiedText: {
     fontSize: 11,
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    color: theme.colors.white,
+    color: theme.colors.primary,
   },
   metricsBar: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    backgroundColor: '#F4F6F8',
     borderRadius: 16,
     paddingVertical: 12,
   },
@@ -583,12 +583,12 @@ const styles = StyleSheet.create({
   metricValue: {
     fontSize: 17,
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    color: theme.colors.white,
+    color: theme.colors.ink,
   },
   metricLabel: {
     fontSize: 11,
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    color: theme.colors.onDarkSubtle,
+    color: theme.colors.inkMuted,
     marginTop: 2,
   },
   card: {
