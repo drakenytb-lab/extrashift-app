@@ -5,7 +5,6 @@ import { useRoute, type RouteProp } from '@react-navigation/native';
 import { LiveNowScreen } from './LiveNowScreen';
 import { ScheduleScreen } from './ScheduleScreen';
 import { ShiftsScreen } from './ShiftsScreen';
-import { LiveMark } from '../components/LiveMark';
 import { useApp } from '../state/AppContext';
 import type { MainTabParamList, ShiftsSegment } from '../navigation/types';
 import { theme } from '../theme/tokens';
@@ -42,11 +41,12 @@ export const ShiftsHomeScreen: React.FC = () => {
                 }}
                 style={[styles.seg, active && styles.segActive]}
               >
-                {item.key === 'live' ? (
-                  <LiveMark compact label={t.market.liveWord} />
-                ) : (
-                  <Text style={[styles.segText, active && styles.segTextActive]}>{item.label}</Text>
-                )}
+                <View style={styles.segInner}>
+                  {item.key === 'live' ? <View style={styles.liveDot} /> : null}
+                  <Text style={[styles.segText, active && styles.segTextActive, item.key === 'live' && styles.liveText]}>
+                    {item.key === 'live' ? `${t.market.liveWord} 👷` : item.label}
+                  </Text>
+                </View>
               </Pressable>
             );
           })}
@@ -80,6 +80,9 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
   },
+  segInner: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#E11D48' },
+  liveText: { color: '#E11D48' },
   segText: {
     fontSize: 13,
     fontFamily: 'PlusJakartaSans_700Bold',

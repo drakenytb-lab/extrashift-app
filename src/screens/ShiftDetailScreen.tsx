@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Image,
   Linking,
   Pressable,
   ScrollView,
@@ -8,14 +7,12 @@ import {
   Text,
   View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { calculateDistanceKm } from '../data/dutchCities';
 import { toLocalISODate } from '../data/seedShifts';
-import { SHIFT_PHOTOS } from '../data/shiftPhotos';
 import { formatEuro, formatFullDate, interpolate } from '../i18n';
 import { estimateNetHourly } from '../config/wage';
 import { workerSeesApplication } from '../lib/ownership';
@@ -48,6 +45,7 @@ export const ShiftDetailScreen: React.FC = () => {
   } = useApp();
 
   const [applyOpen, setApplyOpen] = useState(false);
+  const [payOpen, setPayOpen] = useState(false);
 
   const shift = useMemo(
     () => state.shifts.find((s) => s.id === route.params.shiftId),
@@ -79,11 +77,7 @@ export const ShiftDetailScreen: React.FC = () => {
     shift.city,
     shift.distanceKm
   );
-  const estTotal = shift.hourlyRate * shift.durationHours;
   const estTravel = displayDistance * 2 * shift.travelAllowancePerKm;
-  const coverSource = shift.customPhotoUri
-    ? { uri: shift.customPhotoUri }
-    : SHIFT_PHOTOS[shift.photoKey];
 
   const siblingShifts = state.shifts
     .filter(
@@ -159,48 +153,24 @@ export const ShiftDetailScreen: React.FC = () => {
   return (
     <View style={styles.root}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollBody}>
-        {/* Full-bleed 16:9 Cover Hero */}
-        <View style={styles.photoHeroWrap}>
-          <Image source={coverSource} style={StyleSheet.absoluteFill} resizeMode="cover" />
-          <LinearGradient
-            colors={['rgba(17, 24, 39, 0.34)', 'transparent', 'rgba(17, 24, 39, 0.34)']}
-            locations={[0, 0.45, 1]}
-            style={StyleSheet.absoluteFill}
-          />
-          <SafeAreaView edges={['top']} style={styles.photoOverlay}>
-            <View style={styles.heroNav}>
-              <Pressable onPress={() => navigation.goBack()} style={styles.circleBtn}>
-                <Ionicons name="arrow-back" size={20} color={theme.colors.ink} />
-              </Pressable>
-              <Pressable
-                onPress={() => {
-                  hapticSelection();
-                  toggleSaveShift(shift.id);
-                }}
-                style={styles.circleBtn}
-              >
-                <Ionicons
-                  name={saved ? 'bookmark' : 'bookmark-outline'}
-                  size={20}
-                  color={saved ? theme.colors.primary : theme.colors.ink}
-                />
-              </Pressable>
-            </View>
-
-            <View style={styles.heroBottomRibbon}>
-              <View
-                style={[
-                  styles.photoDutchPill,
-                  shift.dutchRequired ? styles.photoDutchReq : styles.photoDutchFree,
-                ]}
-              >
-                <Text style={styles.photoDutchText}>
-                  {shift.dutchRequired ? t.discover.dutchRequired : t.discover.noDutchRequired}
-                </Text>
-              </View>
-            </View>
-          </SafeAreaView>
-        </View>
+        <SafeAreaView edges={['top']} style={styles.slimBar}>
+          <Pressable onPress={() => navigation.goBack()} style={styles.circleBtn}>
+            <Ionicons name="arrow-back" size={20} color={theme.colors.ink} />
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              hapticSelection();
+              toggleSaveShift(shift.id);
+            }}
+            style={styles.circleBtn}
+          >
+            <Ionicons
+              name={saved ? 'bookmark' : 'bookmark-outline'}
+              size={18}
+              color={saved ? theme.colors.primary : theme.colors.inkMuted}
+            />
+          </Pressable>
+        </SafeAreaView>
 
         {/* Rounded White Temper Summary Sheet */}
         <View style={styles.summaryHeader}>
@@ -215,7 +185,9 @@ export const ShiftDetailScreen: React.FC = () => {
               borderColor={theme.colors.border}
             />
             <View style={styles.companyTextCol}>
-              <Text style={styles.companyName}>{shift.companyName}</Text>
+              <Pressable onPress={() => navigation.navigate('CompanyPublic', { companyName: shift.companyName })}>
+                <Text style={styles.companyName}>{shift.companyName}</Text>
+              </Pressable>
               <View style={styles.ratingRow}>
                 <Ionicons name="star" size={13} color="#F59E0B" />
                 <Text style={styles.ratingText}>
@@ -224,19 +196,25 @@ export const ShiftDetailScreen: React.FC = () => {
               </View>
             </View>
             <View style={styles.rateHeroBox}>
-              <Text style={styles.rateHeroValue}>
-                {formatEuro(shift.hourlyRate)}
-                <Text style={styles.rateHeroUnit}>{t.common.perHour}</Text>
-              </Text>
-              <Text style={styles.rateHeroEst}>
-                {formatEuro(estimateNetHourly(shift.hourlyRate))} {t.market.netPerHour}
-              </Text>
-              <Text style={styles.rateHeroEst}>{t.market.estimateLabel}</Text>
+              <Text style={styles.rateHeroValue}>{formatEuro(shift.hourlyRate)}</Text>
+              <Text style={styles.rateHeroUnit}>{t.common.perHour}</Text>
             </View>
           </View>
 
           <Text style={styles.title}>{shift.title[state.language]}</Text>
           <Text style={styles.summary}>{shift.summary[state.language]}</Text>
+          <Pressable onPress={() => setPayOpen((open) => !open)} style={styles.payToggle}>
+            <Text style={styles.payToggleText}>{t.market.howMuch}</Text>
+            <Ionicons name={payOpen ? 'chevron-up' : 'chevron-down'} size={16} color={theme.colors.inkMuted} />
+          </Pressable>
+          {payOpen ? (
+            <Text style={styles.payBody}>
+              {interpolate(t.market.howMuchBody, {
+                net: formatEuro(estimateNetHourly(shift.hourlyRate)),
+                gross: formatEuro(shift.hourlyRate),
+              })}
+            </Text>
+          ) : null}
 
           {/* Clean Date, Time & Distance Chips */}
           <View style={styles.infoChipsWrap}>
@@ -496,7 +474,33 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   scrollBody: {
-    paddingBottom: 24,
+    paddingBottom: 120,
+  },
+  slimBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingBottom: 4,
+  },
+  payToggle: {
+    marginTop: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 10,
+  },
+  payToggleText: {
+    fontSize: 14,
+    color: theme.colors.ink,
+    fontFamily: 'PlusJakartaSans_700Bold',
+  },
+  payBody: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: theme.colors.inkMuted,
+    fontFamily: 'PlusJakartaSans_500Medium',
+    marginBottom: 8,
   },
   photoHeroWrap: {
     width: '100%',
@@ -591,7 +595,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   rateHeroValue: {
-    fontSize: 34,
+    fontSize: 40,
     letterSpacing: -1,
     fontVariant: ['tabular-nums'],
     fontFamily: 'PlusJakartaSans_800ExtraBold',

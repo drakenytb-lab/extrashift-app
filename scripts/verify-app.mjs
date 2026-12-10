@@ -239,13 +239,13 @@ for (const shift of seed.shifts) {
   assert.ok(shift.photoKey in shiftPhotosModule.SHIFT_PHOTOS, `Unknown photoKey on ${shift.id}`);
 }
 
-console.log('4b. Verifying no third-party company logos are bundled & ShiftCard 16:9 photo framing...');
+console.log('4b. Verifying no third-party company logos are bundled & ShiftCard stays a short cover...');
 assert.ok(!fs.existsSync(path.join(ROOT, 'assets', 'logos')), 'Third-party logos must not be bundled');
 const shiftCardSource = fs.readFileSync(path.join(ROOT, 'src/components/ShiftCard.tsx'), 'utf8');
-assert.ok(shiftCardSource.includes('aspectRatio: 16 / 9'), 'ShiftCard photoBox must use 16:9 aspectRatio');
+assert.ok(shiftCardSource.includes('height: 88'), 'ShiftCard cover must stay short');
 assert.ok(
   shiftCardSource.includes('style={StyleSheet.absoluteFill}'),
-  'ShiftCard photo must use StyleSheet.absoluteFill with zero parent padding'
+  'ShiftCard cover must paint with StyleSheet.absoluteFill'
 );
 
 const companyUpcoming = upcomingShifts.filter((s) => s.isCompanyOwned === true);

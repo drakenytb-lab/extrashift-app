@@ -20,6 +20,7 @@ export type RootStackParamList = {
     | undefined;
   CompanyTabs: { screen?: keyof CompanyTabParamList } | undefined;
   ShiftDetail: { shiftId: string };
+  CompanyPublic: { companyName: string };
   Messages: undefined;
   ChatDetail: { threadId: string };
 };
