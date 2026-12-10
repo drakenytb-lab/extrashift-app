@@ -69,6 +69,7 @@ export const WelcomeAuthScreen: React.FC = () => {
     signUpLocal,
     signInLocal,
     refreshRemote,
+    reportSyncError,
   } = useApp();
 
   const employerEntry = readWebEntry().portal === 'employer';
@@ -141,6 +142,9 @@ export const WelcomeAuthScreen: React.FC = () => {
       if ('needsEmailConfirm' in result && result.needsEmailConfirm) {
         setErrorMsg(t.market.checkEmail);
         return;
+      }
+      if ('warning' in result && typeof result.warning === 'string' && result.warning.length > 0) {
+        reportSyncError(result.warning);
       }
       hapticSuccess();
       if (authRole === 'company') {

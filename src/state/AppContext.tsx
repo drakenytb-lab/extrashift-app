@@ -58,6 +58,7 @@ interface AppContextValue {
   refreshRemote: () => Promise<void>;
   syncError: string | null;
   clearSyncError: () => void;
+  reportSyncError: (message: string) => void;
   toggleCertificate: (cert: string) => void;
   toggleSaveShift: (shiftId: string) => void;
   applyToShift: (
@@ -1225,6 +1226,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     refreshRemote,
     syncError,
     clearSyncError: () => setSyncError(null),
+    reportSyncError: (message: string) => setSyncError(message),
     toggleSaveShift,
     applyToShift,
     confirmShiftAgreement,
