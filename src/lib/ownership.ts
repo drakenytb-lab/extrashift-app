@@ -22,7 +22,15 @@ export function companyOwnsShift(shift: Shift, state: Pick<AppState, 'sessionEma
   if (!shift.isCompanyOwned) return false;
   const email = state.sessionEmail.trim().toLowerCase();
   if (shift.ownerEmail) return shift.ownerEmail.toLowerCase() === email;
-  return !isCustomCompanySession(state);
+  const builtInDemo =
+    !email || TEST_COMPANY_ACCOUNTS.some((account) => account.email === email);
+  return builtInDemo && !isCustomCompanySession(state);
+}
+
+/** On the live backend, hide the unlabeled local sample catalogue. */
+export function shiftsForWorkerBrowse(shifts: Shift[], demoMode: boolean): Shift[] {
+  if (demoMode) return shifts;
+  return shifts.filter((shift) => Boolean(shift.ownerEmail));
 }
 
 export function workerSeesApplication(app: ShiftApplication, sessionEmail: string): boolean {
