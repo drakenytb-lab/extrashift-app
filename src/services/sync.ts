@@ -42,7 +42,7 @@ export async function pushShift(shift: Shift): Promise<string | null> {
   const client = supabase;
   const id = await userId();
   if (!client || !id) return null;
-  const result = await client.from('shifts').upsert({
+  const base = {
     id: shift.id,
     company_id: id,
     owner_id: id,
@@ -53,7 +53,15 @@ export async function pushShift(shift: Shift): Promise<string | null> {
     spots: shift.spotsTotal,
     spots_left: shift.spotsLeft,
     payload: shift,
+  };
+  let result = await client.from('shifts').upsert({
+    ...base,
+    latitude: shift.latitude ?? null,
+    longitude: shift.longitude ?? null,
   });
+  if (result.error && /latitude|longitude|column/i.test(result.error.message)) {
+    result = await client.from('shifts').upsert(base);
+  }
   return errorText(result.error);
 }
 
@@ -105,11 +113,19 @@ export async function pullMarketplace(): Promise<RemoteBundle | null> {
   const id = await userId();
   if (!client || !id) return null;
 
-  const [{ data: shiftRows }, { data: appRows }, { data: companyRow }] = await Promise.all([
-    client.from('shifts').select('payload, hourly_pay, urgent, spots_left'),
+  const [appResult, companyResult] = await Promise.all([
     client.from('applications').select('payload, status, worker_id, shift_id, id'),
     client.from('companies').select('*').eq('id', id).maybeSingle(),
   ]);
+  let shiftResult = await client
+    .from('shifts')
+    .select('payload, hourly_pay, urgent, spots_left, latitude, longitude');
+  if (shiftResult.error) {
+    shiftResult = await client.from('shifts').select('payload, hourly_pay, urgent, spots_left');
+  }
+  const shiftRows = shiftResult.data;
+  const appRows = appResult.data;
+  const companyRow = companyResult.data;
 
   const shifts: Shift[] = [];
   for (const row of shiftRows ?? []) {
@@ -120,6 +136,8 @@ export async function pullMarketplace(): Promise<RemoteBundle | null> {
       hourlyRate: Number(row.hourly_pay ?? payload.hourlyRate),
       urgent: Boolean(row.urgent),
       spotsLeft: Number(row.spots_left ?? payload.spotsLeft),
+      latitude: row.latitude ?? payload.latitude ?? null,
+      longitude: row.longitude ?? payload.longitude ?? null,
     });
   }
 

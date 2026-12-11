@@ -102,6 +102,9 @@ export interface Shift {
   urgent?: boolean;
   /** Employer account that posted this shift. Seed listings omit it. */
   ownerEmail?: string;
+  /** Set when the employer geocodes the address. Null until then. */
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export interface ShiftApplication {
@@ -193,6 +196,8 @@ export interface NewShiftDraft {
   customPhotoUri?: string;
   acceptedLanguages: string[];
   urgent?: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export interface PayoutRecord {

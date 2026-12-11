@@ -20,6 +20,17 @@ export function distanceKmBetween(
   return Number((R * c).toFixed(1));
 }
 
+export function distanceFromCityToPoint(city: string, lat: number, lng: number): number | null {
+  const clean = city.trim().toLowerCase();
+  const match =
+    DUTCH_CITIES.find((item) => item.name.toLowerCase() === clean) ||
+    DUTCH_CITIES.find(
+      (item) => clean.includes(item.name.toLowerCase()) || item.name.toLowerCase().includes(clean)
+    );
+  if (!match) return null;
+  return distanceKmBetween(match.lat, match.lng, lat, lng);
+}
+
 export function distanceToCityKm(
   lat: number,
   lng: number,

@@ -293,6 +293,7 @@ export const ShiftsScreen: React.FC = () => {
             applicationStatus={applicationByShift.get(item.shift.id)?.status}
             applicationOutcome={applicationByShift.get(item.shift.id)?.outcome}
             distanceKmOverride={item.distanceKm}
+            profileCity={state.profile.city}
             onPress={() => navigation.navigate('ShiftDetail', { shiftId: item.shift.id })}
             onToggleSave={() => toggleSaveShift(item.shift.id)}
           />

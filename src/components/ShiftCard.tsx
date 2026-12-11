@@ -1,28 +1,23 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Ionicons } from '@expo/vector-icons';
+import { SHIFT_PHOTOS } from '../data/shiftPhotos';
 import { toLocalISODate } from '../data/seedShifts';
-import { formatEuro, formatShortDate, type TranslationSchema } from '../i18n';
-import { SECTOR_ICONS } from './SectorChips';
+import { formatEuro, formatShortDate, interpolate, type TranslationSchema } from '../i18n';
+import { distanceFromCityToPoint, distanceKmBetween } from '../lib/geo';
+import { approximateTravelMinutes, minutesUntilShiftStart, minutesUntilYouCanStart } from '../lib/liveArrival';
+import { estimateNetEarnings } from '../lib/netEstimate';
 import { theme } from '../theme/tokens';
 import type { LanguageCode, Shift, ShiftApplication, ShiftApplicationStatus } from '../types';
 import type { RootStackParamList } from '../navigation/types';
-import { hapticSelection } from '../utils/haptics';
 import { CompanyLogo } from './CompanyLogo';
 import { LiveMark } from './LiveMark';
 
-const COVER: Record<string, readonly [string, string]> = {
-  logistics: ['#EEF2FF', '#E0E7FF'],
-  production: ['#F5F3FF', '#EDE9FE'],
-  food: ['#ECFDF5', '#D1FAE5'],
-  cleaning: ['#F0FDFA', '#CCFBF1'],
-  hospitality: ['#F5F3FF', '#EDE9FE'],
-  engineering: ['#EEF2FF', '#E0E7FF'],
-  transport: ['#F8FAFC', '#E2E8F0'],
-};
+/** Full-bleed photo card (design C). */
+const fullBleedCover = true;
 
 interface ShiftCardProps {
   shift: Shift;
@@ -33,6 +28,10 @@ interface ShiftCardProps {
   applicationOutcome?: ShiftApplication['outcome'];
   distanceKmOverride?: number;
   hideDistance?: boolean;
+  /** Device location. Only the LIVE tab should pass this. */
+  workerPoint?: { lat: number; lng: number } | null;
+  /** Used when the device location is missing. */
+  profileCity?: string;
   onPress: () => void;
   onToggleSave: () => void;
 }
@@ -41,89 +40,83 @@ export const ShiftCard: React.FC<ShiftCardProps> = ({
   shift,
   language,
   t,
-  saved,
   applicationStatus,
   applicationOutcome,
+  workerPoint,
+  profileCity,
   onPress,
-  onToggleSave,
 }) => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const isLive = Boolean(shift.urgent) && shift.dateISO === toLocalISODate(new Date());
   const applied = Boolean(applicationStatus && applicationStatus !== 'cancelled') || Boolean(applicationOutcome);
-  const statusLabel = applicationOutcome
-    ? applicationOutcome === 'completed'
-      ? t.market.statusCompleted
-      : applicationOutcome === 'no_show'
-        ? t.market.statusNoShow
-        : t.market.statusDeclined
-    : applicationStatus === 'selected'
-      ? t.market.statusAccepted
-      : applicationStatus === 'pending'
-        ? t.discover.appliedBadge
-        : null;
+  const net = estimateNetEarnings(shift.hourlyRate, shift.durationHours);
+  const photo = shift.customPhotoUri ? { uri: shift.customPhotoUri } : SHIFT_PHOTOS[shift.photoKey];
+
+  const distanceKm = liveDistanceKm(shift, workerPoint, profileCity);
+  const travelMinutes = distanceKm == null ? null : approximateTravelMinutes(distanceKm);
+  const startIn = minutesUntilYouCanStart(
+    minutesUntilShiftStart(shift.dateISO, shift.startTime),
+    travelMinutes
+  );
+
+  void fullBleedCover;
 
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}>
-      <View style={styles.cover}>
-        <LinearGradient
-          colors={COVER[shift.sector] ?? COVER.logistics}
-          style={StyleSheet.absoluteFill}
-        />
-        <Ionicons name={SECTOR_ICONS[shift.sector]} size={28} color="#6D28D9" style={styles.coverIcon} />
-        <View style={styles.coverRow}>
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+      <Image source={photo} style={StyleSheet.absoluteFill} resizeMode="cover" />
+      <LinearGradient
+        colors={['rgba(17,17,20,0.12)', 'rgba(17,17,20,0.82)']}
+        style={StyleSheet.absoluteFill}
+      />
+      <View style={styles.shade}>
+        <View style={styles.top}>
           {isLive ? <LiveMark compact label={t.market.liveWord} /> : <View />}
-          <Pressable
-            onPress={() => {
-              hapticSelection();
-              onToggleSave();
-            }}
-            hitSlop={8}
-            style={styles.bookmark}
-          >
-            <Ionicons
-              name={saved ? 'bookmark' : 'bookmark-outline'}
-              size={16}
-              color={saved ? theme.colors.primary : theme.colors.inkMuted}
+          <Pressable onPress={() => navigation.navigate('CompanyPublic', { companyName: shift.companyName })}>
+            <CompanyLogo
+              name={shift.companyName}
+              initials={shift.companyInitials}
+              color="#FFFFFF"
+              size={36}
+              borderRadius={12}
+              borderWidth={0}
             />
           </Pressable>
         </View>
-      </View>
-
-      <View style={styles.body}>
-        <Pressable
-          onPress={() => navigation.navigate('CompanyPublic', { companyName: shift.companyName })}
-          style={styles.companyRow}
-        >
-          <CompanyLogo
-            name={shift.companyName}
-            initials={shift.companyInitials}
-            color={shift.companyColor}
-            size={28}
-            borderRadius={10}
-            borderWidth={0}
-          />
-          <Text style={styles.company} numberOfLines={1}>
-            {shift.companyName}
+        <View>
+          <Text style={styles.net} accessibilityHint={t.market.estimateFoot}>
+            {interpolate(t.market.netShift, { amount: formatEuro(net) })}
           </Text>
-        </Pressable>
-
-        <Text style={styles.role} numberOfLines={1}>
-          {shift.title[language]}
-        </Text>
-
-        <View style={styles.payRow}>
-          <Text style={styles.pay}>{formatEuro(shift.hourlyRate)}</Text>
-          <Text style={styles.per}>{t.common.perHour}</Text>
-        </View>
-
-        <Text style={styles.meta} numberOfLines={1}>
-          {formatShortDate(shift.dateISO, language)} · {shift.startTime}–{shift.endTime} · {shift.city}
-        </Text>
-
-        <View style={styles.actionRow}>
-          {statusLabel ? <Text style={styles.status}>{statusLabel}</Text> : <View />}
-          <View style={styles.apply}>
-            <Text style={styles.applyText}>{applied ? t.market.cardView : t.market.cardApply}</Text>
+          <Text style={styles.gross}>
+            {interpolate(t.market.grossUnder, { amount: formatEuro(shift.hourlyRate) })}
+          </Text>
+          <Text style={styles.estimate}>{t.market.estimateFoot}</Text>
+          <Pressable
+            onPress={() => navigation.navigate('CompanyPublic', { companyName: shift.companyName })}
+            style={styles.chip}
+          >
+            <Ionicons name="business-outline" size={13} color="#fff" />
+            <Text style={styles.chipText} numberOfLines={1}>
+              {shift.companyName} · {shift.city}
+            </Text>
+          </Pressable>
+          {isLive ? (
+            <>
+              <Text style={styles.meta}>{interpolate(t.market.startIn, { min: startIn })}</Text>
+              {distanceKm != null && travelMinutes != null ? (
+                <Text style={styles.meta}>
+                  {interpolate(t.market.travelApprox, { km: distanceKm.toFixed(0), min: travelMinutes })}
+                </Text>
+              ) : null}
+            </>
+          ) : (
+            <Text style={styles.meta}>
+              {formatShortDate(shift.dateISO, language)} · {shift.startTime}–{shift.endTime}
+            </Text>
+          )}
+          <View style={styles.foot}>
+            <View style={styles.apply}>
+              <Text style={styles.applyText}>{applied ? t.market.cardView : t.market.cardApply}</Text>
+            </View>
           </View>
         </View>
       </View>
@@ -131,89 +124,78 @@ export const ShiftCard: React.FC<ShiftCardProps> = ({
   );
 };
 
+function liveDistanceKm(
+  shift: Shift,
+  workerPoint?: { lat: number; lng: number } | null,
+  profileCity?: string
+): number | null {
+  if (shift.latitude == null || shift.longitude == null) return null;
+  if (workerPoint) return distanceKmBetween(workerPoint.lat, workerPoint.lng, shift.latitude, shift.longitude);
+  if (profileCity) return distanceFromCityToPoint(profileCity, shift.latitude, shift.longitude);
+  return null;
+}
+
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: 24,
     marginHorizontal: 16,
     marginBottom: 12,
+    borderRadius: 22,
     overflow: 'hidden',
-    ...theme.shadow.card,
+    minHeight: 168,
+    backgroundColor: '#111114',
   },
-  cardPressed: { opacity: 0.96 },
-  cover: {
-    height: 88,
+  pressed: { opacity: 0.96 },
+  shade: {
+    minHeight: 168,
+    padding: 12,
     justifyContent: 'space-between',
   },
-  coverIcon: { position: 'absolute', right: 16, bottom: 12, opacity: 0.85 },
-  coverRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    padding: 10,
-  },
-  bookmark: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.72)',
-  },
-  body: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 14, gap: 4 },
-  companyRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  company: {
-    flex: 1,
-    fontSize: 13,
-    color: theme.colors.inkSecondary,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-  },
-  role: {
-    fontSize: 16,
-    color: theme.colors.ink,
-    fontFamily: 'PlusJakartaSans_700Bold',
-    letterSpacing: -0.3,
-  },
-  payRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 4, marginTop: 4 },
-  pay: {
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  net: {
+    color: '#fff',
     fontSize: 32,
     lineHeight: 36,
-    letterSpacing: -1.2,
-    color: theme.colors.ink,
+    letterSpacing: -1,
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontVariant: ['tabular-nums'],
   },
-  per: {
-    marginBottom: 4,
-    fontSize: 13,
-    color: theme.colors.inkMuted,
+  gross: {
+    color: 'rgba(255,255,255,0.82)',
+    fontSize: 14,
     fontFamily: 'PlusJakartaSans_600SemiBold',
+    marginTop: 2,
+  },
+  estimate: {
+    color: 'rgba(255,255,255,0.62)',
+    fontSize: 11,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    marginTop: 2,
   },
   meta: {
-    fontSize: 13,
-    color: theme.colors.inkMuted,
-    fontFamily: 'PlusJakartaSans_500Medium',
-  },
-  actionRow: {
-    marginTop: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  status: {
-    fontSize: 12,
-    color: theme.colors.primary,
-    fontFamily: 'PlusJakartaSans_700Bold',
-  },
-  apply: {
-    backgroundColor: theme.colors.ink,
-    borderRadius: 999,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-  },
-  applyText: {
     color: '#fff',
     fontSize: 13,
-    fontFamily: 'PlusJakartaSans_700Bold',
+    fontFamily: 'PlusJakartaSans_500Medium',
+    marginTop: 4,
   },
+  chip: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 8,
+    maxWidth: '100%',
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  chipText: { color: '#fff', fontSize: 13, fontFamily: 'PlusJakartaSans_700Bold', flexShrink: 1 },
+  foot: {
+    marginTop: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
+  apply: { backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  applyText: { color: theme.colors.ink, fontSize: 13, fontFamily: 'PlusJakartaSans_700Bold' },
 });

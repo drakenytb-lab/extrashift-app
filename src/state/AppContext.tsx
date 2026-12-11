@@ -839,6 +839,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         draft.acceptedLanguages.length > 0 ? draft.acceptedLanguages : ['EN', 'NL'],
       urgent: Boolean(draft.urgent) && draft.dateISO === todayISO,
       ownerEmail: (state.sessionEmail || state.companyProfile.email || '').trim().toLowerCase() || undefined,
+      latitude: draft.latitude ?? null,
+      longitude: draft.longitude ?? null,
     };
 
     setState((prev) => ({

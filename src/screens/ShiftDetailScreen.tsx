@@ -14,7 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { calculateDistanceKm } from '../data/dutchCities';
 import { toLocalISODate } from '../data/seedShifts';
 import { formatEuro, formatFullDate, interpolate } from '../i18n';
-import { estimateNetHourly } from '../config/wage';
+import { estimateNetEarnings } from '../lib/netEstimate';
 import { workerSeesApplication } from '../lib/ownership';
 import { useApp } from '../state/AppContext';
 import { ApplyModal, type ApplyConfirmPayload } from '../components/ApplyModal';
@@ -121,7 +121,7 @@ export const ShiftDetailScreen: React.FC = () => {
 
   const handleOpenMaps = () => {
     const q = encodeURIComponent(`${shift.address}, ${shift.city}, Netherlands`);
-    Linking.openURL(`https://maps.google.com/?q=${q}`).catch(() => {});
+    Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${q}`).catch(() => {});
   };
 
   const handleConfirmDeal = () => {
@@ -195,11 +195,16 @@ export const ShiftDetailScreen: React.FC = () => {
                 </Text>
               </View>
             </View>
-            <View style={styles.rateHeroBox}>
-              <Text style={styles.rateHeroValue}>{formatEuro(shift.hourlyRate)}</Text>
-              <Text style={styles.rateHeroUnit}>{t.common.perHour}</Text>
-            </View>
           </View>
+          <Text style={styles.rateHeroValue}>
+            {interpolate(t.market.netShift, {
+              amount: formatEuro(estimateNetEarnings(shift.hourlyRate, shift.durationHours)),
+            })}
+          </Text>
+          <Text style={styles.rateHeroUnit}>
+            {interpolate(t.market.grossUnder, { amount: formatEuro(shift.hourlyRate) })}
+          </Text>
+          <Text style={styles.payBody}>{t.market.estimateFoot}</Text>
 
           <Text style={styles.title}>{shift.title[state.language]}</Text>
           <Text style={styles.summary}>{shift.summary[state.language]}</Text>
@@ -210,7 +215,7 @@ export const ShiftDetailScreen: React.FC = () => {
           {payOpen ? (
             <Text style={styles.payBody}>
               {interpolate(t.market.howMuchBody, {
-                net: formatEuro(estimateNetHourly(shift.hourlyRate)),
+                net: formatEuro(estimateNetEarnings(shift.hourlyRate, shift.durationHours)),
                 gross: formatEuro(shift.hourlyRate),
               })}
             </Text>
@@ -249,7 +254,7 @@ export const ShiftDetailScreen: React.FC = () => {
 
           <Pressable onPress={handleOpenMaps} style={styles.mapsRow}>
             <Ionicons name="location-outline" size={16} color={theme.colors.primary} />
-            <Text style={styles.mapsAddr} numberOfLines={1}>
+            <Text style={styles.mapsAddr}>
               {shift.address}, {shift.city}
             </Text>
             <Text style={styles.mapsLink}>{t.shiftDetail.openMaps} →</Text>
@@ -590,9 +595,6 @@ const styles = StyleSheet.create({
     color: theme.colors.inkSecondary,
     fontSize: 12,
     fontFamily: 'PlusJakartaSans_600SemiBold',
-  },
-  rateHeroBox: {
-    alignItems: 'flex-end',
   },
   rateHeroValue: {
     fontSize: 40,

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Image,
   KeyboardAvoidingView,
@@ -18,6 +18,7 @@ import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { brandConfig } from '../../config/brand';
 import { DUTCH_STATUTORY_MINIMUM_HOURLY_WAGE, meetsMinimumWage } from '../../config/wage';
+import { geocodeAddress } from '../../lib/geocode';
 import {
   ALL_SECTORS,
   SHIFT_REQUIREMENT_PRESETS,
@@ -176,6 +177,8 @@ export const PostShiftScreen: React.FC = () => {
   const [startTime, setStartTime] = useState('09:00');
   const [endTime, setEndTime] = useState('17:00');
   const [urgent, setUrgent] = useState(false);
+  const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
+  const [pinNote, setPinNote] = useState('');
   const [hourlyRate, setHourlyRate] = useState(16);
   const [spotsTotal, setSpotsTotal] = useState(4);
   const [workMode, setWorkMode] = useState<WorkMode>('flex');
@@ -266,7 +269,28 @@ export const PostShiftScreen: React.FC = () => {
     }
   };
 
-  const handlePublish = () => {
+  useEffect(() => {
+    const query = `${address.trim()}, ${city.trim()}, Netherlands`;
+    if (address.trim().length < 4) {
+      setPin(null);
+      setPinNote('');
+      return;
+    }
+    let cancel = false;
+    const timer = setTimeout(() => {
+      void geocodeAddress(query).then((point) => {
+        if (cancel) return;
+        setPin(point);
+        setPinNote(point ? t.market.addressPin : t.market.addressPinMissing);
+      });
+    }, 1100);
+    return () => {
+      cancel = true;
+      clearTimeout(timer);
+    };
+  }, [address, city, t.market.addressPin, t.market.addressPinMissing]);
+
+  const handlePublish = async () => {
     if (!meetsMinimumWage(hourlyRate) || durationHours <= 0) {
       showAlert(
         t.postShift.title,
@@ -274,6 +298,7 @@ export const PostShiftScreen: React.FC = () => {
       );
       return;
     }
+    const located = pin ?? (await geocodeAddress(`${address.trim()}, ${city.trim()}, Netherlands`));
     const created = publishCompanyShift({
       sector,
       title,
@@ -297,6 +322,8 @@ export const PostShiftScreen: React.FC = () => {
       customPhotoUri,
       acceptedLanguages,
       urgent: urgent && dateISO === upcomingDates[0],
+      latitude: located?.lat ?? null,
+      longitude: located?.lng ?? null,
     });
     if (!created) {
       showAlert(
@@ -464,6 +491,7 @@ export const PostShiftScreen: React.FC = () => {
             <View style={styles.flex15}>
               <Text style={styles.sectionLabel}>{t.postShift.addressLabel}</Text>
               <TextInput value={address} onChangeText={setAddress} style={styles.input} />
+              {pinNote ? <Text style={styles.feeHint}>{pinNote}</Text> : null}
             </View>
           </View>
 

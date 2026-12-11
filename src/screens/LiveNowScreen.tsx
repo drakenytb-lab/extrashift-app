@@ -3,7 +3,7 @@ import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { toLocalISODate } from '../data/seedShifts';
-import { distanceToCityKm, readDeviceLocation } from '../lib/geo';
+import { readDeviceLocation } from '../lib/geo';
 import { useApp } from '../state/AppContext';
 import { LiveMark } from '../components/LiveMark';
 import { ShiftCard } from '../components/ShiftCard';
@@ -58,7 +58,6 @@ export const LiveNowScreen: React.FC = () => {
           </View>
         }
         renderItem={({ item }) => {
-          const km = coords ? distanceToCityKm(coords.lat, coords.lng, item.city) : null;
           const application = state.applications.find(
             (app) =>
               app.shiftId === item.id &&
@@ -73,14 +72,11 @@ export const LiveNowScreen: React.FC = () => {
                 t={t}
                 saved={state.savedShiftIds.includes(item.id)}
                 applicationStatus={application?.status}
-                distanceKmOverride={km ?? undefined}
-                hideDistance={km == null}
+                workerPoint={coords}
+                profileCity={state.profile.city}
                 onPress={() => navigation.navigate('ShiftDetail', { shiftId: item.id })}
                 onToggleSave={() => toggleSaveShift(item.id)}
               />
-              <Text style={styles.need}>
-                {item.spotsLeft} {t.market.stillNeeded} · {item.city}
-              </Text>
             </View>
           );
         }}
