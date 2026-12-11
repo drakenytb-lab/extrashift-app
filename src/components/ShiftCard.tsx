@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -6,10 +6,13 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SHIFT_PHOTOS } from '../data/shiftPhotos';
 import { toLocalISODate } from '../data/seedShifts';
-import { formatEuro, formatShortDate, interpolate, type TranslationSchema } from '../i18n';
-import { distanceFromCityToPoint, distanceKmBetween } from '../lib/geo';
-import { approximateTravelMinutes, minutesUntilShiftStart, minutesUntilYouCanStart } from '../lib/liveArrival';
+import { formatEuro, formatEuroAmount, formatShortDate, interpolate, type TranslationSchema } from '../i18n';
+import { calculateDistanceKm } from '../data/dutchCities';
+import { initialsFromName } from '../lib/companyMark';
+import { cityCenter, distanceFromCityToPoint, distanceKmBetween } from '../lib/geo';
+import { formatHoursLeft, minutesUntilShiftStart, remainingBillableHours } from '../lib/liveArrival';
 import { estimateNetEarnings } from '../lib/netEstimate';
+import { estimateRouteCached, type RoutePoint } from '../lib/routeDistance';
 import { theme } from '../theme/tokens';
 import type { LanguageCode, Shift, ShiftApplication, ShiftApplicationStatus } from '../types';
 import type { RootStackParamList } from '../navigation/types';
@@ -27,7 +30,6 @@ interface ShiftCardProps {
   applicationStatus?: ShiftApplicationStatus;
   applicationOutcome?: ShiftApplication['outcome'];
   distanceKmOverride?: number;
-  hideDistance?: boolean;
   /** Device location. Only the LIVE tab should pass this. */
   workerPoint?: { lat: number; lng: number } | null;
   /** Used when the device location is missing. */
@@ -42,6 +44,7 @@ export const ShiftCard: React.FC<ShiftCardProps> = ({
   t,
   applicationStatus,
   applicationOutcome,
+  distanceKmOverride,
   workerPoint,
   profileCity,
   onPress,
@@ -49,15 +52,18 @@ export const ShiftCard: React.FC<ShiftCardProps> = ({
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const isLive = Boolean(shift.urgent) && shift.dateISO === toLocalISODate(new Date());
   const applied = Boolean(applicationStatus && applicationStatus !== 'cancelled') || Boolean(applicationOutcome);
-  const net = estimateNetEarnings(shift.hourlyRate, shift.durationHours);
+  const untilStart = minutesUntilShiftStart(shift.dateISO, shift.startTime);
+  const alreadyRunning = isLive && untilStart <= 0;
+  const payableHours = alreadyRunning
+    ? remainingBillableHours(shift.dateISO, shift.endTime)
+    : shift.durationHours;
+  const net = estimateNetEarnings(shift.hourlyRate, payableHours);
   const photo = shift.customPhotoUri ? { uri: shift.customPhotoUri } : SHIFT_PHOTOS[shift.photoKey];
-
-  const distanceKm = liveDistanceKm(shift, workerPoint, profileCity);
-  const travelMinutes = distanceKm == null ? null : approximateTravelMinutes(distanceKm);
-  const startIn = minutesUntilYouCanStart(
-    minutesUntilShiftStart(shift.dateISO, shift.startTime),
-    travelMinutes
-  );
+  const straightKm = liveDistanceKm(shift, workerPoint, profileCity, distanceKmOverride);
+  const roadKm = useRoadKm(isLive, shift, workerPoint, profileCity);
+  const distanceKm = roadKm ?? straightKm;
+  const placeName = shift.clientName?.trim() || shift.companyName;
+  const companyInitials = initialsFromName(shift.companyName);
 
   void fullBleedCover;
 
@@ -74,7 +80,8 @@ export const ShiftCard: React.FC<ShiftCardProps> = ({
           <Pressable onPress={() => navigation.navigate('CompanyPublic', { companyName: shift.companyName })}>
             <CompanyLogo
               name={shift.companyName}
-              initials={shift.companyInitials}
+              initials={companyInitials}
+              logoUri={shift.companyLogoUri}
               color="#FFFFFF"
               size={36}
               borderRadius={12}
@@ -83,31 +90,44 @@ export const ShiftCard: React.FC<ShiftCardProps> = ({
           </Pressable>
         </View>
         <View>
-          <Text style={styles.net} accessibilityHint={t.market.estimateFoot}>
-            {interpolate(t.market.netShift, { amount: formatEuro(net) })}
+          {isLive ? (
+            <Text style={styles.away}>
+              {interpolate(t.market.kmAway, { km: distanceKm.toFixed(1).replace('.', ',') })}
+            </Text>
+          ) : null}
+          <Text style={styles.net}>
+            {interpolate(t.market.netShift, { amount: formatEuroAmount(net) })}
           </Text>
           <Text style={styles.gross}>
-            {interpolate(t.market.grossUnder, { amount: formatEuro(shift.hourlyRate) })}
+            {alreadyRunning
+              ? interpolate(t.market.remainingGross, {
+                  amount: formatEuroAmount(Math.round(shift.hourlyRate * payableHours)),
+                  time: formatHoursLeft(payableHours),
+                })
+              : interpolate(t.market.grossUnder, { amount: formatEuro(shift.hourlyRate) })}
           </Text>
-          <Text style={styles.estimate}>{t.market.estimateFoot}</Text>
           <Pressable
             onPress={() => navigation.navigate('CompanyPublic', { companyName: shift.companyName })}
             style={styles.chip}
           >
             <Ionicons name="business-outline" size={13} color="#fff" />
             <Text style={styles.chipText} numberOfLines={1}>
-              {shift.companyName} · {shift.city}
+              {placeName} · {shift.city}
             </Text>
           </Pressable>
+          {shift.clientName?.trim() ? (
+            <Text style={styles.via} numberOfLines={1}>
+              {interpolate(t.market.viaCompany, { company: shift.companyName })}
+            </Text>
+          ) : null}
           {isLive ? (
-            <>
-              <Text style={styles.meta}>{interpolate(t.market.startIn, { min: startIn })}</Text>
-              {distanceKm != null && travelMinutes != null ? (
-                <Text style={styles.meta}>
-                  {interpolate(t.market.travelApprox, { km: distanceKm.toFixed(0), min: travelMinutes })}
-                </Text>
-              ) : null}
-            </>
+            <Text style={styles.meta}>
+              {alreadyRunning
+                ? interpolate(t.market.happeningNow, { time: shift.endTime })
+                : untilStart > 60
+                  ? interpolate(t.market.startsAt, { time: shift.startTime })
+                  : interpolate(t.market.startIn, { min: Math.max(0, untilStart) })}
+            </Text>
           ) : (
             <Text style={styles.meta}>
               {formatShortDate(shift.dateISO, language)} · {shift.startTime}–{shift.endTime}
@@ -124,15 +144,50 @@ export const ShiftCard: React.FC<ShiftCardProps> = ({
   );
 };
 
+function useRoadKm(
+  enabled: boolean,
+  shift: Shift,
+  workerPoint?: RoutePoint | null,
+  profileCity?: string
+): number | null {
+  const [km, setKm] = useState<number | null>(null);
+  const origin = workerPoint ?? (profileCity ? cityCenter(profileCity) : null);
+  const lat = shift.latitude;
+  const lng = shift.longitude;
+  useEffect(() => {
+    if (!enabled || !origin || lat == null || lng == null) {
+      setKm(null);
+      return;
+    }
+    let cancel = false;
+    void estimateRouteCached(origin, { lat, lng }).then((route) => {
+      if (!cancel) setKm(route.distanceKm);
+    });
+    return () => {
+      cancel = true;
+    };
+  }, [enabled, origin?.lat, origin?.lng, lat, lng]);
+  return km;
+}
+
 function liveDistanceKm(
   shift: Shift,
   workerPoint?: { lat: number; lng: number } | null,
-  profileCity?: string
-): number | null {
-  if (shift.latitude == null || shift.longitude == null) return null;
-  if (workerPoint) return distanceKmBetween(workerPoint.lat, workerPoint.lng, shift.latitude, shift.longitude);
-  if (profileCity) return distanceFromCityToPoint(profileCity, shift.latitude, shift.longitude);
-  return null;
+  profileCity?: string,
+  distanceKmOverride?: number
+): number {
+  if (shift.latitude != null && shift.longitude != null) {
+    if (workerPoint) {
+      return distanceKmBetween(workerPoint.lat, workerPoint.lng, shift.latitude, shift.longitude);
+    }
+    if (profileCity) {
+      const fromCity = distanceFromCityToPoint(profileCity, shift.latitude, shift.longitude);
+      if (fromCity != null) return fromCity;
+    }
+  }
+  if (distanceKmOverride != null && Number.isFinite(distanceKmOverride)) return distanceKmOverride;
+  if (profileCity) return calculateDistanceKm(profileCity, shift.city, shift.distanceKm);
+  return shift.distanceKm;
 }
 
 const styles = StyleSheet.create({
@@ -151,24 +206,24 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  away: {
+    color: '#fff',
+    fontSize: 13,
+    fontFamily: 'PlusJakartaSans_700Bold',
+    marginBottom: 4,
+  },
   net: {
     color: '#fff',
-    fontSize: 32,
-    lineHeight: 36,
-    letterSpacing: -1,
+    fontSize: 28,
+    lineHeight: 32,
+    letterSpacing: -0.8,
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontVariant: ['tabular-nums'],
   },
   gross: {
-    color: 'rgba(255,255,255,0.82)',
-    fontSize: 14,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    marginTop: 2,
-  },
-  estimate: {
-    color: 'rgba(255,255,255,0.62)',
-    fontSize: 11,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
+    color: '#fff',
+    fontSize: 15,
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
     marginTop: 2,
   },
   meta: {
@@ -190,6 +245,12 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   chipText: { color: '#fff', fontSize: 13, fontFamily: 'PlusJakartaSans_700Bold', flexShrink: 1 },
+  via: {
+    color: 'rgba(255,255,255,0.82)',
+    fontSize: 12,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    marginTop: 4,
+  },
   foot: {
     marginTop: 10,
     flexDirection: 'row',

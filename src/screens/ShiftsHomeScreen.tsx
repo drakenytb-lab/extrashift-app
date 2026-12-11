@@ -20,6 +20,7 @@ export const ShiftsHomeScreen: React.FC = () => {
     if (route.params?.segment) setSegment(route.params.segment);
   }, [route.params?.segment]);
 
+  const showMoney = liveTabShowsEmoji();
   const items: Array<{ key: ShiftsSegment; label: string }> = [
     { key: 'find', label: t.market.findTab },
     { key: 'live', label: t.market.liveTab },
@@ -41,11 +42,12 @@ export const ShiftsHomeScreen: React.FC = () => {
                 }}
                 style={[styles.seg, active && styles.segActive]}
               >
-                <View style={styles.segInner}>
+                <View style={[styles.segInner, item.key === 'live' && styles.liveInner]}>
                   {item.key === 'live' ? <View style={styles.liveDot} /> : null}
                   <Text style={[styles.segText, active && styles.segTextActive, item.key === 'live' && styles.liveText]}>
-                    {item.key === 'live' ? `${t.market.liveWord} 👷` : item.label}
+                    {item.key === 'live' ? t.market.liveWord : item.label}
                   </Text>
+                  {item.key === 'live' && showMoney ? <Text style={styles.liveEmoji}>💰</Text> : null}
                 </View>
               </Pressable>
             );
@@ -56,6 +58,11 @@ export const ShiftsHomeScreen: React.FC = () => {
     </View>
   );
 };
+
+function liveTabShowsEmoji(): boolean {
+  if (typeof window === 'undefined') return true;
+  return new URLSearchParams(window.location.search).get('tabEmoji') !== '0';
+}
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.colors.background },
@@ -70,7 +77,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#EDEDF0',
     borderRadius: 16,
     padding: 3,
-    gap: 2,
+    gap: 6,
   },
   seg: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 8, borderRadius: 13 },
   segActive: {
@@ -81,7 +88,9 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
   },
   segInner: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  liveInner: { gap: 8 },
   liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#E11D48' },
+  liveEmoji: { fontSize: 15, marginLeft: 2 },
   liveText: { color: '#E11D48' },
   segText: {
     fontSize: 13,

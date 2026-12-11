@@ -105,6 +105,12 @@ export interface Shift {
   /** Set when the employer geocodes the address. Null until then. */
   latitude?: number | null;
   longitude?: number | null;
+  /** Uploaded company logo. Absent until the company adds one. */
+  companyLogoUri?: string;
+  /** Workplace or client, when an agency posts for someone else. */
+  clientName?: string;
+  /** Pending shifts stay off the public boards until an admin approves them. */
+  listingStatus?: 'pending' | 'approved';
 }
 
 export interface ShiftApplication {
@@ -198,6 +204,7 @@ export interface NewShiftDraft {
   urgent?: boolean;
   latitude?: number | null;
   longitude?: number | null;
+  clientName?: string;
 }
 
 export interface PayoutRecord {

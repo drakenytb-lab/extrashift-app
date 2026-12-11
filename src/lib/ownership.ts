@@ -27,10 +27,16 @@ export function companyOwnsShift(shift: Shift, state: Pick<AppState, 'sessionEma
   return builtInDemo && !isCustomCompanySession(state);
 }
 
+/** Pending posts stay off public boards. Older rows have no status and stay visible. */
+export function isPublicListing(shift: Shift): boolean {
+  return shift.listingStatus !== 'pending';
+}
+
 /** On the live backend, hide the unlabeled local sample catalogue. */
 export function shiftsForWorkerBrowse(shifts: Shift[], demoMode: boolean): Shift[] {
-  if (demoMode) return shifts;
-  return shifts.filter((shift) => Boolean(shift.ownerEmail));
+  const visible = shifts.filter(isPublicListing);
+  if (demoMode) return visible;
+  return visible.filter((shift) => Boolean(shift.ownerEmail));
 }
 
 export function workerSeesApplication(app: ShiftApplication, sessionEmail: string): boolean {

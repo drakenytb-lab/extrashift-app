@@ -58,8 +58,9 @@ export async function pushShift(shift: Shift): Promise<string | null> {
     ...base,
     latitude: shift.latitude ?? null,
     longitude: shift.longitude ?? null,
+    status: shift.listingStatus ?? 'approved',
   });
-  if (result.error && /latitude|longitude|column/i.test(result.error.message)) {
+  if (result.error && /latitude|longitude|status|column/i.test(result.error.message)) {
     result = await client.from('shifts').upsert(base);
   }
   return errorText(result.error);
@@ -119,7 +120,12 @@ export async function pullMarketplace(): Promise<RemoteBundle | null> {
   ]);
   let shiftResult = await client
     .from('shifts')
-    .select('payload, hourly_pay, urgent, spots_left, latitude, longitude');
+    .select('payload, hourly_pay, urgent, spots_left, latitude, longitude, status');
+  if (shiftResult.error) {
+    shiftResult = await client
+      .from('shifts')
+      .select('payload, hourly_pay, urgent, spots_left, latitude, longitude');
+  }
   if (shiftResult.error) {
     shiftResult = await client.from('shifts').select('payload, hourly_pay, urgent, spots_left');
   }
@@ -131,6 +137,7 @@ export async function pullMarketplace(): Promise<RemoteBundle | null> {
   for (const row of shiftRows ?? []) {
     const payload = row.payload as Shift | null;
     if (!payload || typeof payload !== 'object' || !payload.id) continue;
+    const columnStatus = row.status === 'pending' || row.status === 'approved' ? row.status : undefined;
     shifts.push({
       ...payload,
       hourlyRate: Number(row.hourly_pay ?? payload.hourlyRate),
@@ -138,6 +145,7 @@ export async function pullMarketplace(): Promise<RemoteBundle | null> {
       spotsLeft: Number(row.spots_left ?? payload.spotsLeft),
       latitude: row.latitude ?? payload.latitude ?? null,
       longitude: row.longitude ?? payload.longitude ?? null,
+      listingStatus: columnStatus ?? payload.listingStatus,
     });
   }
 

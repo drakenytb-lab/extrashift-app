@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Image,
   KeyboardAvoidingView,
@@ -13,12 +13,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { brandConfig } from '../../config/brand';
 import { DUTCH_STATUTORY_MINIMUM_HOURLY_WAGE, meetsMinimumWage } from '../../config/wage';
+import { initialsFromName } from '../../lib/companyMark';
 import { geocodeAddress } from '../../lib/geocode';
+import { companyOwnsShift } from '../../lib/ownership';
 import {
   ALL_SECTORS,
   SHIFT_REQUIREMENT_PRESETS,
@@ -161,7 +163,11 @@ const FLOOR_LANG_CODES = ['EN', 'NL', 'RO', 'HU', 'PL'];
 
 export const PostShiftScreen: React.FC = () => {
   const tabNav = useNavigation<BottomTabNavigationProp<CompanyTabParamList>>();
-  const { state, t, publishCompanyShift } = useApp();
+  const route = useRoute<RouteProp<CompanyTabParamList, 'PostShift'>>();
+  const { state, t, publishCompanyShift, updateCompanyShift } = useApp();
+  const editingShift = state.shifts.find(
+    (item) => item.id === route.params?.shiftId && companyOwnsShift(item, state)
+  );
 
   const upcomingDates = useMemo(() => getUpcomingDates(7), []);
   const [sector, setSector] = useState<SectorId>('logistics');
@@ -172,6 +178,8 @@ export const PostShiftScreen: React.FC = () => {
   const [title, setTitle] = useState('Kitchen service');
   const [city, setCity] = useState(state.companyProfile.city);
   const [address, setAddress] = useState(state.companyProfile.address);
+  const [clientName, setClientName] = useState('');
+  const [rightsConfirmed, setRightsConfirmed] = useState(false);
   const [dateISO, setDateISO] = useState(upcomingDates[0]);
   const [timePresetKey, setTimePresetKey] = useState('day');
   const [startTime, setStartTime] = useState('09:00');
@@ -269,6 +277,39 @@ export const PostShiftScreen: React.FC = () => {
     }
   };
 
+  const hydratedId = useRef<string | null>(null);
+  useEffect(() => {
+    if (!editingShift) {
+      hydratedId.current = null;
+      return;
+    }
+    if (hydratedId.current === editingShift.id) return;
+    hydratedId.current = editingShift.id;
+    setSector(editingShift.sector);
+    setPhotoKey(editingShift.photoKey);
+    setCustomPhotoUri(editingShift.customPhotoUri);
+    setTitle(editingShift.title.en);
+    setCity(editingShift.city);
+    setAddress(editingShift.address);
+    setClientName(editingShift.clientName ?? '');
+    setRightsConfirmed(true);
+    setDateISO(editingShift.dateISO);
+    setStartTime(editingShift.startTime);
+    setEndTime(editingShift.endTime);
+    setUrgent(Boolean(editingShift.urgent));
+    setHourlyRate(editingShift.hourlyRate);
+    setSpotsTotal(editingShift.spotsTotal);
+    setWorkMode(editingShift.workMode);
+    setDirectPayEligible(editingShift.directPayEligible);
+    setInstantConfirm(editingShift.instantConfirm);
+    setDutchRequired(editingShift.dutchRequired);
+    setAcceptedLanguages(editingShift.acceptedLanguages);
+    setSummary(editingShift.summary.en);
+    if (editingShift.latitude != null && editingShift.longitude != null) {
+      setPin({ lat: editingShift.latitude, lng: editingShift.longitude });
+    }
+  }, [editingShift]);
+
   useEffect(() => {
     const query = `${address.trim()}, ${city.trim()}, Netherlands`;
     if (address.trim().length < 4) {
@@ -291,6 +332,10 @@ export const PostShiftScreen: React.FC = () => {
   }, [address, city, t.market.addressPin, t.market.addressPinMissing]);
 
   const handlePublish = async () => {
+    if (!rightsConfirmed) {
+      showAlert(t.postShift.title, t.postShift.rightsRequired);
+      return;
+    }
     if (!meetsMinimumWage(hourlyRate) || durationHours <= 0) {
       showAlert(
         t.postShift.title,
@@ -299,7 +344,7 @@ export const PostShiftScreen: React.FC = () => {
       return;
     }
     const located = pin ?? (await geocodeAddress(`${address.trim()}, ${city.trim()}, Netherlands`));
-    const created = publishCompanyShift({
+    const draft = {
       sector,
       title,
       summary,
@@ -324,8 +369,16 @@ export const PostShiftScreen: React.FC = () => {
       urgent: urgent && dateISO === upcomingDates[0],
       latitude: located?.lat ?? null,
       longitude: located?.lng ?? null,
-    });
+      clientName: clientName.trim() || undefined,
+    };
+    const created = editingShift
+      ? updateCompanyShift(editingShift.id, draft)
+      : publishCompanyShift(draft);
     if (!created) {
+      if (editingShift?.urgent && hourlyRate + 1e-9 < editingShift.hourlyRate) {
+        showAlert(t.market.cannotLower, t.market.cannotLower);
+        return;
+      }
       showAlert(
         t.postShift.title,
         interpolate(t.market.minWageError, { wage: DUTCH_STATUTORY_MINIMUM_HOURLY_WAGE.toFixed(2) })
@@ -334,9 +387,9 @@ export const PostShiftScreen: React.FC = () => {
     }
     hapticSuccess();
 
-    showAlert(t.postShift.publishedTitle, t.postShift.publishedBody, () =>
-      tabNav.navigate('CompanyDashboard')
-    );
+    const titleText = editingShift ? t.postShift.savedTitle : t.postShift.publishedTitle;
+    const bodyText = editingShift ? t.postShift.savedBody : t.postShift.publishedBody;
+    showAlert(titleText, bodyText, () => tabNav.navigate('CompanyDashboard'));
   };
 
   return (
@@ -344,8 +397,8 @@ export const PostShiftScreen: React.FC = () => {
       <SafeAreaView edges={['top']} style={styles.header}>
         <View style={styles.headerRow}>
           <View style={styles.headerLeft}>
-            <Text style={styles.screenTitle}>{t.postShift.title}</Text>
-            <Text style={styles.subtitle}>{t.postShift.subtitle}</Text>
+            <Text style={styles.screenTitle}>{editingShift ? t.companyDashboard.editShift : t.postShift.title}</Text>
+            <Text style={styles.subtitle}>{editingShift ? t.postShift.editBanner : t.postShift.subtitle}</Text>
           </View>
         </View>
       </SafeAreaView>
@@ -426,14 +479,15 @@ export const PostShiftScreen: React.FC = () => {
               <View style={styles.previewRibbon}>
                 <CompanyLogo
                   name={state.companyProfile.companyName}
-                  initials={state.companyProfile.initials}
+                  initials={initialsFromName(state.companyProfile.companyName)}
+                  logoUri={state.companyProfile.logoUri}
                   color={theme.colors.primary}
                   size={24}
                   borderRadius={7}
                   borderWidth={0}
                 />
                 <Text style={styles.previewRibbonText} numberOfLines={1}>
-                  {state.companyProfile.companyName}
+                  {clientName.trim() || state.companyProfile.companyName}
                 </Text>
                 <Ionicons name="checkmark-circle" size={13} color={theme.colors.primary} />
               </View>
@@ -494,6 +548,30 @@ export const PostShiftScreen: React.FC = () => {
               {pinNote ? <Text style={styles.feeHint}>{pinNote}</Text> : null}
             </View>
           </View>
+
+          <Text style={styles.sectionLabel}>{t.postShift.clientLabel}</Text>
+          <TextInput
+            value={clientName}
+            onChangeText={setClientName}
+            placeholder={t.postShift.clientPlaceholder}
+            placeholderTextColor={theme.colors.inkMuted}
+            style={styles.input}
+          />
+          <Text style={styles.feeHint}>{t.postShift.clientHint}</Text>
+
+          <Pressable
+            onPress={() => setRightsConfirmed((value) => !value)}
+            style={styles.rightsRow}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: rightsConfirmed }}
+          >
+            <Ionicons
+              name={rightsConfirmed ? 'checkbox' : 'square-outline'}
+              size={22}
+              color={rightsConfirmed ? theme.colors.primary : theme.colors.inkMuted}
+            />
+            <Text style={styles.rightsText}>{t.postShift.rightsConfirm}</Text>
+          </Pressable>
 
           {/* Date Selector */}
           <Text style={styles.sectionLabel}>{t.postShift.dateLabel}</Text>
@@ -785,7 +863,7 @@ export const PostShiftScreen: React.FC = () => {
           </LinearGradient>
 
           <PrimaryButton
-            label={t.postShift.publishCta}
+            label={editingShift ? t.postShift.saveCta : t.postShift.publishCta}
             icon="rocket-outline"
             onPress={handlePublish}
             style={styles.publishBtn}
@@ -1019,6 +1097,20 @@ const styles = StyleSheet.create({
     color: theme.colors.inkMuted,
     fontFamily: 'PlusJakartaSans_500Medium',
     marginBottom: 8,
+  },
+  rightsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    marginTop: 4,
+    marginBottom: 16,
+  },
+  rightsText: {
+    flex: 1,
+    fontSize: 14,
+    lineHeight: 20,
+    color: theme.colors.ink,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
   },
   toggleLabel: {
     flex: 1,

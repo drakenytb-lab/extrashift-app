@@ -107,6 +107,7 @@ export const ShiftsScreen: React.FC = () => {
           const haystack = [
             shift.title[state.language],
             shift.companyName,
+            shift.clientName ?? '',
             shift.city,
             t.sectors[shift.sector],
             ...shift.requirements[state.language],

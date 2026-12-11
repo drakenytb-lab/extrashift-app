@@ -4,6 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { toLocalISODate } from '../data/seedShifts';
 import { readDeviceLocation } from '../lib/geo';
+import { rememberWorkerPoint } from '../lib/routeDistance';
 import { useApp } from '../state/AppContext';
 import { LiveMark } from '../components/LiveMark';
 import { ShiftCard } from '../components/ShiftCard';
@@ -22,7 +23,9 @@ export const LiveNowScreen: React.FC = () => {
   useEffect(() => {
     let active = true;
     readDeviceLocation().then((next) => {
-      if (active) setCoords(next);
+      if (!active) return;
+      setCoords(next);
+      rememberWorkerPoint(next);
     });
     return () => {
       active = false;
