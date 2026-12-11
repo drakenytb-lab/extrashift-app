@@ -3,14 +3,15 @@ import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { toLocalISODate } from '../data/seedShifts';
-import { distanceToCityKm, readDeviceLocation } from '../lib/geo';
+import { readDeviceLocation } from '../lib/geo';
+import { rememberWorkerPoint } from '../lib/routeDistance';
 import { useApp } from '../state/AppContext';
 import { LiveMark } from '../components/LiveMark';
 import { ShiftCard } from '../components/ShiftCard';
 import type { RootStackParamList } from '../navigation/types';
 import { theme } from '../theme/tokens';
 import { isDemoMode } from '../lib/supabaseClient';
-import { shiftsForWorkerBrowse, workerSeesApplication } from '../lib/ownership';
+import { isLiveListing, shiftsForWorkerBrowse, workerSeesApplication } from '../lib/ownership';
 
 /** Urgent shifts for today, soonest start first. Distance only with permission. */
 export const LiveNowScreen: React.FC = () => {
@@ -22,7 +23,9 @@ export const LiveNowScreen: React.FC = () => {
   useEffect(() => {
     let active = true;
     readDeviceLocation().then((next) => {
-      if (active) setCoords(next);
+      if (!active) return;
+      setCoords(next);
+      rememberWorkerPoint(next);
     });
     return () => {
       active = false;
@@ -32,7 +35,7 @@ export const LiveNowScreen: React.FC = () => {
   const liveShifts = useMemo(
     () =>
       shiftsForWorkerBrowse(state.shifts, isDemoMode)
-        .filter((shift) => shift.urgent && shift.dateISO === todayISO && shift.spotsLeft > 0)
+        .filter((shift) => isLiveListing(shift, todayISO))
         .slice()
         .sort((a, b) => a.startTime.localeCompare(b.startTime)),
     [state.shifts, todayISO]
@@ -58,7 +61,6 @@ export const LiveNowScreen: React.FC = () => {
           </View>
         }
         renderItem={({ item }) => {
-          const km = coords ? distanceToCityKm(coords.lat, coords.lng, item.city) : null;
           const application = state.applications.find(
             (app) =>
               app.shiftId === item.id &&
@@ -73,14 +75,11 @@ export const LiveNowScreen: React.FC = () => {
                 t={t}
                 saved={state.savedShiftIds.includes(item.id)}
                 applicationStatus={application?.status}
-                distanceKmOverride={km ?? undefined}
-                hideDistance={km == null}
+                workerPoint={coords}
+                profileCity={state.profile.city}
                 onPress={() => navigation.navigate('ShiftDetail', { shiftId: item.id })}
                 onToggleSave={() => toggleSaveShift(item.id)}
               />
-              <Text style={styles.need}>
-                {item.spotsLeft} {t.market.stillNeeded} · {item.city}
-              </Text>
             </View>
           );
         }}

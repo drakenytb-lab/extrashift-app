@@ -3,11 +3,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { brandConfig } from '../config/brand';
 import { meetsMinimumWage } from '../config/wage';
 import { createSeedData, DEFAULT_FILTERS, toLocalISODate } from '../data/seedShifts';
+import { initialsFromName } from '../lib/companyMark';
 import { SECTOR_DEFAULT_PHOTO } from '../data/shiftPhotos';
 import { getTranslations, type TranslationSchema } from '../i18n';
 import { detectDefaultWorkerLanguage, readWebEntry } from '../lib/deviceLanguage';
 import { supabase } from '../lib/supabaseClient';
-import { workerSeesApplication } from '../lib/ownership';
+import { companyOwnsShift, workerSeesApplication } from '../lib/ownership';
 import {
   pullMarketplace,
   pushApplication,
@@ -80,6 +81,7 @@ interface AppContextValue {
   demoApproveHours: (applicationId: string) => void;
   requestDirectPay: () => PayoutRecord | null;
   publishCompanyShift: (draft: NewShiftDraft) => Shift | null;
+  updateCompanyShift: (shiftId: string, draft: NewShiftDraft) => Shift | null;
   reviewCompanyApplicant: (applicantId: string, decision: 'accepted' | 'declined') => void;
   approveCompanyTimesheet: (applicantId: string, companyRating: number) => void;
   openOrCreateApplicantThread: (applicant: CompanyApplicant) => string;
@@ -94,9 +96,7 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | undefined>(undefined);
 
 function initialsFrom(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  return (name.trim().slice(0, 2) || 'ES').toUpperCase();
+  return initialsFromName(name) || 'ES';
 }
 
 function withAccount(prev: AppState, account: LocalAccount): AppState {
@@ -320,14 +320,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const updateCompanyProfile = (updates: Partial<CompanyProfile>) => {
     setState((prev) => {
       const nextName = updates.companyName?.trim();
-      let nextInitials = updates.initials ?? prev.companyProfile.initials;
-      if (nextName) {
-        const parts = nextName.split(/\s+/).filter(Boolean);
-        nextInitials =
-          parts.length >= 2
-            ? `${parts[0][0]}${parts[1][0]}`.toUpperCase()
-            : nextName.slice(0, 2).toUpperCase();
-      }
+      const nextInitials = nextName ? initialsFrom(nextName) : (updates.initials ?? prev.companyProfile.initials);
       const nextProfile = {
         ...prev.companyProfile,
         ...updates,
@@ -344,18 +337,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           kvkNumber: nextProfile.kvkNumber,
           logoUri: nextProfile.logoUri,
         }),
-        shifts: nextName
-          ? prev.shifts.map((shift) =>
-              shift.ownerEmail && shift.ownerEmail.toLowerCase() === email
-                ? {
-                    ...shift,
-                    companyName: nextName.replace(/\s*B\.V\.$/, ''),
-                    companyInitials: nextInitials,
-                    companyColor: '#7C3AED',
-                  }
-                : shift
-            )
-          : prev.shifts,
+        shifts: prev.shifts.map((shift) => {
+          if (!shift.ownerEmail || shift.ownerEmail.toLowerCase() !== email) return shift;
+          return {
+            ...shift,
+            ...(nextName
+              ? {
+                  companyName: nextName.replace(/\s*B\.V\.$/, ''),
+                  companyInitials: nextInitials,
+                  companyColor: '#7C3AED',
+                }
+              : {}),
+            companyLogoUri: nextProfile.logoUri,
+            companyCoverUri: nextProfile.coverPhotoUri,
+          };
+        }),
       };
     });
   };
@@ -369,7 +365,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       },
       shifts: prev.shifts.map((s) =>
         s.ownerEmail && s.ownerEmail.toLowerCase() === prev.sessionEmail.toLowerCase()
-          ? { ...s, customPhotoUri: uri }
+          ? { ...s, customPhotoUri: uri, companyCoverUri: uri }
           : s
       ),
     }));
@@ -787,7 +783,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const createdShift: Shift = {
       id: `shift-comp-${Date.now()}`,
       companyName: state.companyProfile.companyName.replace(/\s*B\.V\.$/, ''),
-      companyInitials: state.companyProfile.initials,
+      companyInitials: initialsFrom(state.companyProfile.companyName),
+      companyLogoUri: state.companyProfile.logoUri,
+      companyCoverUri: state.companyProfile.coverPhotoUri,
       companyColor: '#7C3AED',
       companyRating: state.companyProfile.rating,
       reviewCount: state.companyProfile.reviewCount,
@@ -839,6 +837,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         draft.acceptedLanguages.length > 0 ? draft.acceptedLanguages : ['EN', 'NL'],
       urgent: Boolean(draft.urgent) && draft.dateISO === todayISO,
       ownerEmail: (state.sessionEmail || state.companyProfile.email || '').trim().toLowerCase() || undefined,
+      latitude: draft.latitude ?? null,
+      longitude: draft.longitude ?? null,
+      clientName: draft.clientName?.trim() || undefined,
+      listingStatus: 'pending',
     };
 
     setState((prev) => ({
@@ -849,6 +851,52 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     void pushCompany(state.companyProfile).then(noteSync);
 
     return createdShift;
+  };
+
+  const updateCompanyShift = (shiftId: string, draft: NewShiftDraft): Shift | null => {
+    const existing = state.shifts.find((item) => item.id === shiftId);
+    if (!existing || !companyOwnsShift(existing, state)) return null;
+    if (!meetsMinimumWage(draft.hourlyRate)) return null;
+    if (existing.urgent && draft.hourlyRate + 1e-9 < existing.hourlyRate) return null;
+    const todayISO = toLocalISODate(new Date());
+    const cleanTitle = draft.title.trim() || existing.title.en;
+    const cleanSummary = draft.summary.trim() || existing.summary.en;
+    const spotDelta = draft.spotsTotal - existing.spotsTotal;
+    const updated: Shift = {
+      ...existing,
+      title: { en: cleanTitle, nl: cleanTitle, ro: cleanTitle, hu: cleanTitle, pl: cleanTitle },
+      summary: { en: cleanSummary, nl: cleanSummary, ro: cleanSummary, hu: cleanSummary, pl: cleanSummary },
+      sector: draft.sector,
+      city: draft.city.trim() || existing.city,
+      address: draft.address.trim() || existing.address,
+      dateISO: draft.dateISO,
+      startTime: draft.startTime,
+      endTime: draft.endTime,
+      durationHours: draft.durationHours,
+      breakMinutes: draft.breakMinutes,
+      timeOfDay: draft.timeOfDay,
+      hourlyRate: draft.hourlyRate,
+      spotsTotal: draft.spotsTotal,
+      spotsLeft: Math.max(0, existing.spotsLeft + spotDelta),
+      workMode: draft.workMode,
+      directPayEligible: draft.directPayEligible,
+      instantConfirm: draft.instantConfirm,
+      dutchRequired: draft.dutchRequired,
+      photoKey: draft.photoKey ?? existing.photoKey,
+      customPhotoUri: draft.customPhotoUri ?? existing.customPhotoUri,
+      acceptedLanguages: draft.acceptedLanguages.length > 0 ? draft.acceptedLanguages : existing.acceptedLanguages,
+      urgent: Boolean(draft.urgent) && draft.dateISO === todayISO,
+      latitude: draft.latitude ?? existing.latitude ?? null,
+      longitude: draft.longitude ?? existing.longitude ?? null,
+      clientName: draft.clientName?.trim() || undefined,
+      listingStatus: existing.listingStatus,
+    };
+    setState((prev) => ({
+      ...prev,
+      shifts: prev.shifts.map((item) => (item.id === shiftId ? updated : item)),
+    }));
+    void pushShift(updated).then(noteSync);
+    return updated;
   };
 
   const raiseLivePay = (shiftId: string, nextRate: number): boolean => {
@@ -1238,6 +1286,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     demoApproveHours,
     requestDirectPay,
     publishCompanyShift,
+    updateCompanyShift,
     reviewCompanyApplicant,
     approveCompanyTimesheet,
     openOrCreateApplicantThread,

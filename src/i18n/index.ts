@@ -44,6 +44,13 @@ export function formatEuro(amount: number): string {
   return `€${fixed}`;
 }
 
+/** Whole euros stay short (`€109`). Cents stay (`€16,50`). */
+export function formatEuroAmount(amount: number): string {
+  const rounded = Math.round(amount * 100) / 100;
+  if (Math.abs(rounded - Math.round(rounded)) < 0.001) return `€${Math.round(rounded)}`;
+  return formatEuro(rounded);
+}
+
 export function parseLocalISODate(dateISO: string): Date {
   const [y, m, d] = dateISO.split('-').map(Number);
   return new Date(y, (m || 1) - 1, d || 1, 12, 0, 0);

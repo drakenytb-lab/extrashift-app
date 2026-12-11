@@ -107,6 +107,7 @@ export const ShiftsScreen: React.FC = () => {
           const haystack = [
             shift.title[state.language],
             shift.companyName,
+            shift.clientName ?? '',
             shift.city,
             t.sectors[shift.sector],
             ...shift.requirements[state.language],
@@ -293,6 +294,7 @@ export const ShiftsScreen: React.FC = () => {
             applicationStatus={applicationByShift.get(item.shift.id)?.status}
             applicationOutcome={applicationByShift.get(item.shift.id)?.outcome}
             distanceKmOverride={item.distanceKm}
+            profileCity={state.profile.city}
             onPress={() => navigation.navigate('ShiftDetail', { shiftId: item.shift.id })}
             onToggleSave={() => toggleSaveShift(item.shift.id)}
           />
@@ -355,7 +357,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: theme.spacing.lg,
-    marginBottom: 12,
+    marginBottom: 6,
   },
   topActions: {
     flexDirection: 'row',
@@ -386,15 +388,15 @@ const styles = StyleSheet.create({
   },
   greetingRow: {
     paddingHorizontal: theme.spacing.lg,
-    marginBottom: 12,
-    gap: 8,
+    marginBottom: 6,
+    gap: 6,
   },
   greetingTitle: {
-    fontSize: 28,
+    fontSize: 24,
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
-    letterSpacing: -0.9,
-    lineHeight: 33,
+    letterSpacing: -0.7,
+    lineHeight: 28,
   },
   locPill: {
     alignSelf: 'flex-start',
@@ -427,7 +429,7 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.border,
     borderRadius: 18,
     paddingHorizontal: 14,
-    height: 48,
+    height: 40,
   },
   searchInput: {
     flex: 1,
@@ -468,8 +470,8 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans_800ExtraBold',
   },
   stripContainer: {
-    paddingTop: 10,
-    paddingBottom: 4,
+    paddingTop: 4,
+    paddingBottom: 2,
   },
   rateStrip: {
     paddingHorizontal: theme.spacing.lg,

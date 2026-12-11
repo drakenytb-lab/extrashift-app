@@ -242,7 +242,7 @@ for (const shift of seed.shifts) {
 console.log('4b. Verifying no third-party company logos are bundled & ShiftCard stays a short cover...');
 assert.ok(!fs.existsSync(path.join(ROOT, 'assets', 'logos')), 'Third-party logos must not be bundled');
 const shiftCardSource = fs.readFileSync(path.join(ROOT, 'src/components/ShiftCard.tsx'), 'utf8');
-assert.ok(shiftCardSource.includes('height: 88'), 'ShiftCard cover must stay short');
+assert.ok(shiftCardSource.includes('fullBleedCover'), 'ShiftCard must keep the full-bleed photo cover');
 assert.ok(
   shiftCardSource.includes('style={StyleSheet.absoluteFill}'),
   'ShiftCard cover must paint with StyleSheet.absoluteFill'

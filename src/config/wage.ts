@@ -1,3 +1,5 @@
+import { NET_OF_GROSS_FACTOR } from '../lib/netEstimate';
+
 /**
  * Dutch statutory minimum hourly wage (gross) for employees aged 21 and older.
  *
@@ -8,17 +10,9 @@
  */
 export const DUTCH_STATUTORY_MINIMUM_HOURLY_WAGE = 14.99;
 
-/**
- * Illustrative share withheld on an extra shift (payroll tax and national insurance)
- * when the labour tax credit is not applied — a common case when this is not the
- * worker's only job. Real net pay depends on the person. This is an estimate, not
- * tax advice. Review when tax brackets change (yearly, together with the wage above).
- */
-export const ESTIMATED_WITHHOLDING_RATE = 0.32;
-
+/** Hourly net using the single factor in src/lib/netEstimate.ts. An estimate, not tax advice. */
 export function estimateNetHourly(grossHourly: number): number {
-  const net = grossHourly * (1 - ESTIMATED_WITHHOLDING_RATE);
-  return Math.round(net * 100) / 100;
+  return Math.round(grossHourly * NET_OF_GROSS_FACTOR * 100) / 100;
 }
 
 export function meetsMinimumWage(grossHourly: number): boolean {

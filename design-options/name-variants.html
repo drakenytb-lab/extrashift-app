@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LIVE card name variants</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root { --ink:#111114; --muted:#6b6b76; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #e8eaee; font-family: "Plus Jakarta Sans", sans-serif; color: var(--ink); }
+    body.single { background: #f4f6f8; }
+    #stage { display: flex; gap: 24px; padding: 24px; align-items: flex-start; }
+    body.single #stage { padding: 0; }
+    .phone { width: 390px; flex: none; }
+    .screen { height: 844px; background: #f4f6f8; border-radius: 28px; overflow: hidden; box-shadow: 0 16px 40px rgba(17,17,20,.12); display: flex; flex-direction: column; }
+    body.single .screen { height: 844px; border-radius: 0; box-shadow: none; }
+    .label { margin: 0; padding: 12px 16px 0; font-size: 13px; color: var(--muted); }
+    .label b { display: inline-flex; min-width: 28px; height: 22px; padding: 0 6px; margin-right: 6px; border-radius: 7px; background: #111; color: #fff; align-items: center; justify-content: center; font-size: 12px; }
+    .seg { display: flex; gap: 4px; margin: 10px 16px; padding: 4px; background: #e7e8ee; border-radius: 14px; }
+    .seg span { flex: 1; text-align: center; font-size: 13px; font-weight: 700; color: var(--muted); padding: 8px 0; border-radius: 11px; }
+    .seg .on { background: #fff; color: var(--ink); }
+    .seg .live-tab { color: #9f1239; }
+    .list { padding: 4px 16px 0; }
+    .card { position: relative; height: 248px; border-radius: 22px; overflow: hidden; background: #222 center/cover no-repeat; }
+    .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(17,17,20,.15), rgba(17,17,20,.82)); padding: 12px; display: flex; flex-direction: column; justify-content: space-between; color: #fff; }
+    .top { display: flex; justify-content: space-between; align-items: flex-start; }
+    .live { display: inline-flex; gap: 5px; align-items: center; background: #111; border-radius: 999px; padding: 4px 8px; font-size: 11px; font-weight: 800; }
+    .live i { width: 7px; height: 7px; border-radius: 99px; background: #e11d48; display: inline-block; }
+    .mark { width: 42px; height: 42px; border-radius: 12px; background: #fff; display: flex; align-items: center; justify-content: center; }
+    .net { font-size: 32px; font-weight: 800; letter-spacing: -1px; line-height: 1; }
+    .gross { margin-top: 4px; font-size: 14px; font-weight: 600; color: rgba(255,255,255,.82); }
+    .est { margin-top: 2px; font-size: 11px; color: rgba(255,255,255,.65); }
+    .meta { margin: 6px 0 0; font-size: 14px; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; background: rgba(255,255,255,.16); border-radius: 999px; padding: 5px 10px; font-size: 13px; font-weight: 700; }
+    .role { margin: 8px 0 0; font-size: 20px; font-weight: 800; }
+    .small { margin: 2px 0 0; font-size: 13px; color: rgba(255,255,255,.7); font-weight: 600; }
+    .tabs { margin: auto 16px 14px; height: 64px; background: #fff; border: 1px solid #e7e8ee; border-radius: 28px; display: flex; align-items: center; box-shadow: 0 10px 28px rgba(17,17,20,.08); }
+    .tabs span { flex: 1; text-align: center; font-size: 11px; font-weight: 700; color: #8a8a96; }
+    .tabs .on { color: #7c3aed; }
+  </style>
+</head>
+<body>
+  <main id="stage"></main>
+  <script>
+    const names = {
+      n1: ['N1', 'Logo only'],
+      n2: ['N2', 'Name chip'],
+      n3: ['N3', 'English role'],
+      n4: ['N4', 'Sector tag'],
+    };
+    function burger() {
+      return `<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+        <rect x="4" y="5" width="18" height="6" rx="3" fill="#F4B942"/>
+        <rect x="4" y="12" width="18" height="3" rx="1" fill="#6B3A1F"/>
+        <rect x="3" y="16" width="20" height="5" rx="2" fill="#E7A23A"/>
+      </svg>`;
+    }
+    function body(id) {
+      const name = id === 'n1' ? '' : id === 'n2'
+        ? `<span class="chip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M4 20V10l8-6 8 6v10"/><path d="M10 20v-6h4v6"/></svg>Snackbar De Hoek · Rotterdam</span>`
+        : id === 'n3'
+          ? `<p class="role">Kitchen help</p><p class="small">Snackbar De Hoek</p>`
+          : `<p class="role">Snackbar De Hoek</p><p class="small">Fast food · Rotterdam</p>`;
+      return `<article class="card" style="background-image:url('../assets/shifts/fast-food.jpg')">
+        <div class="shade">
+          <div class="top"><span class="live"><i></i> LIVE 👷</span><span class="mark">${burger()}</span></div>
+          <div>
+            <div class="net">≈ €112 net</div>
+            <div class="gross">€16,50/u bruto</div>
+            <div class="est">Estimate</div>
+            ${name}
+            <p class="meta">You can start in ~30 min</p>
+            <p class="meta">12 km · ~25 min</p>
+          </div>
+        </div>
+      </article>`;
+    }
+    function phone(id) {
+      const [code, title] = names[id];
+      return `<section class="phone"><div class="screen">
+        <p class="label"><b>${code}</b> ${title}</p>
+        <header class="seg"><span class="on">Find</span><span class="live-tab">● LIVE 👷</span><span>My shifts</span></header>
+        <div class="list">${body(id)}</div>
+        <nav class="tabs"><span class="on">Shifts</span><span>Money</span><span>Account</span></nav>
+      </div></section>`;
+    }
+    const v = (new URLSearchParams(location.search).get('v') || 'all').toLowerCase();
+    const ids = v === 'all' ? ['n1','n2','n3','n4'] : [v];
+    document.body.className = v === 'all' ? 'compare' : 'single';
+    document.getElementById('stage').innerHTML = ids.filter((id) => names[id]).map(phone).join('');
+  </script>
+</body>
+</html>

@@ -8,7 +8,7 @@ export type MainTabParamList = {
 
 export type CompanyTabParamList = {
   CompanyDashboard: undefined;
-  PostShift: undefined;
+  PostShift: { shiftId?: string } | undefined;
   CompanyApplicants: undefined;
   CompanyMessages: undefined;
   CompanyProfile: undefined;

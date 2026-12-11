@@ -102,6 +102,19 @@ export interface Shift {
   urgent?: boolean;
   /** Employer account that posted this shift. Seed listings omit it. */
   ownerEmail?: string;
+  /** Set when the employer geocodes the address. Null until then. */
+  latitude?: number | null;
+  longitude?: number | null;
+  /** Uploaded company logo. Absent until the company adds one. */
+  companyLogoUri?: string;
+  /** Small mark for the agency named on the via line. */
+  viaLogoUri?: string;
+  /** Cover image (e.g. your Facebook cover). This banner is the card photo. */
+  companyCoverUri?: string;
+  /** Workplace or client, when an agency posts for someone else. */
+  clientName?: string;
+  /** Pending shifts stay off the public boards until an admin approves them. */
+  listingStatus?: 'pending' | 'approved';
 }
 
 export interface ShiftApplication {
@@ -193,6 +206,9 @@ export interface NewShiftDraft {
   customPhotoUri?: string;
   acceptedLanguages: string[];
   urgent?: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
+  clientName?: string;
 }
 
 export interface PayoutRecord {

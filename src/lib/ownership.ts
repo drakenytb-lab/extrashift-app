@@ -27,10 +27,21 @@ export function companyOwnsShift(shift: Shift, state: Pick<AppState, 'sessionEma
   return builtInDemo && !isCustomCompanySession(state);
 }
 
+/** A live listing is an urgent shift dated today. The LIVE tab shows only these. */
+export function isLiveListing(shift: Shift, todayISO: string): boolean {
+  return Boolean(shift.urgent) && shift.dateISO === todayISO && shift.spotsLeft > 0;
+}
+
+/** Pending posts stay off public boards. Older rows have no status and stay visible. */
+export function isPublicListing(shift: Shift): boolean {
+  return shift.listingStatus !== 'pending';
+}
+
 /** On the live backend, hide the unlabeled local sample catalogue. */
 export function shiftsForWorkerBrowse(shifts: Shift[], demoMode: boolean): Shift[] {
-  if (demoMode) return shifts;
-  return shifts.filter((shift) => Boolean(shift.ownerEmail));
+  const visible = shifts.filter(isPublicListing);
+  if (demoMode) return visible;
+  return visible.filter((shift) => Boolean(shift.ownerEmail));
 }
 
 export function workerSeesApplication(app: ShiftApplication, sessionEmail: string): boolean {

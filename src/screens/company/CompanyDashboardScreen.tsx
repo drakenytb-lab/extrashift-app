@@ -21,6 +21,7 @@ import {
 } from '../../config/pricing';
 import { DUTCH_STATUTORY_MINIMUM_HOURLY_WAGE } from '../../config/wage';
 import { toLocalISODate } from '../../data/seedShifts';
+import { initialsFromName } from '../../lib/companyMark';
 import { companyOwnsShift } from '../../lib/ownership';
 import { formatEuro, formatShortDate, interpolate } from '../../i18n';
 import { useApp } from '../../state/AppContext';
@@ -127,7 +128,8 @@ export const CompanyDashboardScreen: React.FC = () => {
           <View style={styles.companyHeaderRow}>
             <CompanyLogo
               name={state.companyProfile.companyName}
-              initials={state.companyProfile.initials}
+              initials={initialsFromName(state.companyProfile.companyName)}
+              logoUri={state.companyProfile.logoUri}
               color={theme.colors.primary}
               size={48}
               borderRadius={14}
@@ -308,6 +310,9 @@ export const CompanyDashboardScreen: React.FC = () => {
                     </Text>
                   </View>
 
+                  {shift.listingStatus === 'pending' ? (
+                    <Text style={styles.pendingReview}>{t.market.pendingReview}</Text>
+                  ) : null}
                   {shift.urgent ? <LiveMark label={t.market.liveWord} /> : null}
                   {shift.dateISO === todayISO ? (
                     <View style={styles.liveRow}>
@@ -369,6 +374,13 @@ export const CompanyDashboardScreen: React.FC = () => {
                       </View>
                     )}
 
+                    <Pressable
+                      onPress={() => tabNav.navigate('PostShift', { shiftId: shift.id })}
+                      style={styles.previewBtn}
+                    >
+                      <Ionicons name="create-outline" size={14} color={theme.colors.ink} />
+                      <Text style={styles.previewText}>{t.companyDashboard.editShift}</Text>
+                    </Pressable>
                     <Pressable
                       onPress={() =>
                         stackNav.navigate('ShiftDetail', { shiftId: shift.id })
@@ -671,6 +683,12 @@ const styles = StyleSheet.create({
     color: theme.colors.inkNav,
   },
   liveRow: { gap: 8, marginTop: 8 },
+  pendingReview: {
+    marginTop: 8,
+    color: theme.colors.primary,
+    fontSize: 13,
+    fontFamily: 'PlusJakartaSans_700Bold',
+  },
   liveToggle: {
     alignSelf: 'flex-start',
     backgroundColor: '#111114',

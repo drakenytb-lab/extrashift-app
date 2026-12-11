@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Linking,
   Pressable,
@@ -13,9 +13,13 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { calculateDistanceKm } from '../data/dutchCities';
 import { toLocalISODate } from '../data/seedShifts';
-import { formatEuro, formatFullDate, interpolate } from '../i18n';
-import { estimateNetHourly } from '../config/wage';
-import { workerSeesApplication } from '../lib/ownership';
+import { formatEuro, formatEuroAmount, formatFullDate, interpolate } from '../i18n';
+import { formatDuration, formatHoursLeft, minutesUntilShiftStart, remainingBillableHours } from '../lib/liveArrival';
+import { initialsFromName } from '../lib/companyMark';
+import { cityCenter } from '../lib/geo';
+import { estimateNetEarnings } from '../lib/netEstimate';
+import { estimateRouteCached, getRememberedWorkerPoint, type RouteEstimate } from '../lib/routeDistance';
+import { companyOwnsShift, workerSeesApplication } from '../lib/ownership';
 import { useApp } from '../state/AppContext';
 import { ApplyModal, type ApplyConfirmPayload } from '../components/ApplyModal';
 import { CompanyLogo } from '../components/CompanyLogo';
@@ -46,6 +50,7 @@ export const ShiftDetailScreen: React.FC = () => {
 
   const [applyOpen, setApplyOpen] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
+  const [travel, setTravel] = useState<RouteEstimate | null>(null);
 
   const shift = useMemo(
     () => state.shifts.find((s) => s.id === route.params.shiftId),
@@ -63,7 +68,26 @@ export const ShiftDetailScreen: React.FC = () => {
     [state.applications, route.params.shiftId, state.sessionEmail, state.profile.email]
   );
 
-  if (!shift) {
+  const hiddenPending = shift
+    ? shift.listingStatus === 'pending' && !companyOwnsShift(shift, state) && !existingApplication
+    : false;
+
+  useEffect(() => {
+    const origin = getRememberedWorkerPoint() ?? cityCenter(state.profile.city);
+    if (!shift || shift.latitude == null || shift.longitude == null || !origin) {
+      setTravel(null);
+      return;
+    }
+    let cancel = false;
+    void estimateRouteCached(origin, { lat: shift.latitude, lng: shift.longitude }).then((next) => {
+      if (!cancel) setTravel(next);
+    });
+    return () => {
+      cancel = true;
+    };
+  }, [shift, state.profile.city]);
+
+  if (!shift || hiddenPending) {
     return (
       <SafeAreaView style={styles.missingContainer}>
         <PrimaryButton label={t.common.back} onPress={() => navigation.goBack()} />
@@ -72,11 +96,15 @@ export const ShiftDetailScreen: React.FC = () => {
   }
 
   const saved = state.savedShiftIds.includes(shift.id);
-  const displayDistance = calculateDistanceKm(
-    state.profile.city,
-    shift.city,
-    shift.distanceKm
-  );
+  const running =
+    Boolean(shift.urgent) &&
+    shift.dateISO === toLocalISODate(new Date()) &&
+    minutesUntilShiftStart(shift.dateISO, shift.startTime) <= 0;
+  const payableHours = running
+    ? remainingBillableHours(shift.dateISO, shift.endTime)
+    : shift.durationHours;
+  const cityDistance = calculateDistanceKm(state.profile.city, shift.city, shift.distanceKm);
+  const displayDistance = travel?.car.distanceKm ?? cityDistance;
   const estTravel = displayDistance * 2 * shift.travelAllowancePerKm;
 
   const siblingShifts = state.shifts
@@ -121,7 +149,7 @@ export const ShiftDetailScreen: React.FC = () => {
 
   const handleOpenMaps = () => {
     const q = encodeURIComponent(`${shift.address}, ${shift.city}, Netherlands`);
-    Linking.openURL(`https://maps.google.com/?q=${q}`).catch(() => {});
+    Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${q}`).catch(() => {});
   };
 
   const handleConfirmDeal = () => {
@@ -177,7 +205,8 @@ export const ShiftDetailScreen: React.FC = () => {
           <View style={styles.companyRow}>
             <CompanyLogo
               name={shift.companyName}
-              initials={shift.companyInitials}
+              initials={initialsFromName(shift.companyName)}
+              logoUri={shift.companyLogoUri}
               color={shift.companyColor}
               size={46}
               borderRadius={14}
@@ -186,8 +215,13 @@ export const ShiftDetailScreen: React.FC = () => {
             />
             <View style={styles.companyTextCol}>
               <Pressable onPress={() => navigation.navigate('CompanyPublic', { companyName: shift.companyName })}>
-                <Text style={styles.companyName}>{shift.companyName}</Text>
+                <Text style={styles.companyName}>{shift.clientName?.trim() || shift.companyName}</Text>
               </Pressable>
+              {shift.clientName?.trim() ? (
+                <Text style={styles.ratingText}>
+                  {interpolate(t.market.viaCompany, { company: shift.companyName })}
+                </Text>
+              ) : null}
               <View style={styles.ratingRow}>
                 <Ionicons name="star" size={13} color="#F59E0B" />
                 <Text style={styles.ratingText}>
@@ -195,11 +229,21 @@ export const ShiftDetailScreen: React.FC = () => {
                 </Text>
               </View>
             </View>
-            <View style={styles.rateHeroBox}>
-              <Text style={styles.rateHeroValue}>{formatEuro(shift.hourlyRate)}</Text>
-              <Text style={styles.rateHeroUnit}>{t.common.perHour}</Text>
-            </View>
           </View>
+          <Text style={styles.rateHeroValue}>
+            {interpolate(t.market.netShift, {
+              amount: formatEuroAmount(estimateNetEarnings(shift.hourlyRate, payableHours)),
+            })}
+          </Text>
+          <Text style={styles.rateHeroUnit}>
+            {running
+              ? interpolate(t.market.remainingGross, {
+                  amount: formatEuroAmount(Math.round(shift.hourlyRate * payableHours)),
+                  time: formatHoursLeft(payableHours),
+                })
+              : interpolate(t.market.grossUnder, { amount: formatEuro(shift.hourlyRate) })}
+          </Text>
+          <Text style={styles.payBody}>{t.market.estimateFoot}</Text>
 
           <Text style={styles.title}>{shift.title[state.language]}</Text>
           <Text style={styles.summary}>{shift.summary[state.language]}</Text>
@@ -210,7 +254,7 @@ export const ShiftDetailScreen: React.FC = () => {
           {payOpen ? (
             <Text style={styles.payBody}>
               {interpolate(t.market.howMuchBody, {
-                net: formatEuro(estimateNetHourly(shift.hourlyRate)),
+                net: formatEuro(estimateNetEarnings(shift.hourlyRate, shift.durationHours)),
                 gross: formatEuro(shift.hourlyRate),
               })}
             </Text>
@@ -249,7 +293,7 @@ export const ShiftDetailScreen: React.FC = () => {
 
           <Pressable onPress={handleOpenMaps} style={styles.mapsRow}>
             <Ionicons name="location-outline" size={16} color={theme.colors.primary} />
-            <Text style={styles.mapsAddr} numberOfLines={1}>
+            <Text style={styles.mapsAddr}>
               {shift.address}, {shift.city}
             </Text>
             <Text style={styles.mapsLink}>{t.shiftDetail.openMaps} →</Text>
@@ -346,6 +390,32 @@ export const ShiftDetailScreen: React.FC = () => {
               <Ionicons name="time-outline" size={15} color={theme.colors.primaryDark} />
               <Text style={styles.cancelNote}>{t.shiftDetail.cancelPolicy}</Text>
             </View>
+          </View>
+
+          <View style={styles.card}>
+            <View style={styles.cardHeader}>
+              <Ionicons name="navigate-outline" size={18} color={theme.colors.primary} />
+              <Text style={styles.cardTitle}>{t.market.travelHeading}</Text>
+            </View>
+            {travel ? (
+              <>
+                {travel.walk.minutes <= 60 ? (
+                  <Text style={styles.travelLine}>
+                    🚶 {formatDuration(travel.walk.minutes)} · {travel.walk.distanceKm.toFixed(1).replace('.', ',')} km
+                  </Text>
+                ) : null}
+                {travel.bike.minutes <= 120 ? (
+                  <Text style={styles.travelLine}>
+                    🚲 {formatDuration(travel.bike.minutes)} · {travel.bike.distanceKm.toFixed(1).replace('.', ',')} km
+                  </Text>
+                ) : null}
+                <Text style={styles.travelLine}>
+                  🚗 {formatDuration(travel.car.minutes)} · {travel.car.distanceKm.toFixed(1).replace('.', ',')} km
+                </Text>
+              </>
+            ) : (
+              <Text style={styles.bulletText}>{t.market.distanceOff}</Text>
+            )}
           </View>
         </View>
       </ScrollView>
@@ -591,9 +661,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: 'PlusJakartaSans_600SemiBold',
   },
-  rateHeroBox: {
-    alignItems: 'flex-end',
-  },
   rateHeroValue: {
     fontSize: 40,
     letterSpacing: -1,
@@ -703,6 +770,13 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     backgroundColor: theme.colors.primary,
     marginTop: 7,
+  },
+  travelLine: {
+    fontSize: 15,
+    lineHeight: 22,
+    color: theme.colors.ink,
+    fontFamily: 'PlusJakartaSans_700Bold',
+    marginTop: 8,
   },
   bulletText: {
     flex: 1,
