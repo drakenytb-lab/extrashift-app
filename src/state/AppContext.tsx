@@ -349,6 +349,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 }
               : {}),
             companyLogoUri: nextProfile.logoUri,
+            companyCoverUri: nextProfile.coverPhotoUri,
           };
         }),
       };
@@ -364,7 +365,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       },
       shifts: prev.shifts.map((s) =>
         s.ownerEmail && s.ownerEmail.toLowerCase() === prev.sessionEmail.toLowerCase()
-          ? { ...s, customPhotoUri: uri }
+          ? { ...s, customPhotoUri: uri, companyCoverUri: uri }
           : s
       ),
     }));
@@ -784,6 +785,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       companyName: state.companyProfile.companyName.replace(/\s*B\.V\.$/, ''),
       companyInitials: initialsFrom(state.companyProfile.companyName),
       companyLogoUri: state.companyProfile.logoUri,
+      companyCoverUri: state.companyProfile.coverPhotoUri,
       companyColor: '#7C3AED',
       companyRating: state.companyProfile.rating,
       reviewCount: state.companyProfile.reviewCount,

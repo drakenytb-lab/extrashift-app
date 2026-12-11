@@ -12,21 +12,28 @@ export function minutesUntilShiftStart(dateISO: string, startTime: string, now =
   return Math.round((start.getTime() - now.getTime()) / 60000);
 }
 
-/** Hours still payable, rounded down to the previous 30 minutes. */
-export function remainingBillableHours(dateISO: string, endTime: string, now = new Date()): number {
+/** Whole minutes still left. Counts down with the clock. No 30-minute step. */
+export function remainingMinutes(dateISO: string, endTime: string, now = new Date()): number {
   const end = shiftDateTime(dateISO, endTime);
-  const minutes = Math.floor((end.getTime() - now.getTime()) / 60000);
-  if (minutes <= 0) return 0;
-  return (Math.floor(minutes / 30) * 30) / 60;
+  return Math.max(0, Math.floor((end.getTime() - now.getTime()) / 60000));
 }
 
-export function formatHoursLeft(hours: number): string {
-  const total = Math.round(hours * 60);
-  const h = Math.floor(total / 60);
-  const m = total % 60;
+/** Hours still payable, from the exact minutes left. */
+export function remainingBillableHours(dateISO: string, endTime: string, now = new Date()): number {
+  return remainingMinutes(dateISO, endTime, now) / 60;
+}
+
+export function formatMinutesLeft(total: number): string {
+  const minutes = Math.max(0, Math.floor(total));
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
   if (h > 0 && m > 0) return `${h}h ${m}m`;
   if (h > 0) return `${h}h`;
   return `${m}m`;
+}
+
+export function formatHoursLeft(hours: number): string {
+  return formatMinutesLeft(Math.round(hours * 60));
 }
 
 /** Travel time in minutes, rounded up to the next 5 minutes. */

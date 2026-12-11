@@ -10,9 +10,9 @@ import { formatEuro, formatEuroAmount, formatShortDate, interpolate, type Transl
 import { calculateDistanceKm } from '../data/dutchCities';
 import { initialsFromName } from '../lib/companyMark';
 import { cityCenter, distanceFromCityToPoint, distanceKmBetween } from '../lib/geo';
-import { formatHoursLeft, minutesUntilShiftStart, remainingBillableHours } from '../lib/liveArrival';
+import { formatMinutesLeft, minutesUntilShiftStart, remainingMinutes } from '../lib/liveArrival';
 import { estimateNetEarnings } from '../lib/netEstimate';
-import { estimateRouteCached, type RoutePoint } from '../lib/routeDistance';
+import { estimateRouteCached, type RouteEstimate, type RoutePoint } from '../lib/routeDistance';
 import { theme } from '../theme/tokens';
 import type { LanguageCode, Shift, ShiftApplication, ShiftApplicationStatus } from '../types';
 import type { RootStackParamList } from '../navigation/types';
@@ -52,18 +52,24 @@ export const ShiftCard: React.FC<ShiftCardProps> = ({
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const isLive = Boolean(shift.urgent) && shift.dateISO === toLocalISODate(new Date());
   const applied = Boolean(applicationStatus && applicationStatus !== 'cancelled') || Boolean(applicationOutcome);
-  const untilStart = minutesUntilShiftStart(shift.dateISO, shift.startTime);
+  const now = useMinuteClock(isLive);
+  const untilStart = minutesUntilShiftStart(shift.dateISO, shift.startTime, now);
   const alreadyRunning = isLive && untilStart <= 0;
-  const payableHours = alreadyRunning
-    ? remainingBillableHours(shift.dateISO, shift.endTime)
-    : shift.durationHours;
+  const minutesLeft = remainingMinutes(shift.dateISO, shift.endTime, now);
+  const payableHours = alreadyRunning ? minutesLeft / 60 : shift.durationHours;
   const net = estimateNetEarnings(shift.hourlyRate, payableHours);
-  const photo = shift.customPhotoUri ? { uri: shift.customPhotoUri } : SHIFT_PHOTOS[shift.photoKey];
+  const grossNow = shift.hourlyRate * payableHours;
+  const coverUri = shift.companyCoverUri || shift.customPhotoUri;
+  const photo = coverUri ? { uri: coverUri } : SHIFT_PHOTOS[shift.photoKey];
   const straightKm = liveDistanceKm(shift, workerPoint, profileCity, distanceKmOverride);
-  const roadKm = useRoadKm(isLive, shift, workerPoint, profileCity);
-  const distanceKm = roadKm ?? straightKm;
+  const route = useCardRoute(shift, workerPoint, profileCity);
+  const distanceKm = route?.distanceKm ?? straightKm;
+  const walkMinutes = route?.walkMinutes ?? legMinutes(distanceKm, 5);
+  const bikeMinutes = route?.bikeMinutes ?? legMinutes(distanceKm, 15);
+  const carMinutes = route?.carMinutes ?? legMinutes(distanceKm, 35);
   const placeName = shift.clientName?.trim() || shift.companyName;
   const companyInitials = initialsFromName(shift.companyName);
+  const kmLabel = distanceKm.toFixed(1).replace('.', ',');
 
   void fullBleedCover;
 
@@ -90,19 +96,14 @@ export const ShiftCard: React.FC<ShiftCardProps> = ({
           </Pressable>
         </View>
         <View>
-          {isLive ? (
-            <Text style={styles.away}>
-              {interpolate(t.market.kmAway, { km: distanceKm.toFixed(1).replace('.', ',') })}
-            </Text>
-          ) : null}
           <Text style={styles.net}>
             {interpolate(t.market.netShift, { amount: formatEuroAmount(net) })}
           </Text>
           <Text style={styles.gross}>
             {alreadyRunning
               ? interpolate(t.market.remainingGross, {
-                  amount: formatEuroAmount(Math.round(shift.hourlyRate * payableHours)),
-                  time: formatHoursLeft(payableHours),
+                  amount: formatEuro(grossNow),
+                  time: formatMinutesLeft(minutesLeft),
                 })
               : interpolate(t.market.grossUnder, { amount: formatEuro(shift.hourlyRate) })}
           </Text>
@@ -134,6 +135,18 @@ export const ShiftCard: React.FC<ShiftCardProps> = ({
             </Text>
           )}
           <View style={styles.foot}>
+            <View style={styles.travelRow}>
+              <Ionicons name="walk-outline" size={13} color="#fff" />
+              <Text style={styles.travelText}>{walkMinutes} {t.common.minutes}</Text>
+              <Text style={styles.travelDot}>·</Text>
+              <Ionicons name="bicycle-outline" size={13} color="#fff" />
+              <Text style={styles.travelText}>{bikeMinutes} {t.common.minutes}</Text>
+              <Text style={styles.travelDot}>·</Text>
+              <Ionicons name="car-outline" size={13} color="#fff" />
+              <Text style={styles.travelText}>{carMinutes} {t.common.minutes}</Text>
+              <Text style={styles.travelDot}>·</Text>
+              <Text style={styles.travelText}>{kmLabel} km</Text>
+            </View>
             <View style={styles.apply}>
               <Text style={styles.applyText}>{applied ? t.market.cardView : t.market.cardApply}</Text>
             </View>
@@ -144,30 +157,52 @@ export const ShiftCard: React.FC<ShiftCardProps> = ({
   );
 };
 
-function useRoadKm(
-  enabled: boolean,
+/** Updates once a minute so a running shift's pay and time-left stay current. */
+function useMinuteClock(active: boolean): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    if (!active) return;
+    const delay = 60_000 - (Date.now() % 60_000);
+    let interval: ReturnType<typeof setInterval> | undefined;
+    const timeout = setTimeout(() => {
+      setNow(new Date());
+      interval = setInterval(() => setNow(new Date()), 60_000);
+    }, delay);
+    return () => {
+      clearTimeout(timeout);
+      if (interval) clearInterval(interval);
+    };
+  }, [active]);
+  return now;
+}
+
+function useCardRoute(
   shift: Shift,
   workerPoint?: RoutePoint | null,
   profileCity?: string
-): number | null {
-  const [km, setKm] = useState<number | null>(null);
+): RouteEstimate | null {
+  const [route, setRoute] = useState<RouteEstimate | null>(null);
   const origin = workerPoint ?? (profileCity ? cityCenter(profileCity) : null);
   const lat = shift.latitude;
   const lng = shift.longitude;
   useEffect(() => {
-    if (!enabled || !origin || lat == null || lng == null) {
-      setKm(null);
+    if (!origin || lat == null || lng == null) {
+      setRoute(null);
       return;
     }
     let cancel = false;
-    void estimateRouteCached(origin, { lat, lng }).then((route) => {
-      if (!cancel) setKm(route.distanceKm);
+    void estimateRouteCached(origin, { lat, lng }).then((next) => {
+      if (!cancel) setRoute(next);
     });
     return () => {
       cancel = true;
     };
-  }, [enabled, origin?.lat, origin?.lng, lat, lng]);
-  return km;
+  }, [origin?.lat, origin?.lng, lat, lng]);
+  return route;
+}
+
+function legMinutes(distanceKm: number, kmh: number): number {
+  return Math.max(1, Math.round((distanceKm / kmh) * 60));
 }
 
 function liveDistanceKm(
@@ -206,17 +241,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  away: {
-    color: '#fff',
-    fontSize: 13,
-    fontFamily: 'PlusJakartaSans_700Bold',
-    marginBottom: 4,
-  },
   net: {
     color: '#fff',
-    fontSize: 28,
-    lineHeight: 32,
-    letterSpacing: -0.8,
+    fontSize: 26,
+    lineHeight: 30,
+    letterSpacing: -0.6,
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontVariant: ['tabular-nums'],
   },
@@ -252,10 +281,28 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   foot: {
-    marginTop: 10,
+    marginTop: 8,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-end',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  travelRow: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 3,
+  },
+  travelText: {
+    color: '#fff',
+    fontSize: 11,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+  },
+  travelDot: {
+    color: 'rgba(255,255,255,0.7)',
+    fontSize: 11,
+    marginHorizontal: 1,
   },
   apply: { backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   applyText: { color: theme.colors.ink, fontSize: 13, fontFamily: 'PlusJakartaSans_700Bold' },

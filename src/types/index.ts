@@ -107,6 +107,8 @@ export interface Shift {
   longitude?: number | null;
   /** Uploaded company logo. Absent until the company adds one. */
   companyLogoUri?: string;
+  /** Company cover photo. This is the card image when the company has uploaded one. */
+  companyCoverUri?: string;
   /** Workplace or client, when an agency posts for someone else. */
   clientName?: string;
   /** Pending shifts stay off the public boards until an admin approves them. */
