@@ -10,7 +10,7 @@ import { formatEuro, formatEuroAmount, formatShortDate, interpolate, type Transl
 import { calculateDistanceKm } from '../data/dutchCities';
 import { initialsFromName } from '../lib/companyMark';
 import { cityCenter, distanceFromCityToPoint, distanceKmBetween } from '../lib/geo';
-import { formatMinutesLeft, minutesUntilShiftStart, remainingMinutes } from '../lib/liveArrival';
+import { formatDuration, formatMinutesLeft, minutesUntilShiftStart, remainingMinutes } from '../lib/liveArrival';
 import { estimateNetEarnings } from '../lib/netEstimate';
 import {
   estimateRouteCached,
@@ -93,7 +93,7 @@ export const ShiftCard: React.FC<ShiftCardProps> = ({
             {isLive ? <LiveMark compact label={t.market.liveWord} /> : null}
             <Text style={styles.meta}>
               {isLive
-                ? interpolate(t.market.canStart, { min: canStartMin, time: shift.endTime })
+                ? interpolate(t.market.canStart, { when: formatDuration(canStartMin), time: shift.endTime })
                 : `${formatShortDate(shift.dateISO, language)} · ${shift.startTime}–${shift.endTime}`}
             </Text>
             </View>
@@ -151,15 +151,11 @@ export const ShiftCard: React.FC<ShiftCardProps> = ({
           ) : null}
           <View style={styles.foot}>
             <View style={styles.travelRow}>
-              <Text style={styles.travelText}>
-                🚶 {walk.minutes} {t.common.minutes} · {kmText(walk.distanceKm)} km
-              </Text>
-              <Text style={styles.travelText}>
-                🚲 {bike.minutes} {t.common.minutes} · {kmText(bike.distanceKm)} km
-              </Text>
-              <Text style={styles.travelText}>
-                🚗 {car.minutes} {t.common.minutes} · {kmText(car.distanceKm)} km
-              </Text>
+              {shownModes(walk, bike, car).map((mode) => (
+                <Text key={mode.icon} style={styles.travelText} numberOfLines={1}>
+                  {mode.icon} {formatDuration(mode.minutes)} · {kmText(mode.distanceKm)} km
+                </Text>
+              ))}
             </View>
             <View style={styles.apply}>
               <Text style={styles.applyText}>{applied ? t.market.cardView : t.market.cardApply}</Text>
@@ -254,6 +250,18 @@ function leg(distanceKm: number, kmh: number): { minutes: number; distanceKm: nu
 
 function kmText(distanceKm: number): string {
   return distanceKm.toFixed(1).replace('.', ',');
+}
+
+function shownModes(
+  walk: { minutes: number; distanceKm: number },
+  bike: { minutes: number; distanceKm: number },
+  car: { minutes: number; distanceKm: number }
+) {
+  const modes: Array<{ icon: string; minutes: number; distanceKm: number }> = [];
+  if (walk.minutes <= 60) modes.push({ icon: '🚶', ...walk });
+  if (bike.minutes <= 120) modes.push({ icon: '🚲', ...bike });
+  modes.push({ icon: '🚗', ...car });
+  return modes;
 }
 
 function shortRole(title: string): string {
@@ -366,9 +374,10 @@ const styles = StyleSheet.create({
   travelRow: {
     flex: 1,
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexWrap: 'nowrap',
+    justifyContent: 'space-evenly',
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
     backgroundColor: 'rgba(255,255,255,0.12)',
     borderRadius: 12,
     borderWidth: StyleSheet.hairlineWidth,
@@ -379,7 +388,8 @@ const styles = StyleSheet.create({
   },
   travelText: {
     color: '#fff',
-    fontSize: 11,
+    fontSize: 9,
+    flexShrink: 1,
     fontFamily: 'PlusJakartaSans_600SemiBold',
   },
   travelDot: {

@@ -23,13 +23,17 @@ export function remainingBillableHours(dateISO: string, endTime: string, now = n
   return remainingMinutes(dateISO, endTime, now) / 60;
 }
 
-export function formatMinutesLeft(total: number): string {
-  const minutes = Math.max(0, Math.floor(total));
+/** Under an hour stays `38 min`. Longer times read `1h 04m`. */
+export function formatDuration(totalMinutes: number): string {
+  const minutes = Math.max(0, Math.floor(totalMinutes));
+  if (minutes < 60) return `${minutes} min`;
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  if (h > 0 && m > 0) return `${h}h ${m}m`;
-  if (h > 0) return `${h}h`;
-  return `${m}m`;
+  return `${h}h ${String(m).padStart(2, '0')}m`;
+}
+
+export function formatMinutesLeft(total: number): string {
+  return formatDuration(total);
 }
 
 export function formatHoursLeft(hours: number): string {

@@ -14,7 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { calculateDistanceKm } from '../data/dutchCities';
 import { toLocalISODate } from '../data/seedShifts';
 import { formatEuro, formatEuroAmount, formatFullDate, interpolate } from '../i18n';
-import { formatHoursLeft, minutesUntilShiftStart, remainingBillableHours } from '../lib/liveArrival';
+import { formatDuration, formatHoursLeft, minutesUntilShiftStart, remainingBillableHours } from '../lib/liveArrival';
 import { initialsFromName } from '../lib/companyMark';
 import { cityCenter } from '../lib/geo';
 import { estimateNetEarnings } from '../lib/netEstimate';
@@ -399,14 +399,18 @@ export const ShiftDetailScreen: React.FC = () => {
             </View>
             {travel ? (
               <>
+                {travel.walk.minutes <= 60 ? (
+                  <Text style={styles.travelLine}>
+                    🚶 {formatDuration(travel.walk.minutes)} · {travel.walk.distanceKm.toFixed(1).replace('.', ',')} km
+                  </Text>
+                ) : null}
+                {travel.bike.minutes <= 120 ? (
+                  <Text style={styles.travelLine}>
+                    🚲 {formatDuration(travel.bike.minutes)} · {travel.bike.distanceKm.toFixed(1).replace('.', ',')} km
+                  </Text>
+                ) : null}
                 <Text style={styles.travelLine}>
-                  🚶 {travel.walk.minutes} {t.common.minutes} · {travel.walk.distanceKm.toFixed(1).replace('.', ',')} km
-                </Text>
-                <Text style={styles.travelLine}>
-                  🚲 {travel.bike.minutes} {t.common.minutes} · {travel.bike.distanceKm.toFixed(1).replace('.', ',')} km
-                </Text>
-                <Text style={styles.travelLine}>
-                  🚗 {travel.car.minutes} {t.common.minutes} · {travel.car.distanceKm.toFixed(1).replace('.', ',')} km
+                  🚗 {formatDuration(travel.car.minutes)} · {travel.car.distanceKm.toFixed(1).replace('.', ',')} km
                 </Text>
               </>
             ) : (

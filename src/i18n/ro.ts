@@ -588,7 +588,7 @@ export const ro: TranslationSchema = {
     netShift: '{amount} net',
     grossUnder: '{amount} brut/oră',
     remainingGross: '{amount} brut · {time} rămase',
-    canStart: 'Poți începe în ~{min} min · până la {time}',
+    canStart: 'Poți începe în ~{when} · până la {time}',
     kmAway: '~{km} km distanță',
     estimateFoot: 'Estimare',
     startIn: 'Start în ~{min} min',
