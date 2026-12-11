@@ -37,7 +37,7 @@ export const LiveMark: React.FC<LiveMarkProps> = ({ label = 'LIVE', compact = fa
     >
       <Animated.View style={[styles.dot, { opacity }]} />
       <Text style={[styles.live, compact && styles.liveCompact]}>{label}</Text>
-      <Text style={styles.emoji}>{compact ? '🦺' : '👷'}</Text>
+      <Text style={styles.emoji}>💰</Text>
     </View>
   );
 };

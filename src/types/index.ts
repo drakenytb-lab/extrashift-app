@@ -107,6 +107,8 @@ export interface Shift {
   longitude?: number | null;
   /** Uploaded company logo. Absent until the company adds one. */
   companyLogoUri?: string;
+  /** Small mark for the agency named on the via line. */
+  viaLogoUri?: string;
   /** Cover image (e.g. your Facebook cover). This banner is the card photo. */
   companyCoverUri?: string;
   /** Workplace or client, when an agency posts for someone else. */

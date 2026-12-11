@@ -5,18 +5,24 @@ export interface RoutePoint {
   lng: number;
 }
 
-export interface RouteEstimate {
+export interface ModeRoute {
+  minutes: number;
   distanceKm: number;
-  walkMinutes: number;
-  bikeMinutes: number;
-  carMinutes: number;
-  /** `osrm` today. Swap the fetcher for Google Distance Matrix without changing callers. */
-  source: 'osrm' | 'haversine';
+}
+
+export interface RouteEstimate {
+  walk: ModeRoute;
+  bike: ModeRoute;
+  car: ModeRoute;
+  /** Valhalla today. Swap `fetchModeRoute` for Google Distance Matrix later. */
+  source: 'valhalla' | 'osrm' | 'haversine';
 }
 
 const WALK_KMH = 5;
 const BIKE_KMH = 15;
 const CAR_KMH = 35;
+
+const VALHALLA_URL = 'https://valhalla1.openstreetmap.de/route';
 
 let rememberedWorkerPoint: RoutePoint | null = null;
 
@@ -33,23 +39,48 @@ function minutesAt(distanceKm: number, kmh: number): number {
   return Math.max(1, Math.round((distanceKm / kmh) * 60));
 }
 
+function mode(distanceKm: number, kmh: number): ModeRoute {
+  return { distanceKm, minutes: minutesAt(distanceKm, kmh) };
+}
+
 function haversineEstimate(from: RoutePoint, to: RoutePoint): RouteEstimate {
   const distanceKm = distanceKmBetween(from.lat, from.lng, to.lat, to.lng);
   return {
-    distanceKm,
-    walkMinutes: minutesAt(distanceKm, WALK_KMH),
-    bikeMinutes: minutesAt(distanceKm, BIKE_KMH),
-    carMinutes: minutesAt(distanceKm, CAR_KMH),
+    walk: mode(distanceKm, WALK_KMH),
+    bike: mode(distanceKm, BIKE_KMH),
+    car: mode(distanceKm, CAR_KMH),
     source: 'haversine',
   };
 }
 
-interface OsrmLeg {
-  distanceKm: number;
-  durationMinutes: number;
+type Costing = 'pedestrian' | 'bicycle' | 'auto';
+
+async function valhallaLeg(costing: Costing, from: RoutePoint, to: RoutePoint): Promise<ModeRoute> {
+  const response = await fetch(VALHALLA_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      locations: [
+        { lat: from.lat, lon: from.lng },
+        { lat: to.lat, lon: to.lng },
+      ],
+      costing,
+      directions_options: { units: 'kilometers' },
+    }),
+  });
+  if (!response.ok) throw new Error('valhalla');
+  const body = (await response.json()) as {
+    trip?: { summary?: { time?: number; length?: number } };
+  };
+  const summary = body.trip?.summary;
+  if (summary?.time == null || summary.length == null) throw new Error('valhalla');
+  return {
+    minutes: Math.max(1, Math.round(summary.time / 60)),
+    distanceKm: summary.length,
+  };
 }
 
-async function osrmLeg(profile: 'driving' | 'bike' | 'foot', from: RoutePoint, to: RoutePoint): Promise<OsrmLeg> {
+async function osrmLeg(profile: 'foot' | 'bike' | 'driving', from: RoutePoint, to: RoutePoint): Promise<ModeRoute> {
   const path = `${from.lng},${from.lat};${to.lng},${to.lat}`;
   const response = await fetch(
     `https://router.project-osrm.org/route/v1/${profile}/${path}?overview=false`
@@ -61,43 +92,48 @@ async function osrmLeg(profile: 'driving' | 'bike' | 'foot', from: RoutePoint, t
   const route = body.routes?.[0];
   if (!route || route.distance == null || route.duration == null) throw new Error('osrm');
   return {
+    minutes: Math.max(1, Math.round(route.duration / 60)),
     distanceKm: route.distance / 1000,
-    durationMinutes: Math.max(1, Math.round(route.duration / 60)),
   };
 }
 
+async function modeRoute(
+  costing: Costing,
+  osrmProfile: 'foot' | 'bike' | 'driving',
+  kmh: number,
+  from: RoutePoint,
+  to: RoutePoint,
+  straightKm: number
+): Promise<{ leg: ModeRoute; source: RouteEstimate['source'] }> {
+  try {
+    return { leg: await valhallaLeg(costing, from, to), source: 'valhalla' };
+  } catch {
+    try {
+      return { leg: await osrmLeg(osrmProfile, from, to), source: 'osrm' };
+    } catch {
+      return { leg: mode(straightKm, kmh), source: 'haversine' };
+    }
+  }
+}
+
 /**
- * Road distance and walk / bike / car times.
- * Uses the public OSRM demo. Replace `osrmLeg` with Google Distance Matrix later.
- * Any failed leg falls back to a straight-line estimate.
+ * Walk, bike, and car each get their own road distance and time.
+ * Valhalla first, then OSRM, then a straight-line estimate.
+ * Replace `valhallaLeg` with Google Distance Matrix without changing callers.
  */
 export async function estimateRoute(from: RoutePoint, to: RoutePoint): Promise<RouteEstimate> {
-  const fallback = haversineEstimate(from, to);
-  const [car, bike, walk] = await Promise.all([
-    osrmLeg('driving', from, to).catch(() => null),
-    osrmLeg('bike', from, to).catch(() => null),
-    osrmLeg('foot', from, to).catch(() => null),
+  const straightKm = distanceKmBetween(from.lat, from.lng, to.lat, to.lng);
+  const [walk, bike, car] = await Promise.all([
+    modeRoute('pedestrian', 'foot', WALK_KMH, from, to, straightKm),
+    modeRoute('bicycle', 'bike', BIKE_KMH, from, to, straightKm),
+    modeRoute('auto', 'driving', CAR_KMH, from, to, straightKm),
   ]);
-  if (!car && !bike && !walk) return fallback;
-  const distanceKm = car?.distanceKm ?? bike?.distanceKm ?? walk?.distanceKm ?? fallback.distanceKm;
-  const carMinutes = car?.durationMinutes ?? minutesAt(distanceKm, CAR_KMH);
-  // The public OSRM demo often answers bike and foot with the driving route.
-  // When that happens, estimate those modes from the road distance instead.
-  const bikeMinutes =
-    bike && bike.durationMinutes > carMinutes * 1.25
-      ? bike.durationMinutes
-      : minutesAt(distanceKm, BIKE_KMH);
-  const walkMinutes =
-    walk && walk.durationMinutes > carMinutes * 1.8
-      ? walk.durationMinutes
-      : minutesAt(distanceKm, WALK_KMH);
-  return {
-    distanceKm,
-    walkMinutes,
-    bikeMinutes,
-    carMinutes,
-    source: 'osrm',
-  };
+  const source = [walk, bike, car].some((item) => item.source === 'valhalla')
+    ? 'valhalla'
+    : [walk, bike, car].some((item) => item.source === 'osrm')
+      ? 'osrm'
+      : 'haversine';
+  return { walk: walk.leg, bike: bike.leg, car: car.leg, source };
 }
 
 const routeCache = new Map<string, Promise<RouteEstimate>>();

@@ -104,7 +104,7 @@ export const ShiftDetailScreen: React.FC = () => {
     ? remainingBillableHours(shift.dateISO, shift.endTime)
     : shift.durationHours;
   const cityDistance = calculateDistanceKm(state.profile.city, shift.city, shift.distanceKm);
-  const displayDistance = travel?.distanceKm ?? cityDistance;
+  const displayDistance = travel?.car.distanceKm ?? cityDistance;
   const estTravel = displayDistance * 2 * shift.travelAllowancePerKm;
 
   const siblingShifts = state.shifts
@@ -399,9 +399,15 @@ export const ShiftDetailScreen: React.FC = () => {
             </View>
             {travel ? (
               <>
-                <Text style={styles.travelLine}>{interpolate(t.market.travelWalk, { min: travel.walkMinutes })}</Text>
-                <Text style={styles.travelLine}>{interpolate(t.market.travelBike, { min: travel.bikeMinutes })}</Text>
-                <Text style={styles.travelLine}>{interpolate(t.market.travelCar, { min: travel.carMinutes })}</Text>
+                <Text style={styles.travelLine}>
+                  🚶 {travel.walk.minutes} {t.common.minutes} · {travel.walk.distanceKm.toFixed(1).replace('.', ',')} km
+                </Text>
+                <Text style={styles.travelLine}>
+                  🚲 {travel.bike.minutes} {t.common.minutes} · {travel.bike.distanceKm.toFixed(1).replace('.', ',')} km
+                </Text>
+                <Text style={styles.travelLine}>
+                  🚗 {travel.car.minutes} {t.common.minutes} · {travel.car.distanceKm.toFixed(1).replace('.', ',')} km
+                </Text>
               </>
             ) : (
               <Text style={styles.bulletText}>{t.market.distanceOff}</Text>

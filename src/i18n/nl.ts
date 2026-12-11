@@ -586,7 +586,7 @@ export const nl = {
     netShift: '{amount} netto',
     grossUnder: '{amount} bruto/u',
     remainingGross: '{amount} bruto · nog {time}',
-    happeningNow: 'Nu bezig · meedoen tot {time}',
+    canStart: 'Je kunt over ~{min} min starten · tot {time}',
     kmAway: '~{km} km verder',
     estimateFoot: 'Schatting',
     startIn: 'Start over ~{min} min',

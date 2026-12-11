@@ -588,7 +588,7 @@ export const en: TranslationSchema = {
     netShift: '{amount} net',
     grossUnder: '{amount} gross/hr',
     remainingGross: '{amount} gross · {time} left',
-    happeningNow: 'Happening now · join until {time}',
+    canStart: 'You can start in ~{min} min · until {time}',
     kmAway: '~{km} km away',
     estimateFoot: 'Estimate',
     startIn: 'Start in ~{min} min',

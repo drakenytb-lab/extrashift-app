@@ -12,7 +12,13 @@ import { initialsFromName } from '../lib/companyMark';
 import { cityCenter, distanceFromCityToPoint, distanceKmBetween } from '../lib/geo';
 import { formatMinutesLeft, minutesUntilShiftStart, remainingMinutes } from '../lib/liveArrival';
 import { estimateNetEarnings } from '../lib/netEstimate';
-import { estimateRouteCached, type RouteEstimate, type RoutePoint } from '../lib/routeDistance';
+import {
+  estimateRouteCached,
+  getRememberedWorkerPoint,
+  rememberWorkerPoint,
+  type RouteEstimate,
+  type RoutePoint,
+} from '../lib/routeDistance';
 import { theme } from '../theme/tokens';
 import type { LanguageCode, Shift, ShiftApplication, ShiftApplicationStatus } from '../types';
 import type { RootStackParamList } from '../navigation/types';
@@ -63,13 +69,13 @@ export const ShiftCard: React.FC<ShiftCardProps> = ({
   const photo = coverUri ? { uri: coverUri } : SHIFT_PHOTOS[shift.photoKey];
   const straightKm = liveDistanceKm(shift, workerPoint, profileCity, distanceKmOverride);
   const route = useCardRoute(shift, workerPoint, profileCity);
-  const distanceKm = route?.distanceKm ?? straightKm;
-  const walkMinutes = route?.walkMinutes ?? legMinutes(distanceKm, 5);
-  const bikeMinutes = route?.bikeMinutes ?? legMinutes(distanceKm, 15);
-  const carMinutes = route?.carMinutes ?? legMinutes(distanceKm, 35);
+  const walk = route?.walk ?? leg(straightKm, 5);
+  const bike = route?.bike ?? leg(straightKm, 15);
+  const car = route?.car ?? leg(straightKm, 35);
+  const canStartMin = Math.max(0, untilStart, car.minutes);
   const placeName = shift.clientName?.trim() || shift.companyName;
   const companyInitials = initialsFromName(shift.companyName);
-  const kmLabel = distanceKm.toFixed(1).replace('.', ',');
+  const role = shortRole(shift.title[language] || shift.title.en);
 
   void fullBleedCover;
 
@@ -87,11 +93,7 @@ export const ShiftCard: React.FC<ShiftCardProps> = ({
             {isLive ? <LiveMark compact label={t.market.liveWord} /> : null}
             <Text style={styles.meta}>
               {isLive
-                ? alreadyRunning
-                  ? interpolate(t.market.happeningNow, { time: shift.endTime })
-                  : untilStart > 60
-                    ? interpolate(t.market.startsAt, { time: shift.startTime })
-                    : interpolate(t.market.startIn, { min: Math.max(0, untilStart) })
+                ? interpolate(t.market.canStart, { min: canStartMin, time: shift.endTime })
                 : `${formatShortDate(shift.dateISO, language)} · ${shift.startTime}–${shift.endTime}`}
             </Text>
             </View>
@@ -110,6 +112,9 @@ export const ShiftCard: React.FC<ShiftCardProps> = ({
           </Pressable>
         </View>
         <View>
+          <Text style={styles.role} numberOfLines={1}>
+            {role}
+          </Text>
           <Text style={styles.net}>
             {interpolate(t.market.netShift, { amount: formatEuroAmount(net) })}
           </Text>
@@ -131,22 +136,30 @@ export const ShiftCard: React.FC<ShiftCardProps> = ({
             </Text>
           </Pressable>
           {shift.clientName?.trim() ? (
-            <Text style={styles.via} numberOfLines={1}>
-              {interpolate(t.market.viaCompany, { company: shift.companyName })}
-            </Text>
+            <View style={styles.viaRow}>
+              {shift.viaLogoUri || shift.companyLogoUri ? (
+                <Image
+                  source={{ uri: shift.viaLogoUri || shift.companyLogoUri }}
+                  style={styles.viaLogo}
+                  resizeMode="contain"
+                />
+              ) : null}
+              <Text style={styles.via} numberOfLines={1}>
+                {interpolate(t.market.viaCompany, { company: shift.companyName })}
+              </Text>
+            </View>
           ) : null}
           <View style={styles.foot}>
             <View style={styles.travelRow}>
-              <Ionicons name="walk-outline" size={13} color="#fff" />
-              <Text style={styles.travelText}>{walkMinutes} {t.common.minutes}</Text>
-              <Text style={styles.travelDot}>·</Text>
-              <Ionicons name="bicycle-outline" size={13} color="#fff" />
-              <Text style={styles.travelText}>{bikeMinutes} {t.common.minutes}</Text>
-              <Text style={styles.travelDot}>·</Text>
-              <Ionicons name="car-outline" size={13} color="#fff" />
-              <Text style={styles.travelText}>{carMinutes} {t.common.minutes}</Text>
-              <Text style={styles.travelDot}>·</Text>
-              <Text style={styles.travelText}>{kmLabel} km</Text>
+              <Text style={styles.travelText}>
+                🚶 {walk.minutes} {t.common.minutes} · {kmText(walk.distanceKm)} km
+              </Text>
+              <Text style={styles.travelText}>
+                🚲 {bike.minutes} {t.common.minutes} · {kmText(bike.distanceKm)} km
+              </Text>
+              <Text style={styles.travelText}>
+                🚗 {car.minutes} {t.common.minutes} · {kmText(car.distanceKm)} km
+              </Text>
             </View>
             <View style={styles.apply}>
               <Text style={styles.applyText}>{applied ? t.market.cardView : t.market.cardApply}</Text>
@@ -177,13 +190,46 @@ function useMinuteClock(active: boolean): Date {
   return now;
 }
 
+/** Uses a location only when permission was already granted. LIVE is what asks for it. */
+function useGrantedLocation(): RoutePoint | null {
+  const [point, setPoint] = useState<RoutePoint | null>(getRememberedWorkerPoint());
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+    let cancel = false;
+    const read = () => {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          if (cancel) return;
+          const next = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          rememberWorkerPoint(next);
+          setPoint(next);
+        },
+        () => {},
+        { enableHighAccuracy: false, maximumAge: 120000, timeout: 4000 }
+      );
+    };
+    if (!navigator.permissions?.query) return;
+    navigator.permissions
+      .query({ name: 'geolocation' })
+      .then((status) => {
+        if (!cancel && status.state === 'granted') read();
+      })
+      .catch(() => {});
+    return () => {
+      cancel = true;
+    };
+  }, []);
+  return point;
+}
+
 function useCardRoute(
   shift: Shift,
   workerPoint?: RoutePoint | null,
   profileCity?: string
 ): RouteEstimate | null {
   const [route, setRoute] = useState<RouteEstimate | null>(null);
-  const origin = workerPoint ?? (profileCity ? cityCenter(profileCity) : null);
+  const granted = useGrantedLocation();
+  const origin = workerPoint ?? granted ?? (profileCity ? cityCenter(profileCity) : null);
   const lat = shift.latitude;
   const lng = shift.longitude;
   useEffect(() => {
@@ -202,8 +248,16 @@ function useCardRoute(
   return route;
 }
 
-function legMinutes(distanceKm: number, kmh: number): number {
-  return Math.max(1, Math.round((distanceKm / kmh) * 60));
+function leg(distanceKm: number, kmh: number): { minutes: number; distanceKm: number } {
+  return { distanceKm, minutes: Math.max(1, Math.round((distanceKm / kmh) * 60)) };
+}
+
+function kmText(distanceKm: number): string {
+  return distanceKm.toFixed(1).replace('.', ',');
+}
+
+function shortRole(title: string): string {
+  return title.trim().split(/\s+/).filter(Boolean).slice(0, 3).join(' ');
 }
 
 function liveDistanceKm(
@@ -234,7 +288,7 @@ const frost =
 const styles = StyleSheet.create({
   card: {
     marginHorizontal: 16,
-    marginBottom: 4,
+    marginBottom: 10,
     borderRadius: 22,
     overflow: 'hidden',
     minHeight: 0,
@@ -243,16 +297,24 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.96 },
   shade: {
     minHeight: 0,
-    padding: 6,
+    padding: 12,
     justifyContent: 'flex-start',
   },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
   topCopy: { flex: 1 },
   statusRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
+  role: {
+    color: '#fff',
+    fontSize: 15,
+    lineHeight: 20,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    marginTop: 8,
+    marginBottom: 2,
+  },
   net: {
     color: '#fff',
     fontSize: 26,
-    lineHeight: 28,
+    lineHeight: 32,
     letterSpacing: -0.6,
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontVariant: ['tabular-nums'],
@@ -286,6 +348,8 @@ const styles = StyleSheet.create({
     ...frost,
   },
   chipText: { color: '#fff', fontSize: 13, fontFamily: 'PlusJakartaSans_700Bold', flexShrink: 1 },
+  viaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
+  viaLogo: { width: 78, height: 14 },
   via: {
     color: 'rgba(255,255,255,0.82)',
     fontSize: 12,

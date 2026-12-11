@@ -588,7 +588,7 @@ export const hu: TranslationSchema = {
     netShift: '{amount} nettó',
     grossUnder: '{amount} bruttó/óra',
     remainingGross: '{amount} bruttó · még {time}',
-    happeningNow: 'Most tart · csatlakozhatsz eddig: {time}',
+    canStart: '~{min} perc múlva kezdhetsz · eddig: {time}',
     kmAway: '~{km} km-re',
     estimateFoot: 'Becslés',
     startIn: 'Kezdés ~{min} perc múlva',
