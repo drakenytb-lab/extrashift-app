@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
@@ -82,16 +82,30 @@ export const ShiftCard: React.FC<ShiftCardProps> = ({
       />
       <View style={styles.shade}>
         <View style={styles.top}>
-          {isLive ? <LiveMark compact label={t.market.liveWord} /> : <View />}
+          <View style={styles.topCopy}>
+            <View style={styles.statusRow}>
+            {isLive ? <LiveMark compact label={t.market.liveWord} /> : null}
+            <Text style={styles.meta}>
+              {isLive
+                ? alreadyRunning
+                  ? interpolate(t.market.happeningNow, { time: shift.endTime })
+                  : untilStart > 60
+                    ? interpolate(t.market.startsAt, { time: shift.startTime })
+                    : interpolate(t.market.startIn, { min: Math.max(0, untilStart) })
+                : `${formatShortDate(shift.dateISO, language)} · ${shift.startTime}–${shift.endTime}`}
+            </Text>
+            </View>
+          </View>
           <Pressable onPress={() => navigation.navigate('CompanyPublic', { companyName: shift.companyName })}>
             <CompanyLogo
               name={shift.companyName}
               initials={companyInitials}
               logoUri={shift.companyLogoUri}
               color="#FFFFFF"
-              size={36}
-              borderRadius={12}
+              size={32}
+              borderRadius={10}
               borderWidth={0}
+              style={styles.logoBadge}
             />
           </Pressable>
         </View>
@@ -121,19 +135,6 @@ export const ShiftCard: React.FC<ShiftCardProps> = ({
               {interpolate(t.market.viaCompany, { company: shift.companyName })}
             </Text>
           ) : null}
-          {isLive ? (
-            <Text style={styles.meta}>
-              {alreadyRunning
-                ? interpolate(t.market.happeningNow, { time: shift.endTime })
-                : untilStart > 60
-                  ? interpolate(t.market.startsAt, { time: shift.startTime })
-                  : interpolate(t.market.startIn, { min: Math.max(0, untilStart) })}
-            </Text>
-          ) : (
-            <Text style={styles.meta}>
-              {formatShortDate(shift.dateISO, language)} · {shift.startTime}–{shift.endTime}
-            </Text>
-          )}
           <View style={styles.foot}>
             <View style={styles.travelRow}>
               <Ionicons name="walk-outline" size={13} color="#fff" />
@@ -225,26 +226,33 @@ function liveDistanceKm(
   return shift.distanceKm;
 }
 
+const frost =
+  Platform.OS === 'web'
+    ? ({ backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)' } as const)
+    : {};
+
 const styles = StyleSheet.create({
   card: {
     marginHorizontal: 16,
-    marginBottom: 12,
+    marginBottom: 4,
     borderRadius: 22,
     overflow: 'hidden',
-    minHeight: 168,
+    minHeight: 0,
     backgroundColor: '#111114',
   },
   pressed: { opacity: 0.96 },
   shade: {
-    minHeight: 168,
-    padding: 12,
-    justifyContent: 'space-between',
+    minHeight: 0,
+    padding: 6,
+    justifyContent: 'flex-start',
   },
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
+  topCopy: { flex: 1 },
+  statusRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
   net: {
     color: '#fff',
     fontSize: 26,
-    lineHeight: 30,
+    lineHeight: 28,
     letterSpacing: -0.6,
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontVariant: ['tabular-nums'],
@@ -253,25 +261,29 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 15,
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    marginTop: 2,
+    marginTop: 0,
   },
+  logoBadge: { backgroundColor: '#FFFFFF' },
   meta: {
     color: '#fff',
     fontSize: 13,
-    fontFamily: 'PlusJakartaSans_500Medium',
-    marginTop: 4,
+    fontFamily: 'PlusJakartaSans_700Bold',
+    marginBottom: 2,
   },
   chip: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginTop: 8,
+    marginTop: 6,
     maxWidth: '100%',
-    backgroundColor: 'rgba(255,255,255,0.16)',
+    backgroundColor: 'rgba(255,255,255,0.14)',
     borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.45)',
     paddingHorizontal: 10,
     paddingVertical: 5,
+    ...frost,
   },
   chipText: { color: '#fff', fontSize: 13, fontFamily: 'PlusJakartaSans_700Bold', flexShrink: 1 },
   via: {
@@ -281,7 +293,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   foot: {
-    marginTop: 8,
+    marginTop: 6,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -293,6 +305,13 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: 3,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.4)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    ...frost,
   },
   travelText: {
     color: '#fff',

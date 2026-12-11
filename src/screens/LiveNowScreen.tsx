@@ -11,7 +11,7 @@ import { ShiftCard } from '../components/ShiftCard';
 import type { RootStackParamList } from '../navigation/types';
 import { theme } from '../theme/tokens';
 import { isDemoMode } from '../lib/supabaseClient';
-import { shiftsForWorkerBrowse, workerSeesApplication } from '../lib/ownership';
+import { isLiveListing, shiftsForWorkerBrowse, workerSeesApplication } from '../lib/ownership';
 
 /** Urgent shifts for today, soonest start first. Distance only with permission. */
 export const LiveNowScreen: React.FC = () => {
@@ -35,7 +35,7 @@ export const LiveNowScreen: React.FC = () => {
   const liveShifts = useMemo(
     () =>
       shiftsForWorkerBrowse(state.shifts, isDemoMode)
-        .filter((shift) => shift.urgent && shift.dateISO === todayISO && shift.spotsLeft > 0)
+        .filter((shift) => isLiveListing(shift, todayISO))
         .slice()
         .sort((a, b) => a.startTime.localeCompare(b.startTime)),
     [state.shifts, todayISO]
