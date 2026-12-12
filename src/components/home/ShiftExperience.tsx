@@ -86,7 +86,10 @@ export function ShiftHero({
             <Ionicons name="information-circle-outline" size={22} color="#fff" />
           </Pressable>
         </View>
-        <Tx style={styles.heroInstant} numberOfLines={1}>⚡ €{pay.instant} right after the shift</Tx>
+        <View style={styles.heroInstantRow}>
+          <Ionicons name="flash" size={14} color="#fff" />
+          <Tx style={styles.heroInstant} numberOfLines={1}>€{pay.instant} right after the shift</Tx>
+        </View>
       </View>
     </View>
   );
@@ -217,10 +220,10 @@ export function MapThumb({ address }: { address: string }) {
   );
 }
 
-const TRAVEL: Array<{ mode: TravelMode; emoji: string; label: string }> = [
-  { mode: 'walk', emoji: '🚶', label: 'Walk' },
-  { mode: 'bike', emoji: '🚲', label: 'Bike' },
-  { mode: 'car', emoji: '🚗', label: 'Car' },
+const TRAVEL: Array<{ mode: TravelMode; icon: keyof typeof Ionicons.glyphMap; label: string }> = [
+  { mode: 'walk', icon: 'walk', label: 'Walk' },
+  { mode: 'bike', icon: 'bicycle', label: 'Bike' },
+  { mode: 'car', icon: 'car', label: 'Car' },
 ];
 
 export function TravelPills({ card, fastest, address }: { card: LiveCardInput; fastest: TravelMode; address: string }) {
@@ -236,7 +239,7 @@ export function TravelPills({ card, fastest, address }: { card: LiveCardInput; f
             style={[styles.travelPill, on && styles.travelPillOn]}
             accessibilityRole="button"
           >
-            <Tx style={styles.travelEmoji}>{item.emoji}</Tx>
+            <Ionicons name={item.icon} size={16} color={on ? '#fff' : '#15131F'} />
             <View>
               <Tx style={[styles.travelLabel, on && styles.travelLabelOn]}>{item.label}</Tx>
               <Tx style={[styles.travelMins, on && styles.travelLabelOn]}>{formatDuration(mins[item.mode])}</Tx>
@@ -408,11 +411,12 @@ const styles = StyleSheet.create({
     textShadowRadius: 3,
   },
   infoHit: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
+  heroInstantRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
   heroInstant: {
     color: '#fff',
     fontFamily: 'Poppins_600SemiBold',
     fontSize: 14,
-    marginTop: 2,
+    lineHeight: 18,
     textShadowColor: 'rgba(0,0,0,0.45)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,

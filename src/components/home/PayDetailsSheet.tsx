@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import Svg, { Path } from 'react-native-svg';
 import { BottomSheet } from './ScreenChrome';
 import {
@@ -92,9 +93,12 @@ export function PayDetailsSheet({
           {rows.map((row, index) => (
             <View key={row.label} style={[styles.row, index === rows.length - 1 && { borderBottomWidth: 0 }]}>
               <View style={{ flex: 1 }}>
-                <Tx style={[styles.rowLabel, row.kind === 'net' && styles.rowStrong]}>
-                  {row.kind === 'instant' ? `⚡ ${row.label}` : row.label}
-                </Tx>
+                <View style={styles.labelRow}>
+                  {row.kind === 'instant' ? <Ionicons name="flash" size={13} color="#5B21B6" /> : null}
+                  <Tx style={[styles.rowLabel, row.kind === 'net' && styles.rowStrong]}>
+                    {row.label}
+                  </Tx>
+                </View>
                 {row.sub ? <Tx style={styles.rowSub}>{row.sub}</Tx> : null}
               </View>
               <Tx style={[styles.rowValue, row.kind === 'net' && styles.rowNet, row.kind === 'instant' && styles.rowInstant]}>
@@ -147,7 +151,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#EFEBF8',
   },
-  rowLabel: { fontFamily: 'Poppins_500Medium', fontSize: 13, color: '#3A3748' },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  rowLabel: { fontFamily: 'Poppins_500Medium', fontSize: 13, lineHeight: 16, color: '#3A3748' },
   rowStrong: { fontFamily: 'Poppins_700Bold', color: '#15131F' },
   rowSub: { fontFamily: 'Poppins_400Regular', fontSize: 11, color: '#8A8799', marginTop: 1 },
   rowValue: { fontFamily: 'Poppins_600SemiBold', fontSize: 13, color: '#15131F' },

@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { AppBackground, BackButton, BottomSheet } from '../components/home/ScreenChrome';
 import { PayDetailsSheet } from '../components/home/PayDetailsSheet';
 import { JoinConfirmBody } from '../components/home/ShiftExperience';
@@ -122,6 +123,14 @@ function GradientShift() {
   );
 }
 
+function homeTopInset(measured: number): number {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    const forced = Number(window.localStorage.getItem('extrashift_safe_top') || '');
+    if (forced > 0) return forced;
+  }
+  return measured;
+}
+
 function minutesNow(): number {
   return amsterdamClock().minutes;
 }
@@ -178,11 +187,7 @@ export const HomeMockScreen: React.FC<{
 }> = ({ showFind, showBooked }) => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
-  const topInsetRef = React.useRef(47);
-  if (insets.top > topInsetRef.current) topInsetRef.current = insets.top;
-  const topInset = topInsetRef.current;
-  const logoTop = topInset + 15;
-  const headerHeight = logoTop + 50;
+  const topInset = homeTopInset(insets.top);
   const { state, refreshRemote, updateProfile, setFilters, ensureShift, joinShiftNow } = useApp();
   const [tab, setTab] = useState<BoardTab>('live');
   const [sheet, setSheet] = useState<LiveCardInput | null>(null);
@@ -331,109 +336,122 @@ export const HomeMockScreen: React.FC<{
     <View style={styles.root}>
       <AppBackground />
 
-      <View style={[styles.header, { height: headerHeight }]} pointerEvents="box-none">
-      <View style={[styles.logoRow, { top: logoTop }]}>
-        <Image source={ES_LOGO} style={styles.logoImg} resizeMode="contain" />
-        <Tx style={styles.extraWord}>Extra</Tx>
-        <GradientShift />
-      </View>
-      <View style={[styles.headerActions, { top: logoTop - 6 }]}>
-      <Pressable
-        onPress={() => navigation.navigate('Messages')}
-        style={styles.bell}
-        accessibilityRole="button"
-        accessibilityLabel="Chat"
-      >
-        <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-          <Path
-            d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v7a2.5 2.5 0 0 1-2.5 2.5H9L5.5 19.2V16H7.5A2.5 2.5 0 0 1 5 13.5z"
-            stroke="#15131F"
-            strokeWidth={1.8}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <Circle cx={9} cy={10.2} r={0.9} fill="#15131F" />
-          <Circle cx={12} cy={10.2} r={0.9} fill="#15131F" />
-          <Circle cx={15} cy={10.2} r={0.9} fill="#15131F" />
+      <View style={[styles.header, { paddingTop: topInset }]}>
+        <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+          <Defs>
+            <RadialGradient id="homeHead" cx="100%" cy="0%" rx="120%" ry="90%">
+              <Stop offset="0" stopColor="#BA94FF" stopOpacity="0.55" />
+              <Stop offset="0.45" stopColor="#E4D8FF" stopOpacity="0.35" />
+              <Stop offset="1" stopColor="#F7F4FC" stopOpacity="1" />
+            </RadialGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100%" height="100%" fill="#F7F4FC" />
+          <Rect x="0" y="0" width="100%" height="100%" fill="url(#homeHead)" />
         </Svg>
-      </Pressable>
-
-      <Pressable
-        onPress={() => navigation.navigate('Notifications')}
-        style={styles.bell}
-        accessibilityRole="button"
-        accessibilityLabel="Notifications"
-      >
-        <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-          <Path
-            d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"
-            stroke="#15131F"
-            strokeWidth={1.8}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <Path d="M10 21h4" stroke="#15131F" strokeWidth={1.8} strokeLinecap="round" />
-        </Svg>
-        {unread ? <View style={styles.bellDot} /> : null}
-      </Pressable>
-      </View>
-      </View>
-
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentInsetAdjustmentBehavior="never"
-        automaticallyAdjustsScrollIndicatorInsets={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#7A2CF5" />}
-        contentContainerStyle={{ paddingTop: headerHeight, paddingBottom: insets.bottom + 150 }}
-      >
-      <View style={styles.toggle}>
-        <Pressable style={[styles.seg, tab === 'live' && styles.segOn]} onPress={() => setTab('live')}>
-          <Tx style={styles.emoji}>🔴</Tx>
-          <Tx style={tab === 'live' ? styles.segOnText : styles.segText}>LIVE</Tx>
-        </Pressable>
-        <Pressable style={[styles.seg, tab === 'asap' && styles.segOn]} onPress={() => setTab('asap')}>
-          <Tx style={styles.emoji}>⚡</Tx>
-          <Tx style={tab === 'asap' ? styles.segOnText : styles.segText}>ASAP</Tx>
-        </Pressable>
-        <Pressable style={[styles.seg, tab === 'full' && styles.segOn]} onPress={() => setTab('full')}>
-          <Tx style={styles.emoji}>🏢</Tx>
-          <Tx style={tab === 'full' ? styles.segOnText : styles.segText}>Full-Time</Tx>
-        </Pressable>
-      </View>
-
-      <View style={styles.liveRow}>
-        <View style={styles.liveLeft}>
+        <View style={styles.toggle}>
+          <Pressable style={[styles.seg, tab === 'live' && styles.segOn]} onPress={() => setTab('live')}>
+            <View style={styles.segDot} />
+            <Tx style={tab === 'live' ? styles.segOnText : styles.segText}>LIVE</Tx>
+          </Pressable>
+          <Pressable style={[styles.seg, tab === 'asap' && styles.segOn]} onPress={() => setTab('asap')}>
+            <Ionicons name="flash" size={14} color={tab === 'asap' ? '#fff' : '#15131F'} />
+            <Tx style={tab === 'asap' ? styles.segOnText : styles.segText}>ASAP</Tx>
+          </Pressable>
+          <Pressable style={[styles.seg, tab === 'full' && styles.segOn]} onPress={() => setTab('full')}>
+            <Ionicons name="business" size={14} color={tab === 'full' ? '#fff' : '#15131F'} />
+            <Tx style={tab === 'full' ? styles.segOnText : styles.segText}>Full-Time</Tx>
+          </Pressable>
+        </View>
+        <View style={styles.logoLine}>
+          <View style={styles.logoRow}>
+            <Image source={ES_LOGO} style={styles.logoImg} resizeMode="contain" />
+            <Tx style={styles.extraWord}>Extra</Tx>
+            <GradientShift />
+          </View>
+          <View style={styles.headerActions}>
+            <Pressable
+              onPress={() => navigation.navigate('Messages')}
+              style={styles.bell}
+              accessibilityRole="button"
+              accessibilityLabel="Chat"
+            >
+              <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+                <Path
+                  d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v7a2.5 2.5 0 0 1-2.5 2.5H9L5.5 19.2V16H7.5A2.5 2.5 0 0 1 5 13.5z"
+                  stroke="#15131F"
+                  strokeWidth={1.8}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <Circle cx={9} cy={10.2} r={0.9} fill="#15131F" />
+                <Circle cx={12} cy={10.2} r={0.9} fill="#15131F" />
+                <Circle cx={15} cy={10.2} r={0.9} fill="#15131F" />
+              </Svg>
+            </Pressable>
+            <Pressable
+              onPress={() => navigation.navigate('Notifications')}
+              style={styles.bell}
+              accessibilityRole="button"
+              accessibilityLabel="Notifications"
+            >
+              <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+                <Path
+                  d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"
+                  stroke="#15131F"
+                  strokeWidth={1.8}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <Path d="M10 21h4" stroke="#15131F" strokeWidth={1.8} strokeLinecap="round" />
+              </Svg>
+              {unread ? <View style={styles.bellDot} /> : null}
+            </Pressable>
+            <Pressable onPress={() => setFilterOpen(true)} style={styles.bell} accessibilityRole="button" accessibilityLabel="Filter">
+              <Svg width={21} height={21} viewBox="0 0 24 24" fill="none">
+                <Path d="M3 7h9M17 7h4M3 17h3M11 17h10" stroke="#15131F" strokeWidth={1.8} strokeLinecap="round" />
+                <Circle cx={14.5} cy={7} r={2.4} stroke="#15131F" strokeWidth={1.8} />
+                <Circle cx={8.5} cy={17} r={2.4} stroke="#15131F" strokeWidth={1.8} />
+              </Svg>
+              <View style={styles.filterSearch}>
+                <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
+                  <Circle cx={10.5} cy={10.5} r={6} stroke="#7C3AED" strokeWidth={2.6} />
+                  <Path d="M15 15l5 5" stroke="#7C3AED" strokeWidth={2.6} strokeLinecap="round" />
+                </Svg>
+              </View>
+            </Pressable>
+          </View>
+        </View>
+        <View style={styles.liveRow}>
           <View style={styles.liveTitleRow}>
             <Tx style={styles.liveTitle}>{heading}</Tx>
             <Tx style={styles.liveCount}>{headingCount}</Tx>
           </View>
           <Pressable onPress={() => setLocOpen(true)} style={styles.locPill} accessibilityRole="button">
-            <Svg width={15} height={15} viewBox="0 0 24 24" fill="none">
-              <Path
-                d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"
-                stroke="#7C3AED"
-                strokeWidth={2}
-              />
-              <Circle cx={12} cy={9.5} r={2.4} stroke="#7C3AED" strokeWidth={2} />
-            </Svg>
+            <View style={styles.inlineIcon}>
+              <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+                <Path
+                  d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"
+                  stroke="#7C3AED"
+                  strokeWidth={2}
+                />
+                <Circle cx={12} cy={9.5} r={2.4} stroke="#7C3AED" strokeWidth={2} />
+              </Svg>
+            </View>
             <Tx style={styles.locPillText}>{city} · {radius} km</Tx>
           </Pressable>
         </View>
-        <Pressable onPress={() => setFilterOpen(true)} style={styles.filterBtn} accessibilityRole="button">
-          <Svg width={21} height={21} viewBox="0 0 24 24" fill="none">
-            <Path d="M3 7h9M17 7h4M3 17h3M11 17h10" stroke="#15131F" strokeWidth={1.8} strokeLinecap="round" />
-            <Circle cx={14.5} cy={7} r={2.4} stroke="#15131F" strokeWidth={1.8} />
-            <Circle cx={8.5} cy={17} r={2.4} stroke="#15131F" strokeWidth={1.8} />
-          </Svg>
-          <View style={styles.filterSearch}>
-            <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
-              <Circle cx={10.5} cy={10.5} r={6} stroke="#7C3AED" strokeWidth={2.6} />
-              <Path d="M15 15l5 5" stroke="#7C3AED" strokeWidth={2.6} strokeLinecap="round" />
-            </Svg>
-          </View>
-        </Pressable>
       </View>
 
+      <ScrollView
+        style={styles.list}
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+        overScrollMode="never"
+        contentInsetAdjustmentBehavior="never"
+        automaticallyAdjustsScrollIndicatorInsets={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#7A2CF5" />}
+        contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 150 }}
+      >
       <Pressable onPress={() => navigation.navigate('ContractExplainer')} style={styles.info} accessibilityRole="button">
         <View style={styles.infoIcon}>
           <Svg width={25} height={25} viewBox="0 0 24 24" fill="none">
@@ -702,7 +720,8 @@ const LiveCardView: React.FC<{
 
       {tone === 'asap' ? (
         <View style={[styles.liveBadge, styles.asapBadge]}>
-          <Tx style={styles.asapBadgeText} numberOfLines={1}>⚡ {startsInLabel(card, nowMin)}</Tx>
+          <Ionicons name="flash" size={12} color="#15131F" />
+          <Tx style={styles.asapBadgeText} numberOfLines={1}>{startsInLabel(card, nowMin)}</Tx>
         </View>
       ) : (
       <View style={styles.liveBadge}>
@@ -711,7 +730,7 @@ const LiveCardView: React.FC<{
           <View style={styles.liveDot} />
         </View>
         <Tx style={styles.liveBadgeText} numberOfLines={1}>
-          {netText ? 'JOB' : 'LIVE'} · {netText ? card.city : endsInLabel(pay.remainMin)} <Tx style={styles.emojiSm}>🤑</Tx>
+          {netText ? 'JOB' : 'LIVE'} · {netText ? card.city : endsInLabel(pay.remainMin)} 🤑
         </Tx>
       </View>
       )}
@@ -763,19 +782,20 @@ const LiveCardView: React.FC<{
             </Svg>
           </Pressable>
         </View>
-        <Tx pointerEvents="none" style={styles.instantText} numberOfLines={1}>
-          {instantText ?? `⚡ €${pay.instant} instant after shift`}
-        </Tx>
+        <View style={styles.instantInline} pointerEvents="none">
+          <Ionicons name="flash" size={12} color="#fff" />
+          <Tx style={styles.instantText} numberOfLines={1}>
+            {instantText ?? `€${pay.instant} instant after shift`}
+          </Tx>
+        </View>
       </View>
       <View style={styles.arriveWrap} pointerEvents="none">
         <View style={styles.arrive}>
-          {pay.mode === 'bike' ? (
-            <View style={styles.bikeDot}>
-              <Tx style={styles.bikeEmoji}>🚲</Tx>
-            </View>
-          ) : (
-            <Tx style={styles.arriveEmoji}>{pay.emoji}</Tx>
-          )}
+          <Ionicons
+            name={pay.mode === 'bike' ? 'bicycle' : pay.mode === 'walk' ? 'walk' : 'car'}
+            size={13}
+            color="#fff"
+          />
           <Tx pointerEvents="none" style={styles.arriveText}>
             {tone === 'asap' ? (
               <>Starts at <Tx style={styles.arriveTime}>{formatHM(parseHM(card.teamStart))}</Tx></>
@@ -790,23 +810,29 @@ const LiveCardView: React.FC<{
       </View>
       <View style={styles.bottomRow} pointerEvents="box-none">
         <View style={styles.place} pointerEvents="none">
-          <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" style={{ marginRight: 5 }}>
-            <Path
-              d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"
-              stroke="#fff"
-              strokeWidth={1.8}
-            />
-            <Circle cx={12} cy={9.5} r={2.4} stroke="#fff" strokeWidth={1.8} />
-          </Svg>
-          <Tx pointerEvents="none" numberOfLines={1} ellipsizeMode="tail" style={styles.placeCompany}>
-            {card.company}
-          </Tx>
-          <Tx pointerEvents="none" numberOfLines={1} style={styles.placeRest}>
-            {` · ${card.city} · ${distanceLabel(card.distanceKm)}`}
+          <View style={styles.inlineIcon}>
+            <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
+              <Path
+                d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"
+                stroke="#fff"
+                strokeWidth={1.8}
+              />
+              <Circle cx={12} cy={9.5} r={2.4} stroke="#fff" strokeWidth={1.8} />
+            </Svg>
+          </View>
+          <Tx
+            pointerEvents="none"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.78}
+            style={styles.placeLine}
+          >
+            {`${card.company} · ${card.city} · ${distanceLabel(card.distanceKm)}`}
           </Tx>
         </View>
         <Pressable onPress={onJump} hitSlop={8} style={styles.jump} accessibilityRole="button">
-          <Tx style={styles.jumpText}>Jump in ⚡</Tx>
+          <Tx style={styles.jumpText}>Jump in</Tx>
+          <Ionicons name="flash" size={13} color="#fff" />
         </Pressable>
       </View>
       </View>
@@ -829,7 +855,8 @@ function FullTimeCard({
       </View>
       <Pressable onPress={onOpen} style={styles.cardHit} accessibilityRole="button" accessibilityLabel={job.title} />
       <View style={styles.ftBadge} pointerEvents="none">
-        <Tx style={styles.ftBadgeText} numberOfLines={1}>🏢 Full-time · {job.city}</Tx>
+        <Ionicons name="business" size={13} color="#15131F" />
+        <Tx style={styles.ftBadgeText} numberOfLines={1}>Full-time · {job.city}</Tx>
       </View>
       <View pointerEvents="none" style={[styles.badge, /mcdonald/i.test(job.company) && styles.badgeMc]}>
         <BrandLogo name={job.company} size={36} />
@@ -841,8 +868,15 @@ function FullTimeCard({
         <Tx pointerEvents="none" style={styles.ftMeta} numberOfLines={2}>{job.contractType}</Tx>
         <View style={styles.bottomRow} pointerEvents="box-none">
           <View style={styles.place} pointerEvents="none">
-            <Tx pointerEvents="none" numberOfLines={1} style={styles.placeCompany}>{job.company}</Tx>
-            <Tx pointerEvents="none" numberOfLines={1} style={styles.placeRest}>{` · ${job.city} · ${distanceLabel(job.distanceKm)}`}</Tx>
+            <Tx
+              pointerEvents="none"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.78}
+              style={styles.placeLine}
+            >
+              {`${job.company} · ${job.city} · ${distanceLabel(job.distanceKm)}`}
+            </Tx>
           </View>
           <Pressable onPress={onOpen} hitSlop={8} style={styles.jump} accessibilityRole="button">
             <Tx style={styles.jumpText}>Apply</Tx>
@@ -1016,23 +1050,25 @@ const styles = StyleSheet.create({
   inboxTitle: { fontFamily: 'Poppins_600SemiBold', fontSize: 18, color: '#15131F' },
   root: { flex: 1, backgroundColor: '#fff' },
   header: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
     zIndex: 5,
+    paddingHorizontal: 20,
+    paddingBottom: 10,
+    overflow: 'hidden',
+    backgroundColor: '#F7F4FC',
+  },
+  list: { flex: 1 },
+  logoLine: {
+    marginTop: 12,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 22,
-    height: 108,
-    backgroundColor: 'transparent',
+    gap: 8,
   },
-  headerActions: { position: 'absolute', top: 56, right: 20, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   logoRow: {
-    position: 'absolute',
-    top: 62,
-    left: 22,
+    flex: 1,
+    minWidth: 0,
     height: 36,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1066,7 +1102,7 @@ const styles = StyleSheet.create({
     borderColor: '#fff',
   },
   toggle: {
-    marginHorizontal: 20,
+    marginTop: 8,
     height: 46,
     borderRadius: 23,
     backgroundColor: '#fff',
@@ -1080,19 +1116,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#EFEBF8',
   },
-  seg: { flex: 1, borderRadius: 19, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  seg: { flex: 1, borderRadius: 19, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
   segOn: { backgroundColor: '#15131F' },
-  segText: { fontFamily: 'Poppins_700Bold', fontSize: 14, color: '#15131F' },
-  segOnText: { fontFamily: 'Poppins_700Bold', fontSize: 14, color: '#fff' },
-  emoji: { fontSize: 15, marginRight: 6, transform: [{ translateY: -1.5 }] },
-  emojiSm: { fontSize: 15 },
+  segDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#FF3B30' },
+  segText: { fontFamily: 'Poppins_700Bold', fontSize: 14, lineHeight: 18, color: '#15131F' },
+  segOnText: { fontFamily: 'Poppins_700Bold', fontSize: 14, lineHeight: 18, color: '#fff' },
   liveRow: {
-    marginHorizontal: 20,
-    marginTop: 16,
-    height: 40,
+    marginTop: 12,
+    minHeight: 32,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 12,
   },
   liveLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
   liveTitleRow: { flexDirection: 'row', alignItems: 'center' },
@@ -1114,7 +1148,8 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     backgroundColor: '#F4F0FE',
   },
-  locPillText: { fontFamily: 'Poppins_600SemiBold', fontSize: 12.5, lineHeight: 16.5, color: '#5B21B6' },
+  locPillText: { fontFamily: 'Poppins_600SemiBold', fontSize: 12.5, lineHeight: 16, color: '#5B21B6' },
+  inlineIcon: { width: 14, height: 14, alignItems: 'center', justifyContent: 'center' },
   filterBtn: {
     width: 40,
     height: 40,
@@ -1190,7 +1225,6 @@ const styles = StyleSheet.create({
   cover: { position: 'absolute', left: 0, top: 0, width: '100%', height: 250 },
   arches: { position: 'absolute', left: 150, top: 64 },
   asapBadge: { backgroundColor: 'rgba(255,255,255,0.92)', maxWidth: 230 },
-  asapBadgeText: { color: '#15131F', fontFamily: 'Poppins_700Bold', fontSize: 12 },
   monogram: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   monogramText: { fontFamily: 'Poppins_700Bold', fontSize: 14 },
   ftCard: {
@@ -1221,10 +1255,12 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     paddingHorizontal: 10,
     backgroundColor: 'rgba(255,255,255,0.92)',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 4,
   },
-  ftBadgeText: { color: '#15131F', fontFamily: 'Poppins_700Bold', fontSize: 12 },
+  ftBadgeText: { color: '#15131F', fontFamily: 'Poppins_700Bold', fontSize: 12, lineHeight: 16 },
   ftBadgeMark: { position: 'absolute', top: 14, right: 16 },
   ftCopy: { position: 'absolute', left: 0, right: 0, top: 58, bottom: 14, paddingHorizontal: 16 },
   ftTitle: { color: '#fff', fontFamily: 'Poppins_700Bold', fontSize: 22, letterSpacing: -0.4, lineHeight: 26 },
@@ -1242,8 +1278,9 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     paddingLeft: 9,
     paddingRight: 10,
+    gap: 4,
   },
-  liveDotWrap: { width: 8, height: 8, marginRight: 6, alignItems: 'center', justifyContent: 'center' },
+  liveDotWrap: { width: 16, height: 16, alignItems: 'center', justifyContent: 'center' },
   liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#FF3B30' },
   liveHalo: {
     position: 'absolute',
@@ -1256,11 +1293,13 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontFamily: 'Poppins_700Bold',
     fontSize: 12.5,
+    lineHeight: 16,
     letterSpacing: 0.3,
     textShadowColor: 'rgba(0,0,0,0.5)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,
   },
+  asapBadgeText: { color: '#15131F', fontFamily: 'Poppins_700Bold', fontSize: 12, lineHeight: 16 },
   progressTrack: {
     position: 'absolute',
     top: 54,
@@ -1340,10 +1379,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   instantEmoji: { fontSize: 14, marginRight: 1 },
+  instantInline: { flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 1 },
   instantText: {
     color: '#fff',
     fontFamily: 'Poppins_700Bold',
     fontSize: 12,
+    lineHeight: 16,
     flexShrink: 1,
     textAlign: 'right',
     textShadowColor: 'rgba(0,0,0,0.5)',
@@ -1377,6 +1418,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(21,19,31,0.62)',
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 4,
     paddingLeft: 8,
     paddingRight: 10,
     borderWidth: 1,
@@ -1397,6 +1439,7 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontFamily: 'Poppins_700Bold',
     fontSize: 12,
+    lineHeight: 16,
     textShadowColor: 'rgba(0,0,0,0.5)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,
@@ -1418,11 +1461,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   place: {
-    flexGrow: 0,
+    flex: 1,
     flexShrink: 1,
     minWidth: 0,
-    alignSelf: 'flex-start',
-    maxWidth: '100%',
     height: 26,
     borderRadius: 13,
     borderWidth: 1,
@@ -1431,18 +1472,30 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'nowrap',
     alignItems: 'center',
-    gap: 0,
+    gap: 4,
     paddingLeft: 8,
     paddingRight: 8,
-    overflow: 'hidden',
+  },
+  placeLine: {
+    flex: 1,
+    minWidth: 0,
+    color: '#fff',
+    fontFamily: 'Poppins_600SemiBold',
+    fontSize: 12.5,
+    lineHeight: 16,
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
   },
   jump: {
     height: 26,
     borderRadius: 13,
     backgroundColor: '#7C3AED',
     paddingHorizontal: 12,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 3,
     shadowColor: '#15131F',
     shadowOpacity: 0.28,
     shadowRadius: 8,
