@@ -146,10 +146,11 @@ function distanceLabel(km: number): string {
 const PLACE_FONT = 12.5;
 
 function fittedPlaceSize(text: string, width: number): number {
-  if (width <= 0) return PLACE_FONT;
-  const natural = text.length * PLACE_FONT * 0.62;
-  if (natural <= width) return PLACE_FONT;
-  return Math.max(PLACE_FONT * 0.8, Math.round((width / natural) * PLACE_FONT * 10) / 10);
+  const available = width > 0 ? width : 160;
+  const natural = text.length * PLACE_FONT * 0.58;
+  if (natural <= available) return PLACE_FONT;
+  const scaled = (available / natural) * PLACE_FONT;
+  return Math.max(PLACE_FONT * 0.62, Math.round(scaled * 10) / 10);
 }
 
 function PlaceLine({ text }: { text: string }) {
@@ -167,7 +168,7 @@ function PlaceLine({ text }: { text: string }) {
         pointerEvents="none"
         numberOfLines={1}
         adjustsFontSizeToFit
-        minimumFontScale={0.8}
+        minimumFontScale={0.75}
         ellipsizeMode="clip"
         style={[styles.placeLine, { fontSize: size, lineHeight: Math.round(size + 4) }]}
       >
@@ -1211,7 +1212,6 @@ const styles = StyleSheet.create({
   card: {
     marginHorizontal: 20,
     marginTop: 11,
-    height: 214,
     borderRadius: 24,
     backgroundColor: 'transparent',
     shadowColor: '#15131F',
@@ -1232,13 +1232,12 @@ const styles = StyleSheet.create({
   },
   cardMc: { backgroundColor: '#C8000A' },
   cardPlain: { backgroundColor: '#5B21B6' },
-  cover: { position: 'absolute', left: 0, top: 0, width: '100%', height: 250 },
+  cover: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },
   arches: { position: 'absolute', left: 150, top: 64 },
   asapBadge: { backgroundColor: 'rgba(255,255,255,0.92)', maxWidth: 230 },
   monogram: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   monogramText: { fontFamily: 'Poppins_700Bold', fontSize: 14 },
   ftCard: {
-    height: 214,
     marginTop: 11,
     marginHorizontal: 20,
     borderRadius: 22,
@@ -1272,7 +1271,7 @@ const styles = StyleSheet.create({
   },
   ftBadgeText: { color: '#15131F', fontFamily: 'Poppins_700Bold', fontSize: 12, lineHeight: 16 },
   ftBadgeMark: { position: 'absolute', top: 14, right: 16 },
-  ftCopy: { position: 'absolute', left: 0, right: 0, top: 58, bottom: 16, paddingHorizontal: 16 },
+  ftCopy: { paddingTop: 58, paddingHorizontal: 16, paddingBottom: 16 },
   ftTitle: { color: '#fff', fontFamily: 'Poppins_700Bold', fontSize: 22, letterSpacing: -0.4, lineHeight: 26 },
   ftSalary: { marginTop: 6, color: '#fff', fontFamily: 'Poppins_700Bold', fontSize: 20 },
   ftMeta: { marginTop: 2, color: 'rgba(255,255,255,0.92)', fontFamily: 'Poppins_500Medium', fontSize: 13 },
@@ -1347,7 +1346,7 @@ const styles = StyleSheet.create({
   badgePlain: { backgroundColor: '#fff' },
   badgeImg: { width: 38, height: 38 },
   cardHit: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 1 },
-  cardCopy: { flex: 1, paddingBottom: 0, zIndex: 2 },
+  cardCopy: { zIndex: 2 },
   role: {
     marginTop: 69,
     marginHorizontal: 16,
@@ -1421,7 +1420,7 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,
   },
-  cardFoot: { marginTop: 'auto', paddingHorizontal: 16, paddingBottom: 16 },
+  cardFoot: { marginTop: 8, paddingHorizontal: 16, paddingBottom: 16 },
   arriveWrap: { alignItems: 'flex-end' },
   travelSlot: { width: 18, height: 16, alignItems: 'center', justifyContent: 'center' },
   pinSlot: { width: 16, height: 16, alignItems: 'center', justifyContent: 'center' },
