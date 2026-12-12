@@ -23,6 +23,9 @@ export type LiveCardInput = {
   eor: string;
   variant: 'postnl' | 'mcdonalds' | 'plain';
   shiftId?: string;
+  address?: string;
+  requirements?: string[];
+  dateLabel?: string;
 };
 
 export type LivePay = {
@@ -45,7 +48,7 @@ export type LivePay = {
 
 const MODES: Array<{ mode: TravelMode; emoji: string; key: 'walkMin' | 'bikeMin' | 'carMin' }> = [
   { mode: 'walk', emoji: '🚶', key: 'walkMin' },
-  { mode: 'bike', emoji: '🚲', key: 'bikeMin' },
+  { mode: 'bike', emoji: '🚴', key: 'bikeMin' },
   { mode: 'car', emoji: '🚗', key: 'carMin' },
 ];
 
@@ -76,6 +79,19 @@ export function parseHM(value: string): number {
   const [h, m] = value.split(':').map((part) => Number(part));
   if (!Number.isFinite(h) || !Number.isFinite(m)) return 0;
   return h * 60 + m;
+}
+
+/** Snap a clock time down onto the previous :00 or :30. */
+export function floorToHalfHour(totalMinutes: number): number {
+  const mins = Math.floor(totalMinutes);
+  const wrapped = ((mins % 1440) + 1440) % 1440;
+  return Math.floor(wrapped / 30) * 30;
+}
+
+/** Scale a chip row so it stays inside the space left of Contract. */
+export function chipRowScale(available: number, natural: number): number {
+  if (!(available > 0) || !(natural > 0) || natural <= available) return 1;
+  return Math.max(0.72, available / natural);
 }
 
 export function formatHM(total: number): string {
@@ -176,6 +192,8 @@ const DEMO_BASE: LiveCardInput[] = [
     netRatio: 80 / 93.87,
     teamStart: '13:30',
     end: '22:30',
+    address: 'PostNL Sorteercentrum, Keltenweg 1, Tilburg',
+    requirements: ['18+ Years', 'S3 Safety Shoes'],
     walkMin: 1000,
     bikeMin: 250,
     carMin: 64,
@@ -188,6 +206,8 @@ const DEMO_BASE: LiveCardInput[] = [
     title: 'Kitchen crew',
     company: "McDonald's",
     city: 'Rotterdam',
+    address: "McDonald's, Coolsingel 44, Rotterdam",
+    requirements: ['18+ Years', 'Food Hygiene / HACCP'],
     distanceKm: 2.1,
     rate: 17.84,
     netRatio: 110 / 129.34,
@@ -202,18 +222,23 @@ const DEMO_BASE: LiveCardInput[] = [
   },
 ];
 
-/** Demo shifts stay live: PostNL started ~40 min ago (9h), McDonald's ~2h ago (9h 45m). */
+/** Demo shifts stay live. Starts snap down to :00 or :30 so pills read 13:00 – 22:00. */
 export function demoLiveCards(nowMinutes: number): LiveCardInput[] {
   const shifts = [
     { startAgo: 40, duration: 9 * 60 },
     { startAgo: 120, duration: 9 * 60 + 45 },
   ];
   return DEMO_BASE.map((card, index) => {
-    const team = nowMinutes - shifts[index].startAgo;
+    const spec = shifts[index];
+    const team = floorToHalfHour(nowMinutes - spec.startAgo);
+    let end = team + spec.duration;
+    const endClock = ((Math.floor(end) % 1440) + 1440) % 1440;
+    const remainder = endClock % 30;
+    if (remainder !== 0) end += 30 - remainder;
     return {
       ...card,
       teamStart: formatHM(team),
-      end: formatHM(team + shifts[index].duration),
+      end: formatHM(end),
     };
   });
 }

@@ -18,7 +18,8 @@
       "infoPlist": {
         "CFBundleDisplayName": "Extra Shift",
         "ITSAppUsesNonExemptEncryption": false,
-        "NSPhotoLibraryUsageDescription": "Allow ExtraShift to choose a profile photo or company shift cover banner."
+        "NSPhotoLibraryUsageDescription": "Allow ExtraShift to choose a profile photo or company shift cover banner.",
+        "NSLocationWhenInUseUsageDescription": "Extra Shift uses your location only to check you in at the shift."
       }
     },
     "android": {
@@ -33,7 +34,15 @@
     },
     "plugins": [
       "./plugins/withUnsignedIosBuild",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Extra Shift uses your location only to check you in at the shift.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false
+        }
+      ]
     ],
     "experiments": {
       "baseUrl": "/app"

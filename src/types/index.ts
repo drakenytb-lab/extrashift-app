@@ -244,6 +244,11 @@ export interface WorkerProfile {
   idDocumentLast4?: string;
   /** Last 4 digits only. The full BSN is never stored. */
   bsnLast4?: string;
+  idPhotoUri?: string;
+  frameworkSigned?: boolean;
+  travelMode?: 'walk' | 'bike' | 'car';
+  availabilityNote?: string;
+  notifyShifts?: boolean;
   rating: number;
   reliabilityScore: number;
   completedShiftsCount: number;

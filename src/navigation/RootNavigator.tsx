@@ -12,6 +12,21 @@ import { useApp } from '../state/AppContext';
 import { theme } from '../theme/tokens';
 import { WelcomeAuthScreen } from '../screens/WelcomeAuthScreen';
 import { HomeInboxScreen } from '../screens/HomeMockScreen';
+import {
+  ActiveShiftScreen,
+  CertificateGuideScreen,
+  CheckInScreen,
+  ContractExplainerScreen,
+  ContractPreviewScreen,
+  FaqScreen,
+  FullTimeDetailScreen,
+  HomeShiftScreen,
+  InstantPayHelpScreen,
+  JoinOnboardingScreen,
+  NotificationsScreen,
+  SafetyBriefingScreen,
+  YoureInScreen,
+} from '../screens/home/FlowScreens';
 import { ShiftsHomeScreen } from '../screens/ShiftsHomeScreen';
 import { ShiftDetailScreen } from '../screens/ShiftDetailScreen';
 import { EarningsScreen } from '../screens/EarningsScreen';
@@ -182,6 +197,19 @@ export const RootNavigator: React.FC = () => {
         <Stack.Screen name="HomeInbox" component={HomeInboxScreen} />
         <Stack.Screen name="Messages" component={MessagesScreen} />
         <Stack.Screen name="ChatDetail" component={ChatDetailScreen} />
+        <Stack.Screen name="Notifications" component={NotificationsScreen} />
+        <Stack.Screen name="ContractExplainer" component={ContractExplainerScreen} />
+        <Stack.Screen name="InstantPayHelp" component={InstantPayHelpScreen} />
+        <Stack.Screen name="Faq" component={FaqScreen} />
+        <Stack.Screen name="HomeShift" component={HomeShiftScreen} />
+        <Stack.Screen name="ContractPreview" component={ContractPreviewScreen} />
+        <Stack.Screen name="JoinOnboarding" component={JoinOnboardingScreen} />
+        <Stack.Screen name="YoureIn" component={YoureInScreen} />
+        <Stack.Screen name="CheckIn" component={CheckInScreen} />
+        <Stack.Screen name="SafetyBriefing" component={SafetyBriefingScreen} />
+        <Stack.Screen name="ActiveShift" component={ActiveShiftScreen} />
+        <Stack.Screen name="CertificateGuide" component={CertificateGuideScreen} />
+        <Stack.Screen name="FullTimeDetail" component={FullTimeDetailScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );

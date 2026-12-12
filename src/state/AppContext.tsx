@@ -86,6 +86,8 @@ interface AppContextValue {
   sendChatMessage: (threadId: string, text: string) => void;
   markThreadRead: (threadId: string) => void;
   openOrCreateShiftThread: (shift: Shift) => string;
+  joinShiftNow: (shift: Shift) => string | null;
+  ensureShift: (shift: Shift) => void;
   setFilters: (patch: Partial<ShiftFilters>) => void;
   resetFilters: () => void;
   resetDemoData: () => void;
@@ -579,6 +581,77 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     void pushApplication(created, mirroredApplicant).then(noteSync);
     return created;
+  };
+
+  const joinShiftNow = (shift: Shift): string | null => {
+    const viewerEmail = (state.sessionEmail || state.profile.email).trim().toLowerCase();
+    const existing = state.applications.find(
+      (a) =>
+        a.shiftId === shift.id &&
+        a.status !== 'cancelled' &&
+        workerSeesApplication(a, viewerEmail)
+    );
+    if (existing) {
+      if (existing.status === 'pending' || existing.status === 'selected') {
+        setState((prev) => ({
+          ...prev,
+          applications: prev.applications.map((item) =>
+            item.id === existing.id ? { ...item, status: 'confirmed' } : item
+          ),
+        }));
+      }
+      return existing.id;
+    }
+
+    const created: ShiftApplication = {
+      id: `app-${Date.now()}`,
+      shiftId: shift.id,
+      status: 'confirmed',
+      appliedAt: new Date().toISOString(),
+      note: 'Joined from the live board. No call.',
+      workerEmail: viewerEmail,
+    };
+
+    setState((prev) => {
+      const viewer = (prev.sessionEmail || prev.profile.email).trim().toLowerCase();
+      if (
+        prev.applications.some(
+          (a) => a.shiftId === shift.id && a.status !== 'cancelled' && workerSeesApplication(a, viewer)
+        )
+      ) {
+        return prev;
+      }
+      const already = prev.shifts.some((item) => item.id === shift.id);
+      const shifts = already
+        ? prev.shifts.map((item) =>
+            item.id === shift.id
+              ? { ...item, ...shift, spotsLeft: Math.max(0, item.spotsLeft - 1) }
+              : item
+          )
+        : [{ ...shift, spotsLeft: Math.max(0, shift.spotsLeft - 1) }, ...prev.shifts];
+      return {
+        ...prev,
+        shifts,
+        applications: [created, ...prev.applications],
+      };
+    });
+
+    void pushApplication(created, null).then(noteSync);
+    return created.id;
+  };
+
+  const ensureShift = (shift: Shift) => {
+    setState((prev) => {
+      const index = prev.shifts.findIndex((item) => item.id === shift.id);
+      if (index === -1) return { ...prev, shifts: [shift, ...prev.shifts] };
+      const current = prev.shifts[index];
+      if (current.startTime === shift.startTime && current.endTime === shift.endTime && current.address === shift.address) {
+        return prev;
+      }
+      const next = prev.shifts.slice();
+      next[index] = { ...current, ...shift, spotsLeft: current.spotsLeft };
+      return { ...prev, shifts: next };
+    });
   };
 
   const confirmShiftAgreement = (applicationId: string) => {
@@ -1244,6 +1317,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     sendChatMessage,
     markThreadRead,
     openOrCreateShiftThread,
+    joinShiftNow,
+    ensureShift,
     setFilters,
     resetFilters,
     resetDemoData,

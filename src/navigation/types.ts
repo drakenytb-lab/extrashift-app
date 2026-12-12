@@ -24,4 +24,17 @@ export type RootStackParamList = {
   HomeInbox: undefined;
   Messages: undefined;
   ChatDetail: { threadId: string };
+  Notifications: undefined;
+  ContractExplainer: undefined;
+  InstantPayHelp: undefined;
+  Faq: undefined;
+  HomeShift: { shiftId: string };
+  ContractPreview: { shiftId: string };
+  JoinOnboarding: { shiftId?: string };
+  YoureIn: { shiftId: string; applicationId: string };
+  CheckIn: { shiftId: string; applicationId: string };
+  SafetyBriefing: { shiftId: string; applicationId: string };
+  ActiveShift: { shiftId: string; applicationId: string };
+  CertificateGuide: { cert: string };
+  FullTimeDetail: { jobId: string };
 };

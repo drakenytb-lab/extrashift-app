@@ -397,6 +397,45 @@ export const ProfileScreen: React.FC = () => {
           </View>
         </View>
 
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Work preferences</Text>
+          <Pressable onPress={() => navigation.navigate('JoinOnboarding', {})} style={styles.supportRow}>
+            <Text style={styles.supportText}>Documents · ID, BSN, contract</Text>
+          </Pressable>
+          <Pressable
+            onPress={() =>
+              updateProfile({
+                travelMode: state.profile.travelMode === 'bike' ? 'car' : state.profile.travelMode === 'car' ? 'walk' : 'bike',
+              })
+            }
+            style={styles.supportRow}
+          >
+            <Text style={styles.supportText}>Travel mode · {state.profile.travelMode ?? 'bike'}</Text>
+          </Pressable>
+          <Pressable
+            onPress={() =>
+              updateProfile({
+                availabilityNote:
+                  state.profile.availabilityNote === 'Evenings' ? 'Mornings' : 'Evenings',
+              })
+            }
+            style={styles.supportRow}
+          >
+            <Text style={styles.supportText}>Availability · {state.profile.availabilityNote ?? 'Flexible'}</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => updateProfile({ notifyShifts: state.profile.notifyShifts === false })}
+            style={styles.supportRow}
+          >
+            <Text style={styles.supportText}>
+              Shift notifications · {state.profile.notifyShifts === false ? 'Off' : 'On'}
+            </Text>
+          </Pressable>
+          <Pressable onPress={() => navigation.navigate('Faq')} style={styles.supportRow}>
+            <Text style={styles.supportText}>Help and FAQ</Text>
+          </Pressable>
+        </View>
+
         {/* Support */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>{t.profile.supportSection}</Text>

@@ -2,9 +2,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Animated,
   Image,
+  Linking,
   Modal,
   Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -27,10 +29,12 @@ import Svg, {
   Rect,
   Stop,
 } from 'react-native-svg';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { toLocalISODate } from '../data/seedShifts';
+import { offsetDateISO, toLocalISODate } from '../data/seedShifts';
+import { calculateDistanceKm, DUTCH_CITIES } from '../data/dutchCities';
+import { FULL_TIME_JOBS, appleMapsUrl, loadNotices, shiftFromCard } from '../data/homeCatalog';
 import { isDemoMode } from '../lib/supabaseClient';
 import { shiftsForWorkerBrowse } from '../lib/ownership';
 import type { RootStackParamList } from '../navigation/types';
@@ -40,6 +44,7 @@ import { ScheduleScreen } from './ScheduleScreen';
 import { ShiftsScreen } from './ShiftsScreen';
 import {
   amsterdamClock,
+  chipRowScale,
   computeLivePay,
   demoLiveCards,
   endsInLabel,
@@ -62,6 +67,10 @@ const GRADIENT_END = { x: 0.67, y: 0.97 };
 
 type BoardTab = 'live' | 'asap' | 'full';
 
+function Tx(props: React.ComponentProps<typeof Text>) {
+  return <Text allowFontScaling={false} maxFontSizeMultiplier={1} {...props} />;
+}
+
 const WORD = {
   fontFamily: 'Poppins_800ExtraBold_Italic',
   fontSize: 25,
@@ -72,7 +81,7 @@ const WORD = {
 function GradientShift() {
   if (Platform.OS === 'web') {
     return (
-      <Text
+      <Tx
         style={[
           WORD,
           styles.shiftMask,
@@ -86,18 +95,18 @@ function GradientShift() {
         ]}
       >
         Shift
-      </Text>
+      </Tx>
     );
   }
   return (
-    <MaskedView style={styles.shiftMask} maskElement={<Text style={WORD}>Shift</Text>}>
+    <MaskedView style={styles.shiftMask} maskElement={<Tx style={WORD}>Shift</Tx>}>
       <LinearGradient
         colors={GRADIENT}
         locations={GRADIENT_LOCATIONS}
         start={GRADIENT_START}
         end={GRADIENT_END}
       >
-        <Text style={[WORD, styles.wordHidden]}>Shift</Text>
+        <Tx style={[WORD, styles.wordHidden]}>Shift</Tx>
       </LinearGradient>
     </MaskedView>
   );
@@ -125,9 +134,11 @@ function fromShift(shift: Shift, language: LanguageCode): LiveCardInput {
     title: shift.title[language],
     company: name,
     city: shift.city,
+    address: shift.address,
+    requirements: shift.requirements[language],
     distanceKm: km,
     rate: shift.hourlyRate,
-    netRatio: 0.68,
+    netRatio: 0.85,
     teamStart: shift.startTime,
     end: shift.endTime,
     walkMin: Math.max(1, Math.round(km * 12)),
@@ -144,9 +155,9 @@ export const HomeInboxScreen: React.FC = () => {
   return (
     <View style={styles.inbox}>
       <Pressable onPress={() => navigation.goBack()} style={styles.inboxBack} accessibilityRole="button">
-        <Text style={styles.inboxBackText}>Back</Text>
+        <Tx style={styles.inboxBackText}>Back</Tx>
       </Pressable>
-      <Text style={styles.inboxTitle}>No messages yet</Text>
+      <Tx style={styles.inboxTitle}>No messages yet</Tx>
     </View>
   );
 };
@@ -157,10 +168,20 @@ export const HomeMockScreen: React.FC<{
 }> = ({ showFind, showBooked }) => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
-  const { state } = useApp();
+  const { state, refreshRemote, updateProfile, setFilters, ensureShift } = useApp();
   const [tab, setTab] = useState<BoardTab>('live');
   const [sheet, setSheet] = useState<LiveCardInput | null>(null);
   const [clock, setClock] = useState(() => Date.now());
+  const [city, setCity] = useState(state.profile.city || 'Tilburg');
+  const [radius, setRadius] = useState(state.filters.maxDistanceKm && state.filters.maxDistanceKm > 0 ? state.filters.maxDistanceKm : 50);
+  const [locOpen, setLocOpen] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [unread, setUnread] = useState(false);
+  const [minRate, setMinRate] = useState(0);
+  const [travelMode, setTravelMode] = useState<'any' | 'walk' | 'bike' | 'car'>('any');
+  const [cert, setCert] = useState('any');
+  const [sort, setSort] = useState<'recommended' | 'pay' | 'distance' | 'start'>('recommended');
   const pulse = useMemo(() => new Animated.Value(0), []);
 
   useEffect(() => {
@@ -178,18 +199,94 @@ export const HomeMockScreen: React.FC<{
     };
   }, [pulse]);
 
+  const halfHour = Math.floor(amsterdamClock().minutes / 30);
   const liveCards = useMemo(() => {
     const today = toLocalISODate(new Date());
     const real = shiftsForWorkerBrowse(state.shifts, isDemoMode).filter(
-      (shift) => shift.urgent && shift.dateISO === today && shift.spotsLeft > 0
+      (shift) => shift.urgent && shift.dateISO === today && shift.spotsLeft > 0 && !shift.id.startsWith('demo-')
     );
     if (real.length === 0) return demoLiveCards(amsterdamClock().minutes);
     return real.map((shift) => fromShift(shift, state.language));
-  }, [state.shifts, state.language]);
+  }, [state.shifts, state.language, halfHour]);
+
+  useEffect(() => {
+    if (!liveCards.some((card) => card.id.startsWith('demo-'))) return;
+    for (const card of liveCards) ensureShift(shiftFromCard(card));
+  }, [liveCards, ensureShift]);
+
+  const refreshUnread = React.useCallback(() => {
+    loadNotices()
+      .then((items) => setUnread(items.some((item) => !item.read)))
+      .catch(() => {});
+  }, []);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      refreshUnread();
+    }, [refreshUnread])
+  );
 
   const nowMin = minutesNow();
   const nowSec = secondsNow();
-  const dy = insets.top > 20 ? insets.top - 54 : 0;
+  const today = toLocalISODate(new Date());
+  const tomorrow = offsetDateISO(1);
+
+  const asapCards = useMemo(() => {
+    const owned = shiftsForWorkerBrowse(state.shifts, isDemoMode).filter((shift) => !shift.id.startsWith('demo-'));
+    const pool = owned.length > 0 ? owned : state.shifts.filter((shift) => !shift.id.startsWith('demo-'));
+    const cards = pool
+      .filter((shift) => shift.spotsLeft > 0 && (shift.dateISO === today || shift.dateISO === tomorrow))
+      .map((shift) => ({
+        ...fromShift(shift, state.language),
+        dateLabel: shift.dateISO === today ? 'Today' : 'Tomorrow',
+      }))
+      .filter((card) => {
+        if (card.rate < minRate) return false;
+        if (calculateDistanceKm(city, card.city, card.distanceKm) > radius) return false;
+        if (cert !== 'any' && !(card.requirements ?? []).join(' ').toLowerCase().includes(cert.toLowerCase())) return false;
+        if (travelMode !== 'any') {
+          const best = card.walkMin <= card.bikeMin && card.walkMin <= card.carMin ? 'walk' : card.bikeMin <= card.carMin ? 'bike' : 'car';
+          if (best !== travelMode) return false;
+        }
+        return true;
+      });
+    const rank = (card: LiveCardInput) => {
+      const hit = (card.requirements ?? []).some((req) =>
+        state.profile.certificates.some((item) => req.toLowerCase().includes(item.toLowerCase().slice(0, 4)))
+      );
+      return hit ? 0 : 1;
+    };
+    return cards.sort((a, b) => {
+      if (sort === 'pay') return b.rate - a.rate;
+      if (sort === 'distance') return a.distanceKm - b.distanceKm;
+      if (sort === 'start') return a.teamStart.localeCompare(b.teamStart);
+      return rank(a) - rank(b) || b.rate - a.rate;
+    });
+  }, [state.shifts, state.language, state.profile.certificates, today, tomorrow, city, radius, minRate, cert, travelMode, sort]);
+
+  const fullJobs = useMemo(
+    () => FULL_TIME_JOBS.filter((job) => calculateDistanceKm(city, job.city, job.distanceKm) <= radius),
+    [city, radius]
+  );
+
+  const heading = tab === 'asap' ? 'Starting soon' : tab === 'full' ? 'Full-time' : 'Live now';
+  const headingCount = tab === 'asap' ? asapCards.length : tab === 'full' ? fullJobs.length : liveCards.length;
+
+  const openShift = (card: LiveCardInput) => {
+    ensureShift(shiftFromCard(card));
+    navigation.navigate('HomeShift', { shiftId: card.shiftId || card.id });
+  };
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    refreshRemote()
+      .catch(() => {})
+      .finally(() => {
+        setClock(Date.now());
+        refreshUnread();
+        setRefreshing(false);
+      });
+  };
 
   if (showFind) return <ShiftsScreen />;
   if (showBooked) return <ScheduleScreen />;
@@ -204,15 +301,16 @@ export const HomeMockScreen: React.FC<{
         style={StyleSheet.absoluteFill}
       />
 
-      <View style={[styles.logoRow, { top: 62 + dy }]}>
+      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
+      <View style={styles.logoRow}>
         <Image source={ES_LOGO} style={styles.logoImg} resizeMode="contain" />
-        <Text style={styles.extraWord}>Extra</Text>
+        <Tx style={styles.extraWord}>Extra</Tx>
         <GradientShift />
       </View>
-
+      <View style={styles.headerActions}>
       <Pressable
-        onPress={() => navigation.navigate('HomeInbox')}
-        style={[styles.bell, styles.chatBtn, { top: 56 + dy }]}
+        onPress={() => navigation.navigate('Messages')}
+        style={styles.bell}
         accessibilityRole="button"
         accessibilityLabel="Chat"
       >
@@ -230,7 +328,12 @@ export const HomeMockScreen: React.FC<{
         </Svg>
       </Pressable>
 
-      <View style={[styles.bell, { top: 56 + dy }]}>
+      <Pressable
+        onPress={() => navigation.navigate('Notifications')}
+        style={styles.bell}
+        accessibilityRole="button"
+        accessibilityLabel="Notifications"
+      >
         <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
           <Path
             d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"
@@ -241,30 +344,38 @@ export const HomeMockScreen: React.FC<{
           />
           <Path d="M10 21h4" stroke="#15131F" strokeWidth={1.8} strokeLinecap="round" />
         </Svg>
-        <View style={styles.bellDot} />
+        {unread ? <View style={styles.bellDot} /> : null}
+      </Pressable>
+      </View>
       </View>
 
-      <View style={[styles.toggle, { top: 112 + dy }]}>
-        <Pressable style={[styles.seg, styles.segOn]} onPress={() => setTab('live')}>
-          <Text style={styles.emoji}>🔴</Text>
-          <Text style={styles.segOnText}>LIVE</Text>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#7A2CF5" />}
+        contentContainerStyle={{ paddingTop: insets.top + 64, paddingBottom: 150 }}
+      >
+      <View style={styles.toggle}>
+        <Pressable style={[styles.seg, tab === 'live' && styles.segOn]} onPress={() => setTab('live')}>
+          <Tx style={styles.emoji}>🔴</Tx>
+          <Tx style={tab === 'live' ? styles.segOnText : styles.segText}>LIVE</Tx>
         </Pressable>
-        <Pressable style={styles.seg} onPress={() => setTab('asap')}>
-          <Text style={styles.emoji}>⚡</Text>
-          <Text style={styles.segText}>ASAP</Text>
+        <Pressable style={[styles.seg, tab === 'asap' && styles.segOn]} onPress={() => setTab('asap')}>
+          <Tx style={styles.emoji}>⚡</Tx>
+          <Tx style={tab === 'asap' ? styles.segOnText : styles.segText}>ASAP</Tx>
         </Pressable>
-        <Pressable style={styles.seg} onPress={() => setTab('full')}>
-          <Text style={styles.emoji}>🏢</Text>
-          <Text style={styles.segText}>Full-Time</Text>
+        <Pressable style={[styles.seg, tab === 'full' && styles.segOn]} onPress={() => setTab('full')}>
+          <Tx style={styles.emoji}>🏢</Tx>
+          <Tx style={tab === 'full' ? styles.segOnText : styles.segText}>Full-Time</Tx>
         </Pressable>
       </View>
 
-      <View style={[styles.liveRow, { top: 174 + dy }]}>
+      <View style={styles.liveRow}>
         <View style={styles.liveLeft}>
-          <Text style={styles.liveTitle}>
-            Live now<Text style={styles.liveCount}>{liveCards.length}</Text>
-          </Text>
-          <View style={styles.locPill}>
+          <Tx style={styles.liveTitle}>
+            {heading}{' '}
+            <Tx style={styles.liveCount}>{headingCount}</Tx>
+          </Tx>
+          <Pressable onPress={() => setLocOpen(true)} style={styles.locPill} accessibilityRole="button">
             <Svg width={15} height={15} viewBox="0 0 24 24" fill="none">
               <Path
                 d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"
@@ -273,10 +384,10 @@ export const HomeMockScreen: React.FC<{
               />
               <Circle cx={12} cy={9.5} r={2.4} stroke="#7C3AED" strokeWidth={2} />
             </Svg>
-            <Text style={styles.locPillText}>Tilburg · 50 km</Text>
-          </View>
+            <Tx style={styles.locPillText}>{city} · {radius} km</Tx>
+          </Pressable>
         </View>
-        <View style={styles.filterBtn}>
+        <Pressable onPress={() => setFilterOpen(true)} style={styles.filterBtn} accessibilityRole="button">
           <Svg width={21} height={21} viewBox="0 0 24 24" fill="none">
             <Path d="M3 7h9M17 7h4M3 17h3M11 17h10" stroke="#15131F" strokeWidth={1.8} strokeLinecap="round" />
             <Circle cx={14.5} cy={7} r={2.4} stroke="#15131F" strokeWidth={1.8} />
@@ -288,10 +399,10 @@ export const HomeMockScreen: React.FC<{
               <Path d="M15 15l5 5" stroke="#7C3AED" strokeWidth={2.6} strokeLinecap="round" />
             </Svg>
           </View>
-        </View>
+        </Pressable>
       </View>
 
-      <View style={[styles.info, { top: 228 + dy }]}>
+      <Pressable onPress={() => navigation.navigate('ContractExplainer')} style={styles.info} accessibilityRole="button">
         <View style={styles.infoIcon}>
           <Svg width={25} height={25} viewBox="0 0 24 24" fill="none">
             <Path
@@ -304,32 +415,86 @@ export const HomeMockScreen: React.FC<{
           </Svg>
         </View>
         <View style={styles.infoText}>
-          <Text style={styles.infoTitle} numberOfLines={1}>
+          <Tx style={styles.infoTitle} numberOfLines={1}>
             Every shift comes with a contract
-          </Text>
-          <Text style={styles.infoSub} numberOfLines={1}>
+          </Tx>
+          <Tx style={styles.infoSub} numberOfLines={1}>
             Safe pay, taxes and insurance included.
-          </Text>
+          </Tx>
         </View>
         <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
           <Path d="M9 5l7 7-7 7" stroke="#7C3AED" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
         </Svg>
-      </View>
+      </Pressable>
 
-      {liveCards.slice(0, 2).map((card, index) => (
+      {tab === 'live' && liveCards.map((card) => (
         <LiveCardView
           key={card.id}
           card={card}
-          top={(index === 0 ? 316 : 580) + dy}
           nowMin={nowMin}
           nowSec={nowSec}
           pulse={pulse}
+          onOpen={() => openShift(card)}
           onInfo={() => setSheet(card)}
           onContract={() => {
-            if (card.shiftId) navigation.navigate('ShiftDetail', { shiftId: card.shiftId });
+            ensureShift(shiftFromCard(card));
+            navigation.navigate('ContractPreview', { shiftId: card.id });
           }}
+          onChip={(mode) => Linking.openURL(appleMapsUrl(card.address || `${card.company}, ${card.city}`, mode)).catch(() => {})}
         />
       ))}
+      {tab === 'asap' && asapCards.length === 0 ? <EmptyBoard onWiden={() => setRadius(100)} /> : null}
+      {tab === 'asap' && asapCards.map((card) => (
+        <LiveCardView
+          key={card.id}
+          card={card}
+          nowMin={nowMin}
+          nowSec={nowSec}
+          pulse={pulse}
+          hoursText={`${card.dateLabel ?? ''} ${card.teamStart}–${card.end}`.trim()}
+          onOpen={() => openShift(card)}
+          onInfo={() => setSheet(card)}
+          onContract={() => navigation.navigate('ContractPreview', { shiftId: card.shiftId || card.id })}
+          onChip={(mode) => Linking.openURL(appleMapsUrl(card.address || `${card.company}, ${card.city}`, mode)).catch(() => {})}
+        />
+      ))}
+      {tab === 'full' && fullJobs.length === 0 ? <EmptyBoard onWiden={() => setRadius(100)} /> : null}
+      {tab === 'full' && fullJobs.map((job) => (
+        <LiveCardView
+          key={job.id}
+          card={{
+            id: job.id,
+            title: job.title,
+            company: job.company,
+            city: job.city,
+            address: job.address,
+            distanceKm: job.distanceKm,
+            rate: 14.99,
+            netRatio: 0.85,
+            teamStart: '09:00',
+            end: '17:30',
+            walkMin: 40,
+            bikeMin: 18,
+            carMin: 12,
+            breakMin: 30,
+            eor: job.agency,
+            variant: job.variant,
+          }}
+          nowMin={nowMin}
+          nowSec={nowSec}
+          pulse={pulse}
+          hoursText={`${job.hoursWeek} h/week`}
+          netText={`€${job.salaryMonth}`}
+          instantText={job.contractType}
+          grossText={`${job.hoursWeek} h / week`}
+          onOpen={() => navigation.navigate('FullTimeDetail', { jobId: job.id })}
+          onInfo={() => navigation.navigate('ContractExplainer')}
+          onContract={() => navigation.navigate('FullTimeDetail', { jobId: job.id })}
+          onChip={(mode) => Linking.openURL(appleMapsUrl(job.address, mode)).catch(() => {})}
+        />
+      ))}
+
+      </ScrollView>
 
       <LinearGradient
         pointerEvents="none"
@@ -344,19 +509,98 @@ export const HomeMockScreen: React.FC<{
         visible={sheet != null}
         onClose={() => setSheet(null)}
       />
+      <ChoiceSheet
+        visible={locOpen}
+        title="City and radius"
+        onClose={() => setLocOpen(false)}
+      >
+        <ScrollView style={{ maxHeight: 280 }} showsVerticalScrollIndicator={false}>
+          <View style={styles.choiceWrap}>
+            {DUTCH_CITIES.map((item) => (
+              <Pressable key={item.name} onPress={() => setCity(item.name)} style={[styles.choice, city === item.name && styles.choiceOn]}>
+                <Tx style={styles.choiceText}>{item.name}</Tx>
+              </Pressable>
+            ))}
+          </View>
+        </ScrollView>
+        <View style={styles.choiceWrap}>
+          {[10, 25, 50, 100].map((km) => (
+            <Pressable key={km} onPress={() => setRadius(km)} style={[styles.choice, radius === km && styles.choiceOn]}>
+              <Tx style={styles.choiceText}>{km} km</Tx>
+            </Pressable>
+          ))}
+        </View>
+        <Pressable
+          onPress={() => {
+            updateProfile({ city });
+            setFilters({ maxDistanceKm: radius });
+            setLocOpen(false);
+          }}
+          style={styles.sheetSave}
+        >
+          <Tx style={styles.sheetSaveText}>Apply location</Tx>
+        </Pressable>
+      </ChoiceSheet>
+      <ChoiceSheet visible={filterOpen} title="Filters" onClose={() => setFilterOpen(false)}>
+        <Tx style={styles.choiceLabel}>Minimum rate</Tx>
+        <View style={styles.choiceWrap}>
+          {[0, 14.99, 16, 18, 21].map((rate) => (
+            <Pressable key={rate} onPress={() => setMinRate(rate)} style={[styles.choice, minRate === rate && styles.choiceOn]}>
+              <Tx style={styles.choiceText}>{rate === 0 ? 'Any' : `€${String(rate).replace('.', ',')}`}</Tx>
+            </Pressable>
+          ))}
+        </View>
+        <Tx style={styles.choiceLabel}>Travel</Tx>
+        <View style={styles.choiceWrap}>
+          {(['any', 'walk', 'bike', 'car'] as const).map((mode) => (
+            <Pressable key={mode} onPress={() => setTravelMode(mode)} style={[styles.choice, travelMode === mode && styles.choiceOn]}>
+              <Tx style={styles.choiceText}>{mode}</Tx>
+            </Pressable>
+          ))}
+        </View>
+        <Tx style={styles.choiceLabel}>Certificate</Tx>
+        <View style={styles.choiceWrap}>
+          {['any', 'EPT', 'Forklift', 'VCA', 'HACCP'].map((item) => (
+            <Pressable key={item} onPress={() => setCert(item)} style={[styles.choice, cert === item && styles.choiceOn]}>
+              <Tx style={styles.choiceText}>{item}</Tx>
+            </Pressable>
+          ))}
+        </View>
+        <Tx style={styles.choiceLabel}>Sort</Tx>
+        <View style={styles.choiceWrap}>
+          {([
+            ['recommended', 'Skills'],
+            ['pay', 'Pay'],
+            ['distance', 'Closest'],
+            ['start', 'Start'],
+          ] as const).map(([key, label]) => (
+            <Pressable key={key} onPress={() => setSort(key)} style={[styles.choice, sort === key && styles.choiceOn]}>
+              <Tx style={styles.choiceText}>{label}</Tx>
+            </Pressable>
+          ))}
+        </View>
+        <Pressable onPress={() => setFilterOpen(false)} style={styles.sheetSave}>
+          <Tx style={styles.sheetSaveText}>Show shifts</Tx>
+        </Pressable>
+      </ChoiceSheet>
     </View>
   );
 };
 
 const LiveCardView: React.FC<{
   card: LiveCardInput;
-  top: number;
   nowMin: number;
   nowSec: number;
   pulse: Animated.Value;
+  onOpen: () => void;
   onInfo: () => void;
   onContract: () => void;
-}> = ({ card, top, nowMin, nowSec, pulse, onInfo, onContract }) => {
+  onChip: (mode: 'walk' | 'bike' | 'car') => void;
+  hoursText?: string;
+  netText?: string;
+  instantText?: string;
+  grossText?: string;
+}> = ({ card, nowMin, nowSec, pulse, onOpen, onInfo, onContract, onChip, hoursText, netText, instantText, grossText }) => {
   const pay = computeLivePay(card, nowMin, nowSec);
   const ring = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.8] });
   const ringOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] });
@@ -365,7 +609,10 @@ const LiveCardView: React.FC<{
     .join(' · ');
 
   return (
-    <View style={[styles.card, { top }, card.variant === 'mcdonalds' && styles.cardMc]}>
+    <Pressable
+      onPress={onOpen}
+      style={[styles.card, card.variant === 'mcdonalds' && styles.cardMc, card.variant === 'plain' && styles.cardPlain]}
+    >
       {card.variant === 'postnl' ? (
         <>
           <Image source={POSTNL_COVER} style={styles.cover} resizeMode="stretch" />
@@ -386,29 +633,29 @@ const LiveCardView: React.FC<{
             <Rect width="100%" height="100%" fill="url(#postnlLin)" />
           </Svg>
         </>
-      ) : (
+      ) : card.variant === 'mcdonalds' ? (
         <Svg style={styles.arches} width={150} height={150} viewBox="0 0 150 150">
           <Path
             d="M8 142 C8 60 20 10 45 10 C62 10 70 40 75 80 C80 40 88 10 105 10 C130 10 142 60 142 142 L120 142 C120 80 114 40 106 40 C100 40 96 70 94 142 L56 142 C54 70 50 40 44 40 C36 40 30 80 30 142z"
             fill="rgba(255,199,44,0.55)"
           />
         </Svg>
-      )}
+      ) : null}
 
       <View style={styles.liveBadge}>
         <View style={styles.liveDotWrap}>
           <Animated.View style={[styles.liveHalo, { opacity: ringOpacity, transform: [{ scale: ring }] }]} />
           <View style={styles.liveDot} />
         </View>
-        <Text style={styles.liveBadgeText}>
-          LIVE · {endsInLabel(pay.remainMin)} <Text style={styles.emojiSm}>🤑</Text>
-        </Text>
+        <Tx style={styles.liveBadgeText} numberOfLines={1}>
+          {netText ? 'JOB' : 'LIVE'} · {netText ? card.city : endsInLabel(pay.remainMin)} <Tx style={styles.emojiSm}>🤑</Tx>
+        </Tx>
       </View>
 
       <View style={[styles.hoursPill, card.variant === 'postnl' ? { left: 210.5 } : { left: 212.5 }]}>
-        <Text style={styles.hoursText}>
-          ({card.teamStart} – {card.end})
-        </Text>
+        <Tx style={styles.hoursText} numberOfLines={1}>
+          {hoursText ?? `(${card.teamStart} – ${card.end})`}
+        </Tx>
       </View>
       <View style={[styles.progressTrack, card.variant === 'postnl' ? { width: 265 } : { width: 266 }]}>
         <View style={[styles.progressFill, { width: `${Math.round(pay.progress * 1000) / 10}%` }]} />
@@ -427,17 +674,17 @@ const LiveCardView: React.FC<{
         )}
       </View>
 
-      <Text style={styles.role} numberOfLines={1}>
+      <Tx style={styles.role} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.62}>
         {card.title}
-      </Text>
-      <Text style={styles.net}>€{pay.net} net</Text>
+      </Tx>
+      <Tx style={styles.net} numberOfLines={1}>{netText ?? `€${pay.net} net`}</Tx>
       <View style={styles.instantRow}>
-        <Text style={styles.instantEmoji}>⚡</Text>
-        <Text style={styles.instantText}>€{pay.instant} instant after shift</Text>
+        <Tx style={styles.instantEmoji}>⚡</Tx>
+        <Tx style={styles.instantText} numberOfLines={1}>{instantText ?? `€${pay.instant} instant after shift`}</Tx>
       </View>
       <View style={styles.grossRow}>
         <Pressable onPress={onInfo} style={styles.grossLeft} hitSlop={8}>
-          <Text style={styles.grossText}>{formatEuro(pay.gross)} gross</Text>
+          <Tx style={styles.grossText}>{grossText ?? `${formatEuro(pay.gross)} gross`}</Tx>
           <Svg width={13} height={13} viewBox="0 0 16 16">
             <Circle cx={8} cy={8} r={6.6} stroke="#fff" strokeWidth={1.5} fill="none" />
             <Path d="M8 7.3v3.9" stroke="#fff" strokeWidth={1.5} strokeLinecap="round" />
@@ -445,10 +692,10 @@ const LiveCardView: React.FC<{
           </Svg>
         </Pressable>
         <View style={styles.arrive}>
-          <Text style={styles.arriveEmoji}>{pay.emoji}</Text>
-          <Text style={styles.arriveText}>
-            Arrive at <Text style={styles.arriveTime}>{formatHM(pay.arriveMin)}</Text>
-          </Text>
+          <Tx style={styles.arriveEmoji}>{pay.emoji}</Tx>
+          <Tx style={styles.arriveText}>
+            Arrive at <Tx style={styles.arriveTime}>{formatHM(pay.arriveMin)}</Tx>
+          </Tx>
         </View>
       </View>
       <View style={[styles.place, card.variant === 'postnl' && styles.placeWide]}>
@@ -460,33 +707,94 @@ const LiveCardView: React.FC<{
           />
           <Circle cx={12} cy={9.5} r={2.5} stroke="#fff" strokeWidth={1.8} />
         </Svg>
-        <Text style={[styles.placeText, card.variant === 'postnl' && styles.placeTight]} numberOfLines={1}>
+        <Tx style={[styles.placeText, card.variant === 'postnl' && styles.placeTight]} numberOfLines={1}>
           {place}
-        </Text>
+        </Tx>
       </View>
-      <View style={styles.travelRow}>
-        <TravelChip emoji="🚶" label={formatDuration(card.walkMin)} />
-        <TravelChip emoji="🚲" label={formatDuration(card.bikeMin)} />
-        <TravelChip emoji="🚗" label={formatDuration(card.carMin)} />
-      </View>
-      <Pressable onPress={onContract} style={styles.contract}>
+      <View style={styles.footerRow}>
+        <FittedChips>
+          <TravelChip emoji="🚶" label={formatDuration(card.walkMin)} onPress={() => onChip('walk')} />
+          <TravelChip emoji="🚴" label={formatDuration(card.bikeMin)} onPress={() => onChip('bike')} />
+          <TravelChip emoji="🚗" label={formatDuration(card.carMin)} onPress={() => onChip('car')} />
+        </FittedChips>
+        <Pressable onPress={onContract} style={styles.contract}>
         <Svg width={15} height={15} viewBox="0 0 24 24" fill="none">
           <Path d="M7 3h7l4 4v14H7z" stroke="#fff" strokeWidth={2} strokeLinejoin="round" />
           <Path d="M14 3v4h4M10 12h5M10 16h5" stroke="#fff" strokeWidth={2} strokeLinecap="round" />
         </Svg>
-        <Text style={styles.contractText}>Contract</Text>
+        <Tx style={styles.contractText} numberOfLines={1}>Contract</Tx>
       </Pressable>
-    </View>
+      </View>
+    </Pressable>
   );
 };
 
-function TravelChip({ emoji, label }: { emoji: string; label: string }) {
+function FittedChips({ children }: { children: React.ReactNode }) {
+  const [avail, setAvail] = useState(0);
+  const [natural, setNatural] = useState(0);
+  const scale = chipRowScale(avail, natural);
   return (
-    <View style={styles.travelChip}>
-      <Text style={styles.travelEmoji}>{emoji}</Text>
-      <Text style={styles.travelText} numberOfLines={1}>
+    <View style={styles.chipsBox} onLayout={(event) => setAvail(event.nativeEvent.layout.width)}>
+      <View
+        onLayout={(event) => setNatural(event.nativeEvent.layout.width)}
+        style={[
+          styles.chipsInner,
+          { transform: [{ scale }], transformOrigin: 'left center' },
+        ]}
+      >
+        {children}
+      </View>
+    </View>
+  );
+}
+
+function TravelChip({ emoji, label, onPress }: { emoji: string; label: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={styles.travelChip} accessibilityRole="button">
+      <Tx style={styles.travelEmoji}>{emoji}</Tx>
+      <Tx style={styles.travelText} numberOfLines={1}>
         {label}
-      </Text>
+      </Tx>
+    </Pressable>
+  );
+}
+
+function ChoiceSheet({
+  visible,
+  title,
+  onClose,
+  children,
+}: {
+  visible: boolean;
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={styles.dim} onPress={onClose} />
+      <View style={styles.sheet}>
+        <View style={styles.grab} />
+        <View style={styles.sheetHead}>
+          <Tx style={styles.sheetTitle}>{title}</Tx>
+          <Pressable onPress={onClose} style={styles.sheetClose}>
+            <Tx style={styles.sheetCloseText}>×</Tx>
+          </Pressable>
+        </View>
+        {children}
+      </View>
+    </Modal>
+  );
+}
+
+function EmptyBoard({ onWiden }: { onWiden: () => void }) {
+  return (
+    <View style={styles.empty}>
+      <Tx style={styles.emptyTitle}>No shifts in this list</Tx>
+      <Tx style={styles.emptyBody}>Try another city or a wider distance.</Tx>
+      <Pressable onPress={onWiden} style={styles.emptyBtn}>
+        <Tx style={styles.emptyBtnText}>Show 100 km</Tx>
+      </Pressable>
     </View>
   );
 }
@@ -552,13 +860,13 @@ function PaySheet({
             )}
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.sheetTitle}>Pay details</Text>
-            <Text style={styles.sheetSub}>
+            <Tx style={styles.sheetTitle}>Pay details</Tx>
+            <Tx style={styles.sheetSub}>
               {card.title} · {card.company} · {card.city}
-            </Text>
+            </Tx>
           </View>
           <Pressable onPress={onClose} style={styles.sheetClose}>
-            <Text style={styles.sheetCloseText}>×</Text>
+            <Tx style={styles.sheetCloseText}>×</Tx>
           </Pressable>
         </View>
         <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
@@ -566,12 +874,12 @@ function PaySheet({
             {rows.map((row) => (
               <View key={row.label} style={styles.row}>
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.rowLabel, row.kind === 'net' && styles.rowStrong]}>
+                  <Tx style={[styles.rowLabel, row.kind === 'net' && styles.rowStrong]}>
                     {row.kind === 'instant' ? `⚡ ${row.label}` : row.label}
-                  </Text>
-                  {row.sub ? <Text style={styles.rowSub}>{row.sub}</Text> : null}
+                  </Tx>
+                  {row.sub ? <Tx style={styles.rowSub}>{row.sub}</Tx> : null}
                 </View>
-                <Text
+                <Tx
                   style={[
                     styles.rowValue,
                     row.kind === 'net' && styles.rowNet,
@@ -579,7 +887,7 @@ function PaySheet({
                   ]}
                 >
                   {row.value}
-                </Text>
+                </Tx>
               </View>
             ))}
           </View>
@@ -590,9 +898,9 @@ function PaySheet({
                 <Path d="M8 10V7a4 4 0 0 1 8 0v3" stroke="#7C3AED" strokeWidth={2} />
               </Svg>
             </View>
-            <Text style={styles.noteText}>
+            <Tx style={styles.noteText}>
               Employer pre-funded this shift in escrow (held by our payment provider)
-            </Text>
+            </Tx>
           </View>
           <View style={styles.note}>
             <View style={styles.noteIcon}>
@@ -601,9 +909,9 @@ function PaySheet({
                 <Path d="M14 3v4h4M10 12h5M10 16h5" stroke="#7C3AED" strokeWidth={2} />
               </Svg>
             </View>
-            <Text style={styles.noteText}>Employer of record: {card.eor}</Text>
+            <Tx style={styles.noteText}>Employer of record: {card.eor}</Tx>
           </View>
-          <Text style={styles.disclaimer}>Estimate. Final amounts on your payslip.</Text>
+          <Tx style={styles.disclaimer}>Estimate. Final amounts on your payslip.</Tx>
         </ScrollView>
       </View>
     </Modal>
@@ -616,21 +924,31 @@ const styles = StyleSheet.create({
   inboxBackText: { fontFamily: 'Poppins_600SemiBold', fontSize: 16, color: '#15131F' },
   inboxTitle: { fontFamily: 'Poppins_600SemiBold', fontSize: 18, color: '#15131F' },
   root: { flex: 1, backgroundColor: '#fff' },
-  logoRow: {
+  header: {
     position: 'absolute',
-    left: 22,
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingBottom: 8,
+    backgroundColor: '#EFE8FF',
+  },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  logoRow: {
     height: 36,
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
+    flexShrink: 1,
   },
   logoImg: { width: 28.4, height: 18, marginRight: 8 },
   extraWord: { ...WORD, color: '#15131F' },
   shiftMask: { marginLeft: 6 },
   wordHidden: { opacity: 0 },
-  chatBtn: { right: 72 },
   bell: {
-    position: 'absolute',
-    right: 20,
     width: 44,
     height: 44,
     borderRadius: 22,
@@ -655,9 +973,8 @@ const styles = StyleSheet.create({
     borderColor: '#fff',
   },
   toggle: {
-    position: 'absolute',
-    left: 20,
-    right: 20,
+    marginHorizontal: 20,
+    marginTop: 8,
     height: 46,
     borderRadius: 23,
     backgroundColor: '#fff',
@@ -678,9 +995,8 @@ const styles = StyleSheet.create({
   emoji: { fontSize: 14, marginRight: 6 },
   emojiSm: { fontSize: 15 },
   liveRow: {
-    position: 'absolute',
-    left: 20,
-    right: 20,
+    marginHorizontal: 20,
+    marginTop: 14,
     height: 40,
     flexDirection: 'row',
     alignItems: 'center',
@@ -692,7 +1008,6 @@ const styles = StyleSheet.create({
     color: '#7C3AED',
     fontFamily: 'Poppins_700Bold',
     fontSize: 17,
-    marginLeft: 6,
   },
   locPill: {
     flexDirection: 'row',
@@ -727,9 +1042,8 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   info: {
-    position: 'absolute',
-    left: 20,
-    right: 20,
+    marginHorizontal: 20,
+    marginTop: 12,
     height: 72,
     borderRadius: 18,
     backgroundColor: '#fff',
@@ -755,9 +1069,8 @@ const styles = StyleSheet.create({
   infoTitle: { fontFamily: 'Poppins_600SemiBold', fontSize: 13.5, letterSpacing: -0.2, color: '#15131F' },
   infoSub: { fontFamily: 'Poppins_400Regular', fontSize: 12, color: '#8A8799', marginTop: 3 },
   card: {
-    position: 'absolute',
-    left: 20,
-    right: 20,
+    marginHorizontal: 20,
+    marginTop: 14,
     height: 250,
     borderRadius: 24,
     overflow: 'hidden',
@@ -769,6 +1082,7 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   cardMc: { backgroundColor: '#C8000A' },
+  cardPlain: { backgroundColor: '#5B21B6' },
   cover: { position: 'absolute', left: 0, top: 0, width: 350, height: 250 },
   arches: { position: 'absolute', left: 150, top: 64 },
   liveBadge: {
@@ -910,34 +1224,46 @@ const styles = StyleSheet.create({
   placeWide: { width: 322, paddingRight: 6, letterSpacing: -0.25 },
   placeText: { color: '#fff', fontFamily: 'Poppins_600SemiBold', fontSize: 13, flexShrink: 1 },
   placeTight: { letterSpacing: -0.25, fontSize: 12 },
-  travelRow: {
+  footerRow: {
     position: 'absolute',
-    left: 16,
-    right: 108,
+    left: 12,
+    right: 12,
     bottom: 13,
     height: 28,
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
+  },
+  chipsBox: {
+    flex: 1,
+    minWidth: 0,
+    flexShrink: 1,
+    overflow: 'hidden',
+    height: 28,
+    justifyContent: 'center',
+  },
+  chipsInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
     gap: 5,
   },
   travelChip: {
     height: 28,
     borderRadius: 14,
-    borderWidth: 1.2,
-    borderColor: 'rgba(255,255,255,0.4)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.35)',
     backgroundColor: 'rgba(255,255,255,0.18)',
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: 2,
-    paddingRight: 2,
-    gap: 1,
+    paddingHorizontal: 6,
+    gap: 4,
+    flexShrink: 0,
   },
   travelEmoji: { fontSize: 14, lineHeight: 16 },
   travelText: { color: '#fff', fontFamily: 'Poppins_700Bold', fontSize: 12, lineHeight: 14 },
   contract: {
-    position: 'absolute',
-    right: 12,
-    bottom: 13,
+    flexShrink: 0,
     height: 28,
     borderRadius: 14,
     backgroundColor: '#7C3AED',
@@ -1022,4 +1348,16 @@ const styles = StyleSheet.create({
   },
   noteText: { flex: 1, fontFamily: 'Poppins_500Medium', fontSize: 12, color: '#3A3748' },
   disclaimer: { marginTop: 10, textAlign: 'center', fontFamily: 'Poppins_400Regular', fontSize: 11, color: '#9A97A8' },
+  empty: { marginHorizontal: 20, marginTop: 24, padding: 18, borderRadius: 18, backgroundColor: '#fff' },
+  emptyTitle: { fontFamily: 'Poppins_700Bold', fontSize: 16, color: '#15131F' },
+  emptyBody: { fontFamily: 'Poppins_400Regular', fontSize: 13, color: '#8A8799', marginTop: 4 },
+  emptyBtn: { marginTop: 12, alignSelf: 'flex-start', backgroundColor: '#7A2CF5', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 },
+  emptyBtnText: { color: '#fff', fontFamily: 'Poppins_700Bold', fontSize: 13 },
+  choiceWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+  choice: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, backgroundColor: '#F4F0FE' },
+  choiceOn: { backgroundColor: '#E9D8FF', borderWidth: 1, borderColor: '#7A2CF5' },
+  choiceText: { fontFamily: 'Poppins_600SemiBold', fontSize: 13, color: '#15131F' },
+  choiceLabel: { fontFamily: 'Poppins_700Bold', fontSize: 13, color: '#15131F', marginBottom: 8 },
+  sheetSave: { backgroundColor: '#7A2CF5', borderRadius: 14, minHeight: 46, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  sheetSaveText: { color: '#fff', fontFamily: 'Poppins_700Bold', fontSize: 15 },
 });

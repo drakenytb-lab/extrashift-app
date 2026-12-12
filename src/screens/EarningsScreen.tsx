@@ -160,15 +160,15 @@ export const EarningsScreen: React.FC = () => {
         </LinearGradient>
 
         {/* DirectPay Payout Flow Strip */}
-        <View style={styles.flowCard}>
+        <Pressable onPress={() => navigation.navigate('InstantPayHelp')} style={styles.flowCard}>
           <View style={styles.flowIcon}>
             <Ionicons name="checkmark-circle" size={18} color={theme.colors.primary} />
           </View>
           <View style={styles.flowCopy}>
             <Text style={styles.flowTitle}>{t.earnings.payoutFlowTitle}</Text>
-            <Text style={styles.flowSub}>{t.earnings.payoutFlowSub}</Text>
+            <Text style={styles.flowSub}>How instant pay, escrow and payslips work</Text>
           </View>
-        </View>
+        </Pressable>
 
         {/* Payout receipts */}
         {state.payouts.length > 0 && filter !== 'pending' && (

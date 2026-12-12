@@ -1,0 +1,251 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { toLocalISODate } from './seedShifts';
+import type { LiveCardInput } from '../components/home/livePay';
+import type { LocalizedList, LocalizedText, Shift, WorkerProfile } from '../types';
+import { workerCanApply } from '../utils/profileReady';
+
+const NOTICE_KEY = 'extrashift_notices_v1';
+
+export type HomeNotice = {
+  id: string;
+  title: string;
+  body: string;
+  at: string;
+  read: boolean;
+  kind: 'live' | 'pay' | 'contract';
+};
+
+export type FullTimeJob = {
+  id: string;
+  title: string;
+  company: string;
+  agency: string;
+  city: string;
+  address: string;
+  salaryMonth: number;
+  contractType: string;
+  hoursWeek: number;
+  summary: string;
+  variant: 'postnl' | 'mcdonalds' | 'plain';
+  distanceKm: number;
+};
+
+export type CertGuide = {
+  cert: string;
+  course: string;
+  duration: string;
+  cost: string;
+  body: string;
+};
+
+const CERTS: CertGuide[] = [
+  {
+    cert: 'EPT',
+    course: 'Reach truck (EPT) certificate',
+    duration: '1–2 days',
+    cost: '€250–€400',
+    body: 'A short practical course at a certified trainer. You need it before an EPT shift. Extra Shift only links the course — the agency still employs you.',
+  },
+  {
+    cert: 'Forklift',
+    course: 'Forklift / heftruck certificate',
+    duration: '2–3 days',
+    cost: '€350–€550',
+    body: 'Includes theory and a driving test. Bring an ID. The certificate is yours and works across employers.',
+  },
+  {
+    cert: 'VCA',
+    course: 'VCA basis safety',
+    duration: '1 day',
+    cost: '€150–€200',
+    body: 'Basic workplace safety for warehouses and construction. Most logistics sites ask for VCA or an equivalent briefing.',
+  },
+  {
+    cert: 'HACCP',
+    course: 'Food hygiene (HACCP)',
+    duration: 'Half day',
+    cost: '€40–€90',
+    body: 'Online or in class. Kitchen and food-production shifts ask for this before the first service.',
+  },
+  {
+    cert: 'BHV',
+    course: 'First aid / BHV',
+    duration: '1–2 days',
+    cost: '€150–€250',
+    body: 'Emergency response for the workplace. Useful, not required for every shift.',
+  },
+];
+
+export function guideForRequirement(label: string): CertGuide | null {
+  const hay = label.toLowerCase();
+  return CERTS.find((item) => hay.includes(item.cert.toLowerCase())) ?? null;
+}
+
+export function allCertGuides(): CertGuide[] {
+  return CERTS;
+}
+
+function loc(text: string): LocalizedText {
+  return { en: text, nl: text, ro: text, hu: text, pl: text };
+}
+
+function locList(items: string[]): LocalizedList {
+  return { en: items, nl: items, ro: items, hu: items, pl: items };
+}
+
+export function workerReady(profile: WorkerProfile): boolean {
+  return workerCanApply(profile) && Boolean(profile.bsnLast4) && Boolean(profile.frameworkSigned);
+}
+
+export function appleMapsUrl(address: string, mode: 'walk' | 'bike' | 'car'): string {
+  const flag = mode === 'walk' ? 'w' : mode === 'bike' ? 'c' : 'd';
+  return `http://maps.apple.com/?daddr=${encodeURIComponent(address)}&dirflg=${flag}`;
+}
+
+export function shiftFromCard(card: LiveCardInput): Shift {
+  const postnl = card.variant === 'postnl';
+  const requirements = card.requirements ?? ['18+ Years'];
+  return {
+    id: card.shiftId || card.id,
+    companyName: card.company,
+    companyInitials: postnl ? 'PN' : card.variant === 'mcdonalds' ? 'MC' : card.company.slice(0, 2).toUpperCase(),
+    companyColor: postnl ? '#F56900' : card.variant === 'mcdonalds' ? '#C8000A' : '#7A2CF5',
+    companyRating: 4.8,
+    reviewCount: 120,
+    photoKey: postnl ? 'parcel_warehouse' : card.variant === 'mcdonalds' ? 'fast_food' : 'warehouse_labeling',
+    dutchRequired: false,
+    sector: postnl ? 'logistics' : 'food',
+    workMode: postnl ? 'flex' : 'direct',
+    title: loc(card.title),
+    summary: loc(
+      `${card.title} at ${card.company} in ${card.city}. You are employed by ${card.eor}. Extra Shift is the platform, not your employer.`
+    ),
+    tasks: locList([
+      'Follow the team lead on site',
+      'Take the paid break the company sets',
+      'Check out in the app when the shift ends',
+    ]),
+    requirements: locList(requirements),
+    dressCode: loc('Closed shoes. Safety briefing is on site before you start.'),
+    city: card.city,
+    address: card.address || `${card.company}, ${card.city}`,
+    distanceKm: card.distanceKm,
+    dateISO: toLocalISODate(new Date()),
+    startTime: card.teamStart,
+    endTime: card.end.length > 5 ? card.end.slice(0, 5) : card.end,
+    durationHours: 9,
+    breakMinutes: card.breakMin,
+    timeOfDay: 'afternoon',
+    hourlyRate: card.rate,
+    travelAllowancePerKm: 0.23,
+    spotsTotal: 6,
+    spotsLeft: 4,
+    directPayEligible: true,
+    instantConfirm: true,
+    acceptedLanguages: ['EN', 'NL', 'RO'],
+    urgent: true,
+  };
+}
+
+export const FULL_TIME_JOBS: FullTimeJob[] = [
+  {
+    id: 'ft-postnl',
+    title: 'Warehouse operator',
+    company: 'PostNL',
+    agency: 'Tempo-Team',
+    city: 'Tilburg',
+    address: 'PostNL Sorteercentrum, Keltenweg 1, Tilburg',
+    salaryMonth: 2650,
+    contractType: 'Direct, 7 months then permanent',
+    hoursWeek: 38,
+    summary: 'Permanent parcel sorting. Employed by Tempo-Team, then a direct PostNL contract. Extra Shift does not employ you.',
+    variant: 'postnl',
+    distanceKm: 6,
+  },
+  {
+    id: 'ft-mcd',
+    title: 'Crew member',
+    company: "McDonald's",
+    agency: "McDonald's",
+    city: 'Rotterdam',
+    address: "McDonald's, Coolsingel 44, Rotterdam",
+    salaryMonth: 2400,
+    contractType: 'Direct, oproep then fixed hours',
+    hoursWeek: 32,
+    summary: 'Kitchen and service. Direct employment by the restaurant. Breaks are set by the store, max 12 hours a day.',
+    variant: 'mcdonalds',
+    distanceKm: 2.1,
+  },
+  {
+    id: 'ft-ept',
+    title: 'EPT driver',
+    company: 'ID Logistics',
+    agency: 'Tempo-Team',
+    city: 'Eindhoven',
+    address: 'De Run 4200, Veldhoven',
+    salaryMonth: 2900,
+    contractType: 'Agency, uitzendbureau',
+    hoursWeek: 40,
+    summary: 'Reach-truck role. An EPT certificate is required — open the course link if you do not have it yet. All other shifts stay visible.',
+    variant: 'plain',
+    distanceKm: 28,
+  },
+];
+
+export function fullTimeById(id: string): FullTimeJob | undefined {
+  return FULL_TIME_JOBS.find((job) => job.id === id);
+}
+
+function seedNotices(): HomeNotice[] {
+  const now = Date.now();
+  return [
+    {
+      id: 'n-live',
+      kind: 'live',
+      title: 'New live shifts near Tilburg',
+      body: 'Parcel sorter and kitchen crew are live now. Pay updates every half hour.',
+      at: new Date(now - 20 * 60_000).toISOString(),
+      read: false,
+    },
+    {
+      id: 'n-pay',
+      kind: 'pay',
+      title: 'Payment received',
+      body: 'A wage advance was paid to your IBAN. The rest stays pending until payroll.',
+      at: new Date(now - 2 * 86400_000).toISOString(),
+      read: false,
+    },
+    {
+      id: 'n-contract',
+      kind: 'contract',
+      title: 'Contract signed',
+      body: 'Your framework contract is on file. Each shift still gets its own short contract.',
+      at: new Date(now - 5 * 86400_000).toISOString(),
+      read: true,
+    },
+  ];
+}
+
+export async function loadNotices(): Promise<HomeNotice[]> {
+  try {
+    const raw = await AsyncStorage.getItem(NOTICE_KEY);
+    if (!raw) {
+      const seed = seedNotices();
+      await AsyncStorage.setItem(NOTICE_KEY, JSON.stringify(seed));
+      return seed;
+    }
+    const parsed = JSON.parse(raw) as HomeNotice[];
+    return Array.isArray(parsed) ? parsed : seedNotices();
+  } catch {
+    return seedNotices();
+  }
+}
+
+export async function saveNotices(list: HomeNotice[]): Promise<void> {
+  await AsyncStorage.setItem(NOTICE_KEY, JSON.stringify(list));
+}
+
+export async function pushNotice(notice: HomeNotice): Promise<void> {
+  const list = await loadNotices();
+  await saveNotices([notice, ...list.filter((item) => item.id !== notice.id)]);
+}
