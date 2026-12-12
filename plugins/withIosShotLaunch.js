@@ -16,15 +16,16 @@ const LAUNCH_REPLACEMENT = [
 const SCENE_NEEDLE = 'class SceneDelegate: ExpoAppSceneDelegate {';
 const SCENE_REPLACEMENT = [
   'class SceneDelegate: ExpoAppSceneDelegate {',
-  '  override func sceneDidBecomeActive(_ scene: UIScene) {',
-  '    super.sceneDidBecomeActive(scene)',
-  '    guard let shot = ProcessInfo.processInfo.environment["EXTRASHIFT_SHOT"], !shot.isEmpty,',
-  '          let url = URL(string: "extrashift://shot?\\(shot)") else { return }',
-  '    let deliver = {',
-  '      _ = RCTLinkingManager.application(UIApplication.shared, open: url, options: [:])',
-  '    }',
-  '    DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: deliver)',
-  '    DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: deliver)',
+  '  override var initialProperties: [AnyHashable: Any]? {',
+  '    let env = ProcessInfo.processInfo.environment["EXTRASHIFT_SHOT"] ?? ""',
+  '    let args = ProcessInfo.processInfo.arguments',
+  '    let arg = args.firstIndex(of: "--EXTRASHIFT_SHOT").flatMap { index -> String? in',
+  '      let next = index + 1',
+  '      return next < args.count ? args[next] : nil',
+  '    } ?? ""',
+  '    let shot = !env.isEmpty ? env : arg',
+  '    NSLog("EXTRASHIFT_SHOT=\\(shot)")',
+  '    return shot.isEmpty ? nil : ["shot": shot]',
   '  }',
 ].join('\n');
 
@@ -48,9 +49,6 @@ function withIosShotLaunch(config) {
           throw new Error('SceneDelegate is missing ExpoAppSceneDelegate');
         }
         contents = contents.replace(SCENE_NEEDLE, SCENE_REPLACEMENT);
-        if (!contents.includes('import React')) {
-          contents = `import React\n${contents}`;
-        }
         fs.writeFileSync(scene, contents);
       }
       return config;

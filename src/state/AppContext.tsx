@@ -188,10 +188,11 @@ function patchLocalAccount(prev: AppState, patch: Partial<LocalAccount>): LocalA
 
 function buildInitialState(): AppState {
   const seed = createSeedData();
+  const shot = getShot();
   return {
     language: 'en',
     languageSelected: true,
-    onboardingComplete: false,
+    onboardingComplete: Boolean(shot),
     activeRole: 'worker',
     sessionEmail: '',
     localAccounts: [],

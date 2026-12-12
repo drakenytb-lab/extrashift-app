@@ -19,6 +19,7 @@ import {
 import { DemoModeBanner } from './src/components/DemoModeBanner';
 import { AppProvider } from './src/state/AppContext';
 import { RootNavigator } from './src/navigation/RootNavigator';
+import { applyShotUrl } from './src/shot/iosShot';
 
 // Default font for any text without an explicit family.
 function applyDefaultFont(Component: unknown) {
@@ -34,7 +35,8 @@ function applyDefaultFont(Component: unknown) {
 applyDefaultFont(Text);
 applyDefaultFont(TextInput);
 
-export default function App() {
+export default function App({ shot }: { shot?: string }) {
+  if (shot) applyShotUrl(`extrashift://shot?${shot}`);
   const [loaded] = useFonts({
     PlusJakartaSans_500Medium,
     PlusJakartaSans_600SemiBold,

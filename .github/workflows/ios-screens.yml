@@ -106,7 +106,7 @@ jobs:
             local name="$1"
             local query="$2"
             xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
-            SIMCTL_CHILD_EXTRASHIFT_SHOT="$query" xcrun simctl launch "$UDID" "$BUNDLE_ID"
+            SIMCTL_CHILD_EXTRASHIFT_SHOT="$query" xcrun simctl launch "$UDID" "$BUNDLE_ID" --EXTRASHIFT_SHOT "$query"
             sleep 12
             xcrun simctl io "$UDID" screenshot "ios-screens/${name}.png"
           }
