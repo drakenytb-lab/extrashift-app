@@ -280,9 +280,18 @@ export const HomeMockScreen: React.FC<{
     navigation.navigate('HomeShift', { shiftId: card.shiftId || card.id });
   };
 
+  const [joinCard, setJoinCard] = useState<LiveCardInput | null>(null);
+
   const startJoin = (card: LiveCardInput) => {
-    const shift = shiftFromCard(card);
+    ensureShift(shiftFromCard(card));
+    setJoinCard(card);
+  };
+
+  const confirmJoin = () => {
+    if (!joinCard) return;
+    const shift = shiftFromCard(joinCard);
     ensureShift(shift);
+    setJoinCard(null);
     if (!workerReady(state.profile)) {
       navigation.navigate('JoinOnboarding', { shiftId: shift.id });
       return;
@@ -488,7 +497,7 @@ export const HomeMockScreen: React.FC<{
           instantText={job.contractType}
           onOpen={() => navigation.navigate('FullTimeDetail', { jobId: job.id })}
           onInfo={() => navigation.navigate('ContractExplainer')}
-          onJump={() => navigation.navigate('FullTimeDetail', { jobId: job.id })}
+          onJump={() => navigation.navigate('Messages')}
         />
       ))}
 
@@ -581,6 +590,21 @@ export const HomeMockScreen: React.FC<{
           <Tx style={styles.sheetSaveText}>Show shifts</Tx>
         </Pressable>
       </ChoiceSheet>
+      <BottomSheet visible={joinCard != null} onClose={() => setJoinCard(null)}>
+        <View style={styles.grab} />
+        <Tx style={styles.sheetTitle}>{joinCard?.title ?? 'Shift'}</Tx>
+        <Tx style={styles.contractBody}>
+          {joinCard ? `${joinCard.company} · ${joinCard.city}` : ''}
+        </Tx>
+        <Tx style={styles.contractBody}>
+          {joinCard
+            ? `Arrive at ${formatHM(computeLivePay(joinCard, nowMin).paidStartMin)} · ${formatEuro(computeLivePay(joinCard, nowMin).net, 0)} net · ${formatEuro(computeLivePay(joinCard, nowMin).instant, 0)} instant`
+            : ''}
+        </Tx>
+        <Pressable onPress={confirmJoin} style={styles.sheetSave}>
+          <Tx style={styles.sheetSaveText}>Confirm & sign contract</Tx>
+        </Pressable>
+      </BottomSheet>
       <BottomSheet
         visible={contractCard != null}
         onClose={() => setContractCard(null)}
@@ -648,14 +672,20 @@ const LiveCardView: React.FC<{
   const travelMins = pay.mode === 'walk' ? card.walkMin : pay.mode === 'bike' ? card.bikeMin : card.carMin;
 
   return (
-    <Pressable onPress={onOpen} style={styles.card}>
+    <View style={styles.card}>
+      <Pressable
+        onPress={onOpen}
+        style={styles.cardHit}
+        accessibilityRole="button"
+        accessibilityLabel={card.title}
+      />
       <View
         style={[
           styles.cardFill,
           card.variant === 'mcdonalds' && styles.cardMc,
           card.variant === 'plain' && styles.cardPlain,
         ]}
-        pointerEvents="box-none"
+        pointerEvents="none"
       >
       {card.variant === 'postnl' ? (
         <>
@@ -701,7 +731,7 @@ const LiveCardView: React.FC<{
       </View>
 
       </View>
-      <View style={[styles.badge, card.variant === 'mcdonalds' && styles.badgeMc, card.variant === 'plain' && styles.badgePlain]}>
+      <View pointerEvents="none" style={[styles.badge, card.variant === 'mcdonalds' && styles.badgeMc, card.variant === 'plain' && styles.badgePlain]}>
         {card.variant === 'postnl' ? (
           <Image source={POSTNL_LOGO} style={styles.badgeImg} resizeMode="contain" />
         ) : (
@@ -715,13 +745,19 @@ const LiveCardView: React.FC<{
       </View>
 
       <View style={styles.cardCopy} pointerEvents="box-none">
-      <Tx style={styles.role} numberOfLines={1}>
+      <Tx pointerEvents="none" style={styles.role} numberOfLines={1}>
         {card.title}
       </Tx>
-      <View style={styles.netRow}>
-        <View style={styles.netLeft}>
-          <Tx style={styles.net} numberOfLines={1}>{netText ?? `€${pay.net} net`}</Tx>
-          <Pressable onPress={onInfo} hitSlop={8} style={styles.infoHit} accessibilityLabel="Pay details">
+      <View style={styles.netRow} pointerEvents="box-none">
+        <View style={styles.netLeft} pointerEvents="box-none">
+          <Tx pointerEvents="none" style={styles.net} numberOfLines={1}>{netText ?? `€${pay.net} net`}</Tx>
+          <Pressable
+            onPress={onInfo}
+            hitSlop={8}
+            style={styles.infoHit}
+            accessibilityRole="button"
+            accessibilityLabel="Pay details"
+          >
             <Svg width={16} height={16} viewBox="0 0 16 16">
               <Circle cx={8} cy={8} r={6.6} stroke="#fff" strokeWidth={1.4} fill="none" />
               <Path d="M8 7.2v4" stroke="#fff" strokeWidth={1.4} strokeLinecap="round" />
@@ -729,11 +765,11 @@ const LiveCardView: React.FC<{
             </Svg>
           </Pressable>
         </View>
-        <Tx style={styles.instantText} numberOfLines={1}>
+        <Tx pointerEvents="none" style={styles.instantText} numberOfLines={1}>
           {instantText ?? `⚡ €${pay.instant} instant after shift`}
         </Tx>
       </View>
-      <View style={styles.arriveWrap}>
+      <View style={styles.arriveWrap} pointerEvents="none">
         <View style={styles.arrive}>
           {pay.mode === 'bike' ? (
             <View style={styles.bikeDot}>
@@ -742,14 +778,14 @@ const LiveCardView: React.FC<{
           ) : (
             <Tx style={styles.arriveEmoji}>{pay.emoji}</Tx>
           )}
-          <Tx style={styles.arriveText}>
+          <Tx pointerEvents="none" style={styles.arriveText}>
             Arrive at <Tx style={styles.arriveTime}>{formatHM(pay.paidStartMin)}</Tx>
             {` · ${formatDuration(travelMins)}`}
           </Tx>
         </View>
       </View>
-      <View style={styles.bottomRow}>
-        <View style={styles.place}>
+      <View style={styles.bottomRow} pointerEvents="box-none">
+        <View style={styles.place} pointerEvents="none">
           <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
             <Path
               d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"
@@ -758,16 +794,16 @@ const LiveCardView: React.FC<{
             />
             <Circle cx={12} cy={9.5} r={2.4} stroke="#fff" strokeWidth={1.8} />
           </Svg>
-          <Tx style={styles.placeText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82}>
+          <Tx pointerEvents="none" style={styles.placeText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82}>
             {place}
           </Tx>
         </View>
-        <Pressable onPress={onJump} style={styles.jump} accessibilityRole="button">
+        <Pressable onPress={onJump} hitSlop={8} style={styles.jump} accessibilityRole="button">
           <Tx style={styles.jumpText}>Jump in ⚡</Tx>
         </Pressable>
       </View>
       </View>
-    </Pressable>
+    </View>
   );
 }
 
@@ -1174,7 +1210,8 @@ const styles = StyleSheet.create({
   badgeMc: { backgroundColor: '#DA0F0F' },
   badgePlain: { backgroundColor: '#fff' },
   badgeImg: { width: 38, height: 38 },
-  cardCopy: { flex: 1, paddingBottom: 11 },
+  cardHit: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 1 },
+  cardCopy: { flex: 1, paddingBottom: 11, zIndex: 2 },
   role: {
     marginTop: 52,
     marginHorizontal: 12,
@@ -1197,7 +1234,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   netLeft: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
-  infoHit: { marginLeft: 6, width: 16, height: 16, alignItems: 'center', justifyContent: 'center' },
+  infoHit: { marginLeft: 6, width: 16, height: 16, alignItems: 'center', justifyContent: 'center', zIndex: 3 },
   net: {
     color: '#fff',
     fontFamily: 'Poppins_700Bold',
@@ -1317,6 +1354,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.28,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 3 },
+    zIndex: 3,
   },
   jumpText: { color: '#fff', fontFamily: 'Poppins_700Bold', fontSize: 13, lineHeight: 16 },
   placeWide: { width: 322, paddingRight: 6, letterSpacing: -0.25 },

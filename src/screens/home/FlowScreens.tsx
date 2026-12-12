@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Screen, ScreenHeader } from '../../components/home/ScreenChrome';
+import { BottomSheet, Screen, ScreenHeader } from '../../components/home/ScreenChrome';
 import * as Location from 'expo-location';
 import {
   appleMapsUrl,
@@ -260,6 +260,7 @@ export const HomeShiftScreen: React.FC = () => {
     () => (shift ? cardFromShift(shift, state.language) : null),
     [shift, state.language]
   );
+  const [confirmOpen, setConfirmOpen] = useState(false);
   if (!shift || !card) {
     return (
       <Shell title="Shift">
@@ -270,6 +271,14 @@ export const HomeShiftScreen: React.FC = () => {
   const clock = new Date();
   const minutes = clock.getHours() * 60 + clock.getMinutes();
   const live = computeLivePay(card, minutes);
+  const continueJoin = () => {
+    setConfirmOpen(false);
+    if (!workerReady(state.profile)) {
+      navigation.navigate('JoinOnboarding', { shiftId: shift.id });
+      return;
+    }
+    navigation.navigate('ContractPreview', { shiftId: shift.id });
+  };
   return (
     <Shell title={card.title}>
       <Tx style={styles.kicker}>{card.company} · via {card.eor}</Tx>
@@ -311,9 +320,19 @@ export const HomeShiftScreen: React.FC = () => {
         );
       })}
       <Tx style={styles.meta}>Estimate uses net ≈ 85% of gross. Minimum rate €14,99/h.</Tx>
-      <Pressable onPress={() => navigation.navigate('ContractPreview', { shiftId: shift.id })} style={styles.primary}>
-        <Tx style={styles.primaryText}>Join shift</Tx>
+      <Pressable onPress={() => setConfirmOpen(true)} hitSlop={8} style={styles.primary}>
+        <Tx style={styles.primaryText}>Jump in ⚡</Tx>
       </Pressable>
+      <BottomSheet visible={confirmOpen} onClose={() => setConfirmOpen(false)}>
+        <Tx style={styles.cardTitle}>{card.title}</Tx>
+        <Tx style={styles.body}>{card.company} · {card.city}</Tx>
+        <Tx style={styles.body}>
+          Arrive at {formatHM(live.paidStartMin)} · {formatEuro(live.net, 0)} net · {formatEuro(live.instant, 0)} instant
+        </Tx>
+        <Pressable onPress={continueJoin} style={styles.primary}>
+          <Tx style={styles.primaryText}>Confirm & sign contract</Tx>
+        </Pressable>
+      </BottomSheet>
     </Shell>
   );
 };
