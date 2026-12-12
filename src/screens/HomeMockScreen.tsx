@@ -454,7 +454,6 @@ export const HomeMockScreen: React.FC<{
           nowMin={nowMin}
           nowSec={nowSec}
           pulse={pulse}
-          hoursText={`${card.dateLabel ?? ''} ${card.teamStart}–${card.end}`.trim()}
           onOpen={() => openShift(card)}
           onInfo={() => setSheet(card)}
           onJump={() => startJoin(card)}
@@ -485,7 +484,6 @@ export const HomeMockScreen: React.FC<{
           nowMin={nowMin}
           nowSec={nowSec}
           pulse={pulse}
-          hoursText={`${job.hoursWeek} h/week`}
           netText={`€${job.salaryMonth}`}
           instantText={job.contractType}
           onOpen={() => navigation.navigate('FullTimeDetail', { jobId: job.id })}
@@ -640,10 +638,9 @@ const LiveCardView: React.FC<{
   onOpen: () => void;
   onInfo: () => void;
   onJump: () => void;
-  hoursText?: string;
   netText?: string;
   instantText?: string;
-}> = ({ card, nowMin, nowSec, pulse, onOpen, onInfo, onJump, hoursText, netText, instantText }) => {
+}> = ({ card, nowMin, nowSec, pulse, onOpen, onInfo, onJump, netText, instantText }) => {
   const pay = computeLivePay(card, nowMin, nowSec);
   const ring = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.8] });
   const ringOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] });
@@ -699,12 +696,7 @@ const LiveCardView: React.FC<{
         </Tx>
       </View>
 
-      <View style={[styles.hoursPill, card.variant === 'postnl' ? { left: 210.5 } : { left: 212.5 }]}>
-        <Tx style={styles.hoursText} numberOfLines={1}>
-          {hoursText ?? `(${card.teamStart} – ${card.end})`}
-        </Tx>
-      </View>
-      <View style={[styles.progressTrack, card.variant === 'postnl' ? { width: 265 } : { width: 266 }]}>
+      <View style={styles.progressTrack}>
         <View style={[styles.progressFill, { width: `${Math.round(pay.progress * 1000) / 10}%` }]} />
       </View>
 
@@ -1146,30 +1138,11 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,
   },
-  hoursPill: {
-    position: 'absolute',
-    top: 16,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: 1.2,
-    borderColor: 'rgba(255,255,255,0.45)',
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    justifyContent: 'center',
-    paddingHorizontal: 3,
-  },
-  hoursText: {
-    color: '#fff',
-    fontFamily: 'Poppins_600SemiBold',
-    fontSize: 9,
-    letterSpacing: -0.2,
-    textShadowColor: 'rgba(0,0,0,0.5)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
-  },
   progressTrack: {
     position: 'absolute',
     top: 49,
-    left: 16,
+    left: 12,
+    right: 76,
     height: 3,
     borderRadius: 1.5,
     backgroundColor: 'rgba(255,255,255,0.25)',

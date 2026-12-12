@@ -275,7 +275,7 @@ export const HomeShiftScreen: React.FC = () => {
       <Tx style={styles.kicker}>{card.company} · via {card.eor}</Tx>
       <Tx style={styles.cardTitle}>{formatEuro(live.net, 0)} net · {formatEuro(live.gross)} gross</Tx>
       <Tx style={styles.body}>
-        Team {card.teamStart} – {card.end} · break {card.breakMin} min (set by {card.company}) · max 12 h
+        {card.teamStart} – {card.end} · break {card.breakMin} min, set by {card.company}. Max 12 h.
       </Tx>
       <Tx style={styles.body}>
         Arrive at {formatHM(live.paidStartMin)} (rounded up to the quarter hour). Paid window {formatHM(live.paidStartMin)} – {formatHM(live.endMin)} ({formatHoursLabel(live.hours)}). Instant 90% {formatEuro(live.instant)} · rest {formatEuro(live.rest)}.
