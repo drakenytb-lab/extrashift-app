@@ -11,6 +11,7 @@ import { ExtraShiftLogo } from '../components/ExtraShiftLogo';
 import { useApp } from '../state/AppContext';
 import { theme } from '../theme/tokens';
 import { WelcomeAuthScreen } from '../screens/WelcomeAuthScreen';
+import { HomeInboxScreen } from '../screens/HomeMockScreen';
 import { ShiftsHomeScreen } from '../screens/ShiftsHomeScreen';
 import { ShiftDetailScreen } from '../screens/ShiftDetailScreen';
 import { EarningsScreen } from '../screens/EarningsScreen';
@@ -178,6 +179,7 @@ export const RootNavigator: React.FC = () => {
         )}
         <Stack.Screen name="ShiftDetail" component={ShiftDetailScreen} />
         <Stack.Screen name="CompanyPublic" component={CompanyPublicScreen} />
+        <Stack.Screen name="HomeInbox" component={HomeInboxScreen} />
         <Stack.Screen name="Messages" component={MessagesScreen} />
         <Stack.Screen name="ChatDetail" component={ChatDetailScreen} />
       </Stack.Navigator>

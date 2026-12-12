@@ -132,6 +132,18 @@ function fromShift(shift: Shift, language: LanguageCode): LiveCardInput {
   };
 }
 
+export const HomeInboxScreen: React.FC = () => {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  return (
+    <View style={styles.inbox}>
+      <Pressable onPress={() => navigation.goBack()} style={styles.inboxBack} accessibilityRole="button">
+        <Text style={styles.inboxBackText}>Back</Text>
+      </Pressable>
+      <Text style={styles.inboxTitle}>No messages yet</Text>
+    </View>
+  );
+};
+
 export const HomeMockScreen: React.FC<{
   showFind?: boolean;
   showBooked?: boolean;
@@ -190,6 +202,26 @@ export const HomeMockScreen: React.FC<{
         <Text style={styles.extraWord}>Extra</Text>
         <GradientShift />
       </View>
+
+      <Pressable
+        onPress={() => navigation.navigate('HomeInbox')}
+        style={[styles.bell, styles.chatBtn, { top: 56 + dy }]}
+        accessibilityRole="button"
+        accessibilityLabel="Chat"
+      >
+        <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+          <Path
+            d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v7a2.5 2.5 0 0 1-2.5 2.5H9L5.5 19.2V16H7.5A2.5 2.5 0 0 1 5 13.5z"
+            stroke="#15131F"
+            strokeWidth={1.8}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <Circle cx={9} cy={10.2} r={0.9} fill="#15131F" />
+          <Circle cx={12} cy={10.2} r={0.9} fill="#15131F" />
+          <Circle cx={15} cy={10.2} r={0.9} fill="#15131F" />
+        </Svg>
+      </Pressable>
 
       <View style={[styles.bell, { top: 56 + dy }]}>
         <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
@@ -329,11 +361,17 @@ const LiveCardView: React.FC<{
     <View style={[styles.card, { top }, card.variant === 'mcdonalds' && styles.cardMc]}>
       {card.variant === 'postnl' ? (
         <>
-          <Image source={POSTNL_COVER} style={styles.cover} resizeMode="cover" />
+          <Image source={POSTNL_COVER} style={styles.cover} resizeMode="stretch" />
           <LinearGradient
-            colors={['rgba(0,0,0,0.42)', 'rgba(0,0,0,0.38)', 'rgba(0,0,0,0.62)', 'rgba(0,0,0,0.82)']}
-            locations={[0, 0.35, 0.7, 1]}
+            colors={[
+              'rgba(0,0,0,0.42)',
+              'rgba(0,0,0,0.05)',
+              'rgba(0,0,0,0.08)',
+              'rgba(0,0,0,0.78)',
+            ]}
+            locations={[0, 0.4, 0.62, 1]}
             style={StyleSheet.absoluteFill}
+            pointerEvents="none"
           />
         </>
       ) : (
@@ -559,6 +597,10 @@ function PaySheet({
 }
 
 const styles = StyleSheet.create({
+  inbox: { flex: 1, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  inboxBack: { position: 'absolute', top: 56, left: 22 },
+  inboxBackText: { fontFamily: 'Poppins_600SemiBold', fontSize: 16, color: '#15131F' },
+  inboxTitle: { fontFamily: 'Poppins_600SemiBold', fontSize: 18, color: '#15131F' },
   root: { flex: 1, backgroundColor: '#fff' },
   logoRow: {
     position: 'absolute',
@@ -571,6 +613,7 @@ const styles = StyleSheet.create({
   extraWord: { ...WORD, color: '#15131F' },
   shiftMask: { marginLeft: 6 },
   wordHidden: { opacity: 0 },
+  chatBtn: { right: 72 },
   bell: {
     position: 'absolute',
     right: 20,
@@ -850,11 +893,13 @@ const styles = StyleSheet.create({
   travelRow: {
     position: 'absolute',
     left: 16,
+    right: 124,
     bottom: 13,
     height: 28,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+    overflow: 'hidden',
   },
   travelChip: {
     height: 28,
@@ -864,14 +909,16 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.18)',
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 6,
-    gap: 2,
+    flexShrink: 1,
+    paddingLeft: 2,
+    paddingRight: 3,
+    gap: 1,
   },
-  travelEmoji: { fontSize: 14 },
-  travelText: { color: '#fff', fontFamily: 'Poppins_700Bold', fontSize: 12 },
+  travelEmoji: { fontSize: 13 },
+  travelText: { color: '#fff', fontFamily: 'Poppins_700Bold', fontSize: 11 },
   contract: {
     position: 'absolute',
-    right: 12,
+    right: 16,
     bottom: 13,
     height: 28,
     borderRadius: 14,
