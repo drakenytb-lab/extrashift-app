@@ -209,7 +209,9 @@ export function MapThumb({ address }: { address: string }) {
         {failed ? null : <View style={styles.mapPin} />}
       </View>
       <View style={styles.mapCaption}>
-        <Ionicons name="location" size={16} color="#7C3AED" />
+        <View style={styles.captionIcon}>
+          <Ionicons name="location" size={16} color="#7C3AED" />
+        </View>
         <View style={{ flex: 1 }}>
           <Tx style={styles.mapText} numberOfLines={2}>{address}</Tx>
           <Tx style={styles.mapCredit}>© OpenStreetMap</Tx>
@@ -220,11 +222,44 @@ export function MapThumb({ address }: { address: string }) {
   );
 }
 
-const TRAVEL: Array<{ mode: TravelMode; icon: keyof typeof Ionicons.glyphMap; label: string }> = [
-  { mode: 'walk', icon: 'walk', label: 'Walk' },
-  { mode: 'bike', icon: 'bicycle', label: 'Bike' },
-  { mode: 'car', icon: 'car', label: 'Car' },
+const TRAVEL: Array<{ mode: TravelMode; label: string }> = [
+  { mode: 'walk', label: 'Walk' },
+  { mode: 'bike', label: 'Bike' },
+  { mode: 'car', label: 'Car' },
 ];
+
+/** Full-color travel mark, drawn to the text cap height so it centers in a row. */
+export function TravelMark({ mode }: { mode: TravelMode }) {
+  if (mode === 'walk') {
+    return (
+      <Svg width={16} height={16} viewBox="0 0 16 16">
+        <Circle cx="8" cy="2.6" r="1.7" fill="#F3C3A4" />
+        <Path d="M5.2 5.4h5.6c.5 0 .9.4.8.9L10.6 11H5.4L4.4 6.3c-.1-.5.3-.9.8-.9z" fill="#3B82F6" />
+        <Path d="M6.2 11.2 5.2 14.4M9.8 11.2 10.8 14.4" stroke="#1F2937" strokeWidth="1.3" strokeLinecap="round" />
+      </Svg>
+    );
+  }
+  if (mode === 'bike') {
+    return (
+      <Svg width={18} height={16} viewBox="0 0 18 16">
+        <Circle cx="4.2" cy="11.2" r="2.7" fill="none" stroke="#1F2937" strokeWidth="1.4" />
+        <Circle cx="13.8" cy="11.2" r="2.7" fill="none" stroke="#1F2937" strokeWidth="1.4" />
+        <Path d="M4.2 11.2 8 11.2 10.6 6.2 13.8 11.2M8 11.2 6.4 6.2H10.6" stroke="#E23D2B" strokeWidth="1.3" fill="none" strokeLinejoin="round" strokeLinecap="round" />
+        <Circle cx="10.6" cy="5.6" r="0.8" fill="#1F2937" />
+      </Svg>
+    );
+  }
+  return (
+    <Svg width={18} height={14} viewBox="0 0 18 14">
+      <Path d="M2.4 7.4 4.2 4.6c.3-.6 1-1 1.7-1h5.6c.7 0 1.4.4 1.7 1l1.8 2.8c.2.3.3.6.3.9V9.6c0 .5-.4.9-.9.9h-.5a1.55 1.55 0 0 1-3 0H6.1a1.55 1.55 0 0 1-3 0h-.7c-.5 0-.9-.4-.9-.9V8.3c0-.3.1-.6.3-.9z" fill="#E23D2B" />
+      <Path d="M6.4 4.2h4.6c.3 0 .6.2.8.5l1 1.6H5.6l.3-1.4c.1-.4.4-.7.5-.7z" fill="#2A2E35" />
+      <Circle cx="5.4" cy="10.5" r="1.45" fill="#1A1A1A" />
+      <Circle cx="12.5" cy="10.5" r="1.45" fill="#1A1A1A" />
+      <Circle cx="5.4" cy="10.5" r="0.5" fill="#D0D0D0" />
+      <Circle cx="12.5" cy="10.5" r="0.5" fill="#D0D0D0" />
+    </Svg>
+  );
+}
 
 export function TravelPills({ card, fastest, address }: { card: LiveCardInput; fastest: TravelMode; address: string }) {
   const mins = { walk: card.walkMin, bike: card.bikeMin, car: card.carMin };
@@ -239,7 +274,7 @@ export function TravelPills({ card, fastest, address }: { card: LiveCardInput; f
             style={[styles.travelPill, on && styles.travelPillOn]}
             accessibilityRole="button"
           >
-            <Ionicons name={item.icon} size={16} color={on ? '#fff' : '#15131F'} />
+            <View style={styles.travelMark}><TravelMark mode={item.mode} /></View>
             <View>
               <Tx style={[styles.travelLabel, on && styles.travelLabelOn]}>{item.label}</Tx>
               <Tx style={[styles.travelMins, on && styles.travelLabelOn]}>{formatDuration(mins[item.mode])}</Tx>
@@ -421,17 +456,18 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,
   },
-  infoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  infoRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
   infoIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    width: 32,
+    height: 32,
+    borderRadius: 8,
     backgroundColor: '#F4F0FE',
     alignItems: 'center',
     justifyContent: 'center',
   },
   infoLabel: { fontFamily: 'Poppins_500Medium', fontSize: 12, color: '#8A8799' },
   infoValue: { fontFamily: 'Poppins_600SemiBold', fontSize: 15, color: '#15131F', marginTop: 1 },
+  captionIcon: { width: 16, height: 16, alignItems: 'center', justifyContent: 'center' },
   map: {
     marginTop: 8,
     borderRadius: 18,
@@ -466,7 +502,8 @@ const styles = StyleSheet.create({
   },
   mapText: { fontFamily: 'Poppins_500Medium', fontSize: 13, color: '#15131F', lineHeight: 18 },
   mapCredit: { fontFamily: 'Poppins_400Regular', fontSize: 10, color: '#8A8799' },
-  pillRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  travelMark: { width: 18, height: 16, alignItems: 'center', justifyContent: 'center' },
+  pillRow: { flexDirection: 'row', gap: 8, marginTop: 0 },
   travelPill: {
     flex: 1,
     minWidth: 0,
@@ -508,7 +545,7 @@ const styles = StyleSheet.create({
   payBody: { marginTop: 6, fontFamily: 'Poppins_400Regular', fontSize: 13, lineHeight: 19, color: '#3A3748' },
   section: {
     marginTop: 16,
-    marginBottom: 4,
+    marginBottom: 8,
     fontFamily: 'Poppins_700Bold',
     fontSize: 16,
     color: '#15131F',

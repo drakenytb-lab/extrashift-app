@@ -16,7 +16,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { AppBackground, BackButton, BottomSheet } from '../components/home/ScreenChrome';
 import { PayDetailsSheet } from '../components/home/PayDetailsSheet';
-import { JoinConfirmBody } from '../components/home/ShiftExperience';
+import { JoinConfirmBody, TravelMark } from '../components/home/ShiftExperience';
 import MaskedViewBase from '@react-native-masked-view/masked-view';
 
 const MaskedView = MaskedViewBase as React.ComponentType<{
@@ -812,13 +812,14 @@ const LiveCardView: React.FC<{
           </Tx>
         </View>
       </View>
+      <View style={styles.cardFoot}>
       <View style={styles.arriveWrap} pointerEvents="none">
         <View style={styles.arrive}>
-          <Ionicons
-            name={pay.mode === 'bike' ? 'bicycle' : pay.mode === 'walk' ? 'walk' : 'car'}
-            size={13}
-            color="#fff"
-          />
+          {tone === 'asap' ? null : (
+            <View style={styles.travelSlot}>
+              <TravelMark mode={pay.mode} />
+            </View>
+          )}
           <Tx pointerEvents="none" style={styles.arriveText}>
             {tone === 'asap' ? (
               <>Starts at <Tx style={styles.arriveTime}>{formatHM(parseHM(card.teamStart))}</Tx></>
@@ -833,14 +834,10 @@ const LiveCardView: React.FC<{
       </View>
       <View style={styles.bottomRow} pointerEvents="box-none">
         <View style={styles.place} pointerEvents="none">
-          <View style={styles.inlineIcon}>
-            <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
-              <Path
-                d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"
-                stroke="#fff"
-                strokeWidth={1.8}
-              />
-              <Circle cx={12} cy={9.5} r={2.4} stroke="#fff" strokeWidth={1.8} />
+          <View style={styles.pinSlot}>
+            <Svg width={14} height={14} viewBox="0 0 24 24">
+              <Path d="M12 2.2C8.3 2.2 5.4 5.1 5.4 8.8c0 4.8 6.6 12.6 6.6 12.6s6.6-7.8 6.6-12.6c0-3.7-2.9-6.6-6.6-6.6z" fill="#fff" />
+              <Circle cx="12" cy="8.8" r="2.3" fill="#7C3AED" />
             </Svg>
           </View>
           <PlaceLine text={`${card.company} · ${card.city} · ${distanceLabel(card.distanceKm)}`} />
@@ -849,6 +846,7 @@ const LiveCardView: React.FC<{
           <Tx style={styles.jumpText}>Jump in</Tx>
           <Ionicons name="flash" size={13} color="#fff" />
         </Pressable>
+      </View>
       </View>
       </View>
     </View>
@@ -881,8 +879,14 @@ function FullTimeCard({
         <Tx pointerEvents="none" style={styles.ftSalary}>{formatEuroGroup(job.salaryMonth)} / month</Tx>
         <Tx pointerEvents="none" style={styles.ftMeta}>{job.hoursWeek} h/week</Tx>
         <Tx pointerEvents="none" style={styles.ftMeta} numberOfLines={2}>{job.contractType}</Tx>
-        <View style={styles.bottomRow} pointerEvents="box-none">
+        <View style={styles.bottomRowFlush} pointerEvents="box-none">
           <View style={styles.place} pointerEvents="none">
+            <View style={styles.pinSlot}>
+              <Svg width={14} height={14} viewBox="0 0 24 24">
+                <Path d="M12 2.2C8.3 2.2 5.4 5.1 5.4 8.8c0 4.8 6.6 12.6 6.6 12.6s6.6-7.8 6.6-12.6c0-3.7-2.9-6.6-6.6-6.6z" fill="#fff" />
+                <Circle cx="12" cy="8.8" r="2.3" fill="#7C3AED" />
+              </Svg>
+            </View>
             <PlaceLine text={`${job.company} · ${job.city} · ${distanceLabel(job.distanceKm)}`} />
           </View>
           <Pressable onPress={onOpen} hitSlop={8} style={styles.jump} accessibilityRole="button">
@@ -1268,7 +1272,7 @@ const styles = StyleSheet.create({
   },
   ftBadgeText: { color: '#15131F', fontFamily: 'Poppins_700Bold', fontSize: 12, lineHeight: 16 },
   ftBadgeMark: { position: 'absolute', top: 14, right: 16 },
-  ftCopy: { position: 'absolute', left: 0, right: 0, top: 58, bottom: 14, paddingHorizontal: 16 },
+  ftCopy: { position: 'absolute', left: 0, right: 0, top: 58, bottom: 16, paddingHorizontal: 16 },
   ftTitle: { color: '#fff', fontFamily: 'Poppins_700Bold', fontSize: 22, letterSpacing: -0.4, lineHeight: 26 },
   ftSalary: { marginTop: 6, color: '#fff', fontFamily: 'Poppins_700Bold', fontSize: 20 },
   ftMeta: { marginTop: 2, color: 'rgba(255,255,255,0.92)', fontFamily: 'Poppins_500Medium', fontSize: 13 },
@@ -1343,7 +1347,7 @@ const styles = StyleSheet.create({
   badgePlain: { backgroundColor: '#fff' },
   badgeImg: { width: 38, height: 38 },
   cardHit: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 1 },
-  cardCopy: { flex: 1, paddingBottom: 11, zIndex: 2 },
+  cardCopy: { flex: 1, paddingBottom: 0, zIndex: 2 },
   role: {
     marginTop: 69,
     marginHorizontal: 16,
@@ -1417,16 +1421,19 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,
   },
-  arriveWrap: { marginTop: 10, marginHorizontal: 16, alignItems: 'flex-end' },
+  cardFoot: { marginTop: 'auto', paddingHorizontal: 16, paddingBottom: 16 },
+  arriveWrap: { alignItems: 'flex-end' },
+  travelSlot: { width: 18, height: 16, alignItems: 'center', justifyContent: 'center' },
+  pinSlot: { width: 16, height: 16, alignItems: 'center', justifyContent: 'center' },
   arrive: {
-    height: 26,
-    borderRadius: 13,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: 'rgba(21,19,31,0.62)',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     paddingLeft: 8,
-    paddingRight: 10,
+    paddingRight: 8,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.32)',
   },
@@ -1460,8 +1467,13 @@ const styles = StyleSheet.create({
     textShadowRadius: 3,
   },
   bottomRow: {
-    marginTop: 'auto',
-    marginHorizontal: 16,
+    marginTop: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  bottomRowFlush: {
+    marginTop: 8,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -1470,8 +1482,8 @@ const styles = StyleSheet.create({
     flex: 1,
     flexShrink: 1,
     minWidth: 0,
-    height: 26,
-    borderRadius: 13,
+    height: 32,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.45)',
     backgroundColor: 'rgba(255,255,255,0.2)',
@@ -1493,8 +1505,8 @@ const styles = StyleSheet.create({
     textShadowRadius: 3,
   },
   jump: {
-    height: 26,
-    borderRadius: 13,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: '#7C3AED',
     paddingHorizontal: 12,
     flexDirection: 'row',
