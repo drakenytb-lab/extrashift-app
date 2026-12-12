@@ -1,12 +1,5 @@
 import { Platform, type TextStyle, type ViewStyle } from 'react-native';
 
-/**
- * Poppins hhea metrics. iOS uses these for the line box.
- * Ascender 1050 and descender -350 are not symmetric around the em center,
- * and a 1.25em lineHeight is tighter than the font's 1.4em line box, so
- * React Native skips its baseline correction. The shift below puts the
- * midpoint of the ascender and descender on the line-box center.
- */
 const UNITS_PER_EM = 1000;
 const ASCENDER = 1050;
 const DESCENDER = -350;
@@ -15,22 +8,23 @@ export function poppinsLineHeight(fontSize: number): number {
   return Math.round(fontSize * 1.25);
 }
 
-/** Cap box that centers on the ascender/descender midpoint (0.7em). */
+/** Cap box around the ascender/descender midpoint (0.7em). */
 export function poppinsCapHeight(fontSize: number): number {
   const centerAboveBaseline = ((ASCENDER + DESCENDER) / 2 / UNITS_PER_EM) * fontSize;
   return Math.round(centerAboveBaseline * 2);
 }
 
 /**
- * Pixels to move the text so its metric center matches the line-box center.
- * Negative moves the glyphs up. iOS only: web already centers the content area.
+ * iOS draws Poppins above the line-box center when lineHeight is tighter
+ * than the font box (baseline correction is skipped). The home-v17
+ * simulator shots, after an upward shift of ~0.8pt, still had the 14pt
+ * LIVE cap center 4px (@3x, 1.33pt) above the segment center.
+ * This downward shift removes that gap so the cap center lands on the
+ * pill center. Positive moves the glyphs down.
  */
 export function iosPoppinsTranslateY(fontSize: number): number {
-  const ascenderPx = (ASCENDER / UNITS_PER_EM) * fontSize;
-  const centerAboveBaseline = ((ASCENDER + DESCENDER) / 2 / UNITS_PER_EM) * fontSize;
-  const visualCenterFromTop = ascenderPx - centerAboveBaseline;
-  const boxCenter = poppinsLineHeight(fontSize) / 2;
-  return boxCenter - visualCenterFromTop;
+  const points = ((4 / 3 - 0.8) / 14) * fontSize;
+  return Math.round(points * 10) / 10;
 }
 
 export function poppinsTextStyle(fontSize: number, extra?: TextStyle): TextStyle {

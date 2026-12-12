@@ -4,6 +4,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '../theme/tokens';
+import { poppinsTextStyle } from './home/poppinsAlign';
 import { hapticSelection } from '../utils/haptics';
 
 function TabIcon({ name, color }: { name: string; color: string }) {
@@ -82,7 +83,7 @@ export const FloatingTabBar: React.FC<BottomTabBarProps> = ({ state, descriptors
                       </View>
                     )}
                   </View>
-                  <Text style={[styles.label, { color }, focused && styles.labelOn]} numberOfLines={1}>
+                  <Text style={[styles.label, poppinsTextStyle(11), { color }, focused && styles.labelOn]} numberOfLines={1}>
                     {label}
                   </Text>
                 </Pressable>

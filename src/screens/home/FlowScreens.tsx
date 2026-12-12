@@ -24,6 +24,8 @@ import {
   TravelPills,
 } from '../../components/home/ShiftExperience';
 import { useAmsterdamClock, useLiveQuote } from '../../components/home/useLiveQuote';
+import { iconSlotStyle, poppinsTextStyle } from '../../components/home/poppinsAlign';
+import { AmberBolt } from '../../components/home/tabMarks';
 import * as Location from 'expo-location';
 import {
   fullTimeById,
@@ -94,10 +96,27 @@ function Shell({
   );
 }
 
-function Primary({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
+function Primary({
+  label,
+  onPress,
+  disabled,
+  bolt,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  bolt?: boolean;
+}) {
   return (
     <Pressable onPress={onPress} disabled={disabled} style={[styles.primary, disabled && styles.disabled]} accessibilityRole="button">
-      <Tx style={styles.primaryText}>{label}</Tx>
+      <View style={styles.primaryRow}>
+        <Tx style={[styles.primaryText, poppinsTextStyle(16)]}>{label}</Tx>
+        {bolt ? (
+          <View style={iconSlotStyle(16)}>
+            <AmberBolt fontSize={16} />
+          </View>
+        ) : null}
+      </View>
     </Pressable>
   );
 }
@@ -453,7 +472,7 @@ export const HomeShiftScreen: React.FC = () => {
         </View>
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-        <Primary label="Jump in ⚡" onPress={() => setConfirmOpen(true)} />
+        <Primary label="Jump in" bolt onPress={() => setConfirmOpen(true)} />
       </View>
       <BottomSheet visible={confirmOpen} onClose={() => setConfirmOpen(false)}>
         <JoinConfirmBody card={card} pay={live} onConfirm={continueJoin} />
@@ -881,6 +900,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  primaryRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   primaryText: { color: '#fff', fontFamily: 'Poppins_700Bold', fontSize: 16 },
   disabled: { opacity: 0.4 },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14, marginBottom: 4 },

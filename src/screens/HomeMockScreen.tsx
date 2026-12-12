@@ -18,7 +18,7 @@ import { AppBackground, BackButton, BottomSheet } from '../components/home/Scree
 import { PayDetailsSheet } from '../components/home/PayDetailsSheet';
 import { getShot, subscribeShot } from '../shot/iosShot';
 import { iconSlotStyle, poppinsLineHeight, poppinsTextStyle } from '../components/home/poppinsAlign';
-import { AmberBolt, BuildingMark, WhiteBolt } from '../components/home/tabMarks';
+import { AmberBolt, BuildingMark } from '../components/home/tabMarks';
 import { JoinConfirmBody, TravelMark } from '../components/home/ShiftExperience';
 import MaskedViewBase from '@react-native-masked-view/masked-view';
 
@@ -500,7 +500,7 @@ export const HomeMockScreen: React.FC<{
         contentInsetAdjustmentBehavior="never"
         automaticallyAdjustsScrollIndicatorInsets={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#7A2CF5" />}
-        contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 150 }}
+        contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 64 + 56 }}
       >
       <Pressable onPress={() => navigation.navigate('ContractExplainer')} style={styles.info} accessibilityRole="button">
         <View style={styles.infoIcon}>
@@ -833,7 +833,7 @@ const LiveCardView: React.FC<{
           </Pressable>
         </View>
         <View style={styles.instantInline} pointerEvents="none">
-          <View style={iconSlotStyle(12)}><WhiteBolt fontSize={12} /></View>
+          <View style={iconSlotStyle(12)}><AmberBolt fontSize={12} /></View>
           <Tx style={[styles.instantText, poppinsTextStyle(12)]} numberOfLines={1}>
             {instantText ?? `€${pay.instant} instant after shift`}
           </Tx>
@@ -871,7 +871,7 @@ const LiveCardView: React.FC<{
         </View>
         <Pressable onPress={onJump} hitSlop={8} style={styles.jump} accessibilityRole="button">
           <Tx style={[styles.jumpText, poppinsTextStyle(13)]}>Jump in</Tx>
-          <View style={iconSlotStyle(13)}><WhiteBolt fontSize={13} /></View>
+          <View style={iconSlotStyle(13)}><AmberBolt fontSize={13} /></View>
         </Pressable>
       </View>
       </View>
@@ -1038,9 +1038,12 @@ function PaySheet({
             {rows.map((row) => (
               <View key={row.label} style={styles.row}>
                 <View style={{ flex: 1 }}>
-                  <Tx style={[styles.rowLabel, row.kind === 'net' && styles.rowStrong]}>
-                    {row.kind === 'instant' ? `⚡ ${row.label}` : row.label}
-                  </Tx>
+                  <View style={styles.rowLabelLine}>
+                    {row.kind === 'instant' ? <AmberBolt fontSize={13} /> : null}
+                    <Tx style={[styles.rowLabel, row.kind === 'net' && styles.rowStrong, { flex: 1 }]}>
+                      {row.label}
+                    </Tx>
+                  </View>
                   {row.sub ? <Tx style={styles.rowSub}>{row.sub}</Tx> : null}
                 </View>
                 <Tx
@@ -1675,6 +1678,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#EFEBF8',
   },
+  rowLabelLine: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4 },
   rowLabel: { fontFamily: 'Poppins_500Medium', fontSize: 13, color: '#3A3748' },
   rowStrong: { fontFamily: 'Poppins_700Bold', color: '#15131F' },
   rowSub: { fontFamily: 'Poppins_400Regular', fontSize: 10.5, color: '#8A8799', marginTop: 1 },

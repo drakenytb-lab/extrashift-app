@@ -5,6 +5,8 @@ import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton } from './ScreenChrome';
+import { iconSlotStyle, poppinsTextStyle } from './poppinsAlign';
+import { AmberBolt } from './tabMarks';
 import { appleMapsUrl } from '../../data/homeCatalog';
 import { BrandLogo } from './BrandLogo';
 import {
@@ -87,8 +89,10 @@ export function ShiftHero({
           </Pressable>
         </View>
         <View style={styles.heroInstantRow}>
-          <Ionicons name="flash" size={14} color="#fff" />
-          <Tx style={styles.heroInstant} numberOfLines={1}>€{pay.instant} right after the shift</Tx>
+          <View style={iconSlotStyle(14)}>
+            <AmberBolt fontSize={14} />
+          </View>
+          <Tx style={[styles.heroInstant, poppinsTextStyle(14)]} numberOfLines={1}>€{pay.instant} right after the shift</Tx>
         </View>
       </View>
     </View>
@@ -372,7 +376,12 @@ export function JoinConfirmBody({
         </Tx>
       </View>
       <Pressable onPress={onConfirm} style={styles.confirmBtn} accessibilityRole="button">
-        <Tx style={styles.confirmBtnText}>Confirm & sign contract</Tx>
+        <View style={styles.confirmBtnRow}>
+          <Tx style={[styles.confirmBtnText, poppinsTextStyle(16)]}>Jump in</Tx>
+          <View style={iconSlotStyle(16)}>
+            <AmberBolt fontSize={16} />
+          </View>
+        </View>
       </Pressable>
     </View>
   );
@@ -571,6 +580,7 @@ const styles = StyleSheet.create({
   confirmDivider: { width: 1, height: 28, backgroundColor: '#E4D8FF' },
   confirmPlace: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
   confirmPlaceText: { flex: 1, fontFamily: 'Poppins_500Medium', fontSize: 13, lineHeight: 18, color: '#3A3748' },
+  confirmBtnRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   confirmBtn: {
     marginTop: 16,
     backgroundColor: '#7C3AED',

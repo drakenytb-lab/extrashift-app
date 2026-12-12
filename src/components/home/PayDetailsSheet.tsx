@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AmberBolt } from './tabMarks';
 import Svg, { Path } from 'react-native-svg';
 import { BottomSheet } from './ScreenChrome';
 import {
@@ -94,7 +94,7 @@ export function PayDetailsSheet({
             <View key={row.label} style={[styles.row, index === rows.length - 1 && { borderBottomWidth: 0 }]}>
               <View style={{ flex: 1 }}>
                 <View style={styles.labelRow}>
-                  {row.kind === 'instant' ? <Ionicons name="flash" size={13} color="#5B21B6" /> : null}
+                  {row.kind === 'instant' ? <AmberBolt fontSize={13} /> : null}
                   <Tx style={[styles.rowLabel, row.kind === 'net' && styles.rowStrong]}>
                     {row.label}
                   </Tx>

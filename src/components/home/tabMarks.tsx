@@ -1,29 +1,28 @@
 import React from 'react';
 import Svg, { Path, Rect } from 'react-native-svg';
-import { poppinsCapHeight } from './poppinsAlign';
 
-export function AmberBolt({ fontSize }: { fontSize: number }) {
-  const size = poppinsCapHeight(fontSize);
-  return (
-    <Svg width={size} height={size} viewBox="0 0 16 16">
-      <Path d="M9.4 1.1 3.2 8.8h3.8l-.9 6.1 6.6-8.2H8.7L9.4 1.1z" fill="#F5C400" />
-    </Svg>
-  );
+const AMBER = '#F5C400';
+
+/** Visible ink height, about a full cap plus a little (0.85–1.0 × fontSize). */
+function markHeight(fontSize: number): number {
+  return Math.round(fontSize * 0.95);
 }
 
-export function WhiteBolt({ fontSize }: { fontSize: number }) {
-  const size = poppinsCapHeight(fontSize);
+export function AmberBolt({ fontSize }: { fontSize: number }) {
+  const height = markHeight(fontSize);
+  const width = Math.round(height * (9.8 / 14));
   return (
-    <Svg width={size} height={size} viewBox="0 0 16 16">
-      <Path d="M9.4 1.1 3.2 8.8h3.8l-.9 6.1 6.6-8.2H8.7L9.4 1.1z" fill="#FFFFFF" />
+    <Svg width={width} height={height} viewBox="3.1 1 9.8 14">
+      <Path d="M9.4 1.1 3.2 8.8h3.8l-.9 6.1 6.6-8.2H8.7L9.4 1.1z" fill={AMBER} />
     </Svg>
   );
 }
 
 export function BuildingMark({ fontSize }: { fontSize: number }) {
-  const size = poppinsCapHeight(fontSize);
+  const height = markHeight(fontSize);
+  const width = Math.round(height * (13 / 12));
   return (
-    <Svg width={size} height={size} viewBox="0 0 16 16">
+    <Svg width={width} height={height} viewBox="1.5 2.3 13 12">
       <Path d="M1.6 14.2V6.2L8 2.4l6.4 3.8v7.8H1.6z" fill="#5C6E82" />
       <Rect x="3.4" y="7.2" width="2" height="1.7" rx="0.2" fill="#E7EEF5" />
       <Rect x="7" y="7.2" width="2" height="1.7" rx="0.2" fill="#E7EEF5" />
