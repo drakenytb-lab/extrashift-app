@@ -143,6 +143,40 @@ function distanceLabel(km: number): string {
   return `${km.toFixed(1).replace('.', ',')} km`;
 }
 
+const PLACE_FONT = 12.5;
+
+function fittedPlaceSize(text: string, width: number): number {
+  if (width <= 0) return PLACE_FONT;
+  const natural = text.length * PLACE_FONT * 0.62;
+  if (natural <= width) return PLACE_FONT;
+  return Math.max(PLACE_FONT * 0.8, Math.round((width / natural) * PLACE_FONT * 10) / 10);
+}
+
+function PlaceLine({ text }: { text: string }) {
+  const [width, setWidth] = React.useState(0);
+  const size = fittedPlaceSize(text, width);
+  return (
+    <View
+      style={styles.placeText}
+      onLayout={(event) => {
+        const next = Math.round(event.nativeEvent.layout.width);
+        if (next > 0 && next !== width) setWidth(next);
+      }}
+    >
+      <Tx
+        pointerEvents="none"
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}
+        ellipsizeMode="clip"
+        style={[styles.placeLine, { fontSize: size, lineHeight: Math.round(size + 4) }]}
+      >
+        {text}
+      </Tx>
+    </View>
+  );
+}
+
 function fromShift(shift: Shift, language: LanguageCode): LiveCardInput {
   const km = Math.max(shift.distanceKm, 0.4);
   const name = shift.companyName;
@@ -337,17 +371,6 @@ export const HomeMockScreen: React.FC<{
       <AppBackground />
 
       <View style={[styles.header, { paddingTop: topInset }]}>
-        <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
-          <Defs>
-            <RadialGradient id="homeHead" cx="100%" cy="0%" rx="120%" ry="90%">
-              <Stop offset="0" stopColor="#BA94FF" stopOpacity="0.55" />
-              <Stop offset="0.45" stopColor="#E4D8FF" stopOpacity="0.35" />
-              <Stop offset="1" stopColor="#F7F4FC" stopOpacity="1" />
-            </RadialGradient>
-          </Defs>
-          <Rect x="0" y="0" width="100%" height="100%" fill="#F7F4FC" />
-          <Rect x="0" y="0" width="100%" height="100%" fill="url(#homeHead)" />
-        </Svg>
         <View style={styles.toggle}>
           <Pressable style={[styles.seg, tab === 'live' && styles.segOn]} onPress={() => setTab('live')}>
             <View style={styles.segDot} />
@@ -820,15 +843,7 @@ const LiveCardView: React.FC<{
               <Circle cx={12} cy={9.5} r={2.4} stroke="#fff" strokeWidth={1.8} />
             </Svg>
           </View>
-          <Tx
-            pointerEvents="none"
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.78}
-            style={styles.placeLine}
-          >
-            {`${card.company} · ${card.city} · ${distanceLabel(card.distanceKm)}`}
-          </Tx>
+          <PlaceLine text={`${card.company} · ${card.city} · ${distanceLabel(card.distanceKm)}`} />
         </View>
         <Pressable onPress={onJump} hitSlop={8} style={styles.jump} accessibilityRole="button">
           <Tx style={styles.jumpText}>Jump in</Tx>
@@ -868,15 +883,7 @@ function FullTimeCard({
         <Tx pointerEvents="none" style={styles.ftMeta} numberOfLines={2}>{job.contractType}</Tx>
         <View style={styles.bottomRow} pointerEvents="box-none">
           <View style={styles.place} pointerEvents="none">
-            <Tx
-              pointerEvents="none"
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.78}
-              style={styles.placeLine}
-            >
-              {`${job.company} · ${job.city} · ${distanceLabel(job.distanceKm)}`}
-            </Tx>
+            <PlaceLine text={`${job.company} · ${job.city} · ${distanceLabel(job.distanceKm)}`} />
           </View>
           <Pressable onPress={onOpen} hitSlop={8} style={styles.jump} accessibilityRole="button">
             <Tx style={styles.jumpText}>Apply</Tx>
@@ -1053,8 +1060,7 @@ const styles = StyleSheet.create({
     zIndex: 5,
     paddingHorizontal: 20,
     paddingBottom: 10,
-    overflow: 'hidden',
-    backgroundColor: '#F7F4FC',
+    backgroundColor: 'transparent',
   },
   list: { flex: 1 },
   logoLine: {
@@ -1476,9 +1482,8 @@ const styles = StyleSheet.create({
     paddingLeft: 8,
     paddingRight: 8,
   },
+  placeText: { flex: 1, minWidth: 0 },
   placeLine: {
-    flex: 1,
-    minWidth: 0,
     color: '#fff',
     fontFamily: 'Poppins_600SemiBold',
     fontSize: 12.5,
@@ -1501,6 +1506,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 3 },
     marginLeft: 'auto',
+    flexShrink: 0,
     zIndex: 3,
   },
   jumpText: { color: '#fff', fontFamily: 'Poppins_700Bold', fontSize: 13, lineHeight: 16 },
