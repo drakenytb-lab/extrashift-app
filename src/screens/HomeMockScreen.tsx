@@ -280,6 +280,16 @@ export const HomeMockScreen: React.FC<{
     navigation.navigate('HomeShift', { shiftId: card.shiftId || card.id });
   };
 
+  const startJoin = (card: LiveCardInput) => {
+    const shift = shiftFromCard(card);
+    ensureShift(shift);
+    if (!workerReady(state.profile)) {
+      navigation.navigate('JoinOnboarding', { shiftId: shift.id });
+      return;
+    }
+    navigation.navigate('ContractPreview', { shiftId: shift.id });
+  };
+
   const onRefresh = () => {
     setRefreshing(true);
     refreshRemote()
@@ -433,12 +443,7 @@ export const HomeMockScreen: React.FC<{
           pulse={pulse}
           onOpen={() => openShift(card)}
           onInfo={() => setSheet(card)}
-          onContract={() => {
-            ensureShift(shiftFromCard(card));
-            setContractAgreed(false);
-            setContractCard(card);
-          }}
-          onChip={(mode) => Linking.openURL(appleMapsUrl(card.address || `${card.company}, ${card.city}`, mode)).catch(() => {})}
+          onJump={() => startJoin(card)}
         />
       ))}
       {tab === 'asap' && asapCards.length === 0 ? <EmptyBoard onWiden={() => setRadius(100)} /> : null}
@@ -452,12 +457,7 @@ export const HomeMockScreen: React.FC<{
           hoursText={`${card.dateLabel ?? ''} ${card.teamStart}–${card.end}`.trim()}
           onOpen={() => openShift(card)}
           onInfo={() => setSheet(card)}
-          onContract={() => {
-            ensureShift(shiftFromCard(card));
-            setContractAgreed(false);
-            setContractCard(card);
-          }}
-          onChip={(mode) => Linking.openURL(appleMapsUrl(card.address || `${card.company}, ${card.city}`, mode)).catch(() => {})}
+          onJump={() => startJoin(card)}
         />
       ))}
       {tab === 'full' && fullJobs.length === 0 ? <EmptyBoard onWiden={() => setRadius(100)} /> : null}
@@ -488,11 +488,9 @@ export const HomeMockScreen: React.FC<{
           hoursText={`${job.hoursWeek} h/week`}
           netText={`€${job.salaryMonth}`}
           instantText={job.contractType}
-          grossText={`${job.hoursWeek} h / week`}
           onOpen={() => navigation.navigate('FullTimeDetail', { jobId: job.id })}
           onInfo={() => navigation.navigate('ContractExplainer')}
-          onContract={() => navigation.navigate('FullTimeDetail', { jobId: job.id })}
-          onChip={(mode) => Linking.openURL(appleMapsUrl(job.address, mode)).catch(() => {})}
+          onJump={() => navigation.navigate('FullTimeDetail', { jobId: job.id })}
         />
       ))}
 
@@ -641,19 +639,16 @@ const LiveCardView: React.FC<{
   pulse: Animated.Value;
   onOpen: () => void;
   onInfo: () => void;
-  onContract: () => void;
-  onChip: (mode: 'walk' | 'bike' | 'car') => void;
+  onJump: () => void;
   hoursText?: string;
   netText?: string;
   instantText?: string;
-  grossText?: string;
-}> = ({ card, nowMin, nowSec, pulse, onOpen, onInfo, onContract, onChip, hoursText, netText, instantText, grossText }) => {
+}> = ({ card, nowMin, nowSec, pulse, onOpen, onInfo, onJump, hoursText, netText, instantText }) => {
   const pay = computeLivePay(card, nowMin, nowSec);
   const ring = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.8] });
   const ringOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] });
-  const place = [card.company, card.city, card.via ? `via ${card.via}` : null, distanceLabel(card.distanceKm)]
-    .filter(Boolean)
-    .join(' · ');
+  const place = [card.company, card.city, distanceLabel(card.distanceKm)].join(' · ');
+  const travelMins = pay.mode === 'walk' ? card.walkMin : pay.mode === 'bike' ? card.bikeMin : card.carMin;
 
   return (
     <Pressable onPress={onOpen} style={styles.card}>
@@ -667,8 +662,8 @@ const LiveCardView: React.FC<{
       >
       {card.variant === 'postnl' ? (
         <>
-          <Image source={POSTNL_COVER} style={styles.cover} resizeMode="stretch" />
-          <Svg style={styles.cover} width={350} height={250} pointerEvents="none">
+          <Image source={POSTNL_COVER} style={styles.cover} resizeMode="cover" />
+          <Svg style={styles.cover} pointerEvents="none">
             <Defs>
               <RadialGradient id="postnlVig" cx="50%" cy="50%" rx="70%" ry="60%">
                 <Stop offset="0" stopColor="#000000" stopOpacity="0" />
@@ -727,72 +722,59 @@ const LiveCardView: React.FC<{
         )}
       </View>
 
-      <Tx style={styles.role} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.62}>
+      <View style={styles.cardCopy} pointerEvents="box-none">
+      <Tx style={styles.role} numberOfLines={1}>
         {card.title}
       </Tx>
-      <Tx style={styles.net} numberOfLines={1}>{netText ?? `€${pay.net} net`}</Tx>
-      <View style={styles.instantRow}>
-        <Tx style={styles.instantEmoji}>⚡</Tx>
-        <Tx style={styles.instantText} numberOfLines={1}>{instantText ?? `€${pay.instant} instant after shift`}</Tx>
+      <View style={styles.netRow}>
+        <View style={styles.netLeft}>
+          <Tx style={styles.net} numberOfLines={1}>{netText ?? `€${pay.net} net`}</Tx>
+          <Pressable onPress={onInfo} hitSlop={8} style={styles.infoHit} accessibilityLabel="Pay details">
+            <Svg width={16} height={16} viewBox="0 0 16 16">
+              <Circle cx={8} cy={8} r={6.6} stroke="#fff" strokeWidth={1.4} fill="none" />
+              <Path d="M8 7.2v4" stroke="#fff" strokeWidth={1.4} strokeLinecap="round" />
+              <Circle cx={8} cy={4.8} r={0.9} fill="#fff" />
+            </Svg>
+          </Pressable>
+        </View>
+        <Tx style={styles.instantText} numberOfLines={1}>
+          {instantText ?? `⚡ €${pay.instant} instant after shift`}
+        </Tx>
       </View>
-      <View style={styles.grossRow}>
-        <Pressable onPress={onInfo} style={styles.grossLeft} hitSlop={8}>
-          <Tx style={styles.grossText}>{grossText ?? `${formatEuro(pay.gross)} gross`}</Tx>
-          <Svg width={13} height={13} viewBox="0 0 16 16">
-            <Circle cx={8} cy={8} r={6.6} stroke="#fff" strokeWidth={1.5} fill="none" />
-            <Path d="M8 7.3v3.9" stroke="#fff" strokeWidth={1.5} strokeLinecap="round" />
-            <Circle cx={8} cy={4.9} r={0.95} fill="#fff" />
-          </Svg>
-        </Pressable>
+      <View style={styles.arriveWrap}>
         <View style={styles.arrive}>
-          <Tx style={styles.arriveEmoji}>{pay.emoji}</Tx>
+          {pay.mode === 'bike' ? (
+            <View style={styles.bikeDot}>
+              <Tx style={styles.bikeEmoji}>🚲</Tx>
+            </View>
+          ) : (
+            <Tx style={styles.arriveEmoji}>{pay.emoji}</Tx>
+          )}
           <Tx style={styles.arriveText}>
             Arrive at <Tx style={styles.arriveTime}>{formatHM(pay.paidStartMin)}</Tx>
+            {` · ${formatDuration(travelMins)}`}
           </Tx>
         </View>
       </View>
-      <View style={[styles.place, card.variant === 'postnl' && styles.placeWide]}>
-        <Svg width={15} height={15} viewBox="0 0 24 24" fill="none">
-          <Path
-            d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"
-            stroke="#fff"
-            strokeWidth={1.8}
-          />
-          <Circle cx={12} cy={9.5} r={2.5} stroke="#fff" strokeWidth={1.8} />
-        </Svg>
-        <Tx style={[styles.placeText, card.variant === 'postnl' && styles.placeTight]} numberOfLines={1}>
-          {place}
-        </Tx>
-      </View>
-      <View style={styles.footerRow}>
-        <View style={styles.chipsBox} onLayout={() => {}}>
-          <View style={styles.chipsInner}>
-            {card.walkMin <= 120 ? (
-              <TravelChip emoji="🚶" label={formatDuration(card.walkMin)} onPress={() => onChip('walk')} />
-            ) : null}
-            <TravelChip emoji="🚲" label={formatDuration(card.bikeMin)} onPress={() => onChip('bike')} />
-            <TravelChip emoji="🚗" label={formatDuration(card.carMin)} onPress={() => onChip('car')} />
-          </View>
+      <View style={styles.bottomRow}>
+        <View style={styles.place}>
+          <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+            <Path
+              d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"
+              stroke="#fff"
+              strokeWidth={1.8}
+            />
+            <Circle cx={12} cy={9.5} r={2.4} stroke="#fff" strokeWidth={1.8} />
+          </Svg>
+          <Tx style={styles.placeText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82}>
+            {place}
+          </Tx>
         </View>
-        <Pressable onPress={onContract} style={styles.contract}>
-        <Svg width={15} height={15} viewBox="0 0 24 24" fill="none">
-          <Path d="M7 3h7l4 4v14H7z" stroke="#fff" strokeWidth={2} strokeLinejoin="round" />
-          <Path d="M14 3v4h4M10 12h5M10 16h5" stroke="#fff" strokeWidth={2} strokeLinecap="round" />
-        </Svg>
-        <Tx style={styles.contractText} numberOfLines={1}>Contract</Tx>
-      </Pressable>
+        <Pressable onPress={onJump} style={styles.jump} accessibilityRole="button">
+          <Tx style={styles.jumpText}>Jump in ⚡</Tx>
+        </Pressable>
       </View>
-    </Pressable>
-  );
-};
-
-function TravelChip({ emoji, label, onPress }: { emoji: string; label: string; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} style={styles.travelChip} accessibilityRole="button">
-      <Tx style={styles.travelEmoji}>{emoji}</Tx>
-      <Tx style={styles.travelText} numberOfLines={1}>
-        {label}
-      </Tx>
+      </View>
     </Pressable>
   );
 }
@@ -1109,8 +1091,8 @@ const styles = StyleSheet.create({
   infoSub: { fontFamily: 'Poppins_400Regular', fontSize: 12, color: '#8A8799', marginTop: 3 },
   card: {
     marginHorizontal: 20,
-    marginTop: 16,
-    height: 250,
+    marginTop: 11,
+    height: 214,
     borderRadius: 24,
     backgroundColor: 'transparent',
     shadowColor: '#15131F',
@@ -1131,7 +1113,7 @@ const styles = StyleSheet.create({
   },
   cardMc: { backgroundColor: '#C8000A' },
   cardPlain: { backgroundColor: '#5B21B6' },
-  cover: { position: 'absolute', left: 0, top: 0, width: 350, height: 250 },
+  cover: { position: 'absolute', left: 0, top: 0, width: '100%', height: 250 },
   arches: { position: 'absolute', left: 150, top: 64 },
   liveBadge: {
     position: 'absolute',
@@ -1219,27 +1201,35 @@ const styles = StyleSheet.create({
   badgeMc: { backgroundColor: '#DA0F0F' },
   badgePlain: { backgroundColor: '#fff' },
   badgeImg: { width: 38, height: 38 },
+  cardCopy: { flex: 1, paddingBottom: 11 },
   role: {
-    position: 'absolute',
-    top: 64,
-    left: 16,
-    right: 70,
+    marginTop: 52,
+    marginHorizontal: 12,
+    marginRight: 64,
     color: '#fff',
     fontFamily: 'Poppins_700Bold',
     fontSize: 30,
     letterSpacing: -0.8,
-    lineHeight: 36,
+    lineHeight: 34,
     textShadowColor: 'rgba(0,0,0,0.5)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,
   },
+  netRow: {
+    marginTop: 6,
+    marginHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  netLeft: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
+  infoHit: { marginLeft: 6, width: 16, height: 16, alignItems: 'center', justifyContent: 'center' },
   net: {
-    position: 'absolute',
-    top: 102,
-    left: 16,
     color: '#fff',
     fontFamily: 'Poppins_700Bold',
     fontSize: 26,
+    lineHeight: 30,
     letterSpacing: -0.7,
     textShadowColor: 'rgba(0,0,0,0.5)',
     textShadowOffset: { width: 0, height: 1 },
@@ -1257,6 +1247,8 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontFamily: 'Poppins_700Bold',
     fontSize: 12,
+    flexShrink: 1,
+    textAlign: 'right',
     textShadowColor: 'rgba(0,0,0,0.5)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,
@@ -1281,17 +1273,28 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,
   },
+  arriveWrap: { marginTop: 10, marginHorizontal: 12, alignItems: 'flex-end' },
   arrive: {
-    height: 24,
-    borderRadius: 12,
+    height: 26,
+    borderRadius: 13,
     backgroundColor: 'rgba(21,19,31,0.62)',
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: 9,
+    paddingLeft: 8,
     paddingRight: 10,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.32)',
   },
+  bikeDot: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 4,
+  },
+  bikeEmoji: { fontSize: 11, lineHeight: 14 },
   arriveEmoji: { fontSize: 14, marginRight: 3 },
   arriveText: {
     color: '#fff',
@@ -1310,28 +1313,45 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,
   },
+  bottomRow: {
+    marginTop: 'auto',
+    marginHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   place: {
-    position: 'absolute',
-    top: 164,
-    left: 16,
+    flex: 1,
     height: 26,
-    borderRadius: 14,
-    borderWidth: 1.2,
+    borderRadius: 13,
+    borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.45)',
     backgroundColor: 'rgba(255,255,255,0.2)',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingLeft: 9,
-    paddingRight: 12,
-    maxWidth: '92%',
+    gap: 5,
+    paddingLeft: 8,
+    paddingRight: 8,
   },
+  jump: {
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: '#7C3AED',
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#15131F',
+    shadowOpacity: 0.28,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+  },
+  jumpText: { color: '#fff', fontFamily: 'Poppins_700Bold', fontSize: 13, lineHeight: 16 },
   placeWide: { width: 322, paddingRight: 6, letterSpacing: -0.25 },
   placeText: {
     color: '#fff',
     fontFamily: 'Poppins_600SemiBold',
-    fontSize: 13,
-    flexShrink: 1,
+    fontSize: 12.5,
+    flex: 1,
     textShadowColor: 'rgba(0,0,0,0.5)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,

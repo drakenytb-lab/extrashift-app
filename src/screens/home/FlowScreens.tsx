@@ -368,7 +368,7 @@ export const ContractPreviewScreen: React.FC = () => {
 export const JoinOnboardingScreen: React.FC = () => {
   const navigation = useNavigation<Nav>();
   const route = useRoute<RouteProp<RootStackParamList, 'JoinOnboarding'>>();
-  const { state, updateProfile, joinShiftNow } = useApp();
+  const { state, updateProfile } = useApp();
   const shift = useShift(route.params.shiftId);
   const [name, setName] = useState(state.profile.fullName);
   const [phone, setPhone] = useState(state.profile.phone);
@@ -394,9 +394,7 @@ export const JoinOnboardingScreen: React.FC = () => {
       navigation.goBack();
       return;
     }
-    const applicationId = joinShiftNow(shift);
-    if (!applicationId) return;
-    navigation.navigate('YoureIn', { shiftId: shift.id, applicationId });
+    navigation.navigate('ContractPreview', { shiftId: shift.id });
   };
 
   return (
