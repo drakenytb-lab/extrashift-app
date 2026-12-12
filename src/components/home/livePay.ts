@@ -291,7 +291,7 @@ const DEMO_BASE: LiveCardInput[] = [
     netRatio: 80 / 93.87,
     teamStart: '13:30',
     end: '22:30',
-    address: 'PostNL Sorteercentrum, Keltenweg 1, Tilburg',
+    address: 'PostNL Sorteercentrum, Ledeboerstraat 82, Tilburg',
     requirements: ['18+ Years', 'S3 Safety Shoes'],
     walkMin: 105,
     bikeMin: 28,

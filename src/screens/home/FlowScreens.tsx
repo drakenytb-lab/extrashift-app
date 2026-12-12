@@ -41,6 +41,7 @@ import {
   formatEuro,
   formatEuroGroup,
   formatHM,
+  parseHM,
   type LiveCardInput,
 } from '../../components/home/livePay';
 import type { RootStackParamList } from '../../navigation/types';
@@ -98,6 +99,49 @@ function Primary({ label, onPress, disabled }: { label: string; onPress: () => v
       <Tx style={styles.primaryText}>{label}</Tx>
     </Pressable>
   );
+}
+
+function Secondary({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={styles.secondary} accessibilityRole="button">
+      <Tx style={styles.secondaryText}>{label}</Tx>
+    </Pressable>
+  );
+}
+
+/** Amsterdam wall-clock time today, as a UTC timestamp. */
+function amsterdamWallMs(totalMin: number, base = new Date()): number {
+  const clock = ((Math.floor(totalMin) % 1440) + 1440) % 1440;
+  const hours = Math.floor(clock / 60);
+  const minutes = clock % 60;
+  const day = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Amsterdam',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(base);
+  const num = (type: string) => Number(day.find((part) => part.type === type)?.value);
+  const guess = Date.UTC(num('year'), num('month') - 1, num('day'), hours, minutes, 0);
+  const shown = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Amsterdam',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(guess));
+  const sn = (type: string) => Number(shown.find((part) => part.type === type)?.value);
+  const asShown = Date.UTC(sn('year'), sn('month') - 1, sn('day'), sn('hour'), sn('minute'), sn('second'));
+  return guess - (asShown - guess);
+}
+
+function workedLabel(mins: number): string {
+  const whole = Math.max(0, Math.round(mins));
+  const h = Math.floor(whole / 60);
+  const m = whole % 60;
+  return `${h}h ${String(m).padStart(2, '0')}m`;
 }
 
 function cardFromShift(shift: Shift, language: 'en' | 'nl' | 'ro' | 'hu' | 'pl'): LiveCardInput {
@@ -677,25 +721,37 @@ export const ActiveShiftScreen: React.FC = () => {
   const navigation = useNavigation<Nav>();
   const route = useRoute<RouteProp<RootStackParamList, 'ActiveShift'>>();
   const { state, checkOutShift, demoApproveHours } = useApp();
-  const app = state.applications.find((item) => item.id === route.params.applicationId);
   const shift = useShift(route.params.shiftId);
   const card = useMemo(() => (shift ? cardFromShift(shift, state.language) : null), [shift, state.language]);
   const quote = useLiveQuote(card);
   const [now, setNow] = useState(Date.now());
   const [rating, setRating] = useState(5);
   const [done, setDone] = useState(false);
+  const [onBreak, setOnBreak] = useState(false);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
-  const start = app?.checkedInAt ? new Date(app.checkedInAt).getTime() : now;
-  const elapsed = Math.max(0, Math.floor((now - start) / 1000));
-  const hh = String(Math.floor(elapsed / 3600)).padStart(2, '0');
-  const mm = String(Math.floor((elapsed % 3600) / 60)).padStart(2, '0');
-  const ss = String(elapsed % 60).padStart(2, '0');
+  const startMin = parseHM(card?.teamStart || shift?.startTime || '09:00');
+  let endMin = parseHM(card?.end || shift?.endTime || '17:00');
+  if (endMin <= startMin) endMin += 1440;
+  const breakMin = shift?.breakMinutes ?? card?.breakMin ?? 0;
+  let startedAt = amsterdamWallMs(startMin, new Date(now));
+  const windowMs = (endMin - startMin) * 60_000;
+  const yesterday = startedAt - 86_400_000;
+  if (now < startedAt && now >= yesterday && now < yesterday + windowMs) startedAt = yesterday;
+  const elapsed = Math.max(0, Math.floor((now - startedAt) / 1000));
+  const totalSec = Math.max(60, (endMin - startMin) * 60);
+  const progress = Math.min(1, elapsed / totalSec);
+  const eh = Math.floor(elapsed / 3600);
+  const em = Math.floor((elapsed % 3600) / 60);
+  const es = elapsed % 60;
+  const clockLabel = `${eh}h ${String(em).padStart(2, '0')}m`;
+  const hourlyNet = quote && quote.hours > 0 ? quote.net / quote.hours : (shift?.hourlyRate ?? 15) * 0.85;
+  const earned = Math.min(quote?.net ?? hourlyNet * 12, Math.max(0, hourlyNet * (elapsed / 3600)));
+  const workedMin = Math.max(0, endMin - startMin - breakMin);
   const finish = () => {
-    const worked = Math.max(15, Math.round(elapsed / 60));
-    checkOutShift(route.params.applicationId, worked, shift?.breakMinutes ?? 0, rating);
+    checkOutShift(route.params.applicationId, workedMin, breakMin, rating);
     demoApproveHours(route.params.applicationId);
     pushNotice({
       id: `pay-${route.params.applicationId}`,
@@ -707,42 +763,68 @@ export const ActiveShiftScreen: React.FC = () => {
     }).catch(() => {});
     setDone(true);
   };
-  const plannedNet = quote?.net ?? 0;
-  const earned = Math.min(plannedNet, Math.max(0, Math.round((elapsed / 3600) * (shift?.hourlyRate ?? 15) * 0.85)));
-  const progress = quote && quote.hours > 0 ? Math.min(1, (elapsed / 3600) / quote.hours) : 0;
+  const endsAt = formatHM(quote?.endMin ?? endMin);
   return (
     <Shell
       title={done ? 'Shift summary' : 'On shift'}
-      footer={done ? <Primary label="Open Money" onPress={() => navigation.navigate('MainTabs', { screen: 'Money' })} /> : <Primary label="Check out" onPress={finish} />}
-    >
-      <View style={styles.timerCard}>
-        <Tx style={styles.timer}>{hh}:{mm}:{ss}</Tx>
-        <Tx style={styles.timerSub} numberOfLines={1}>{shift?.title.en} · {shift?.companyName}</Tx>
-      </View>
-      {done ? (
-        <View style={styles.card}>
-          <Tx style={styles.cardTitle}>Checked out</Tx>
-          <Tx style={styles.body}>Time on site {hh}:{mm}:{ss}. This is the pay for the shift.</Tx>
-          <Tx style={styles.payLine}>€{plannedNet} net</Tx>
-          <Tx style={styles.body}>€{quote?.instant ?? 0} is on the way to your IBAN. €{quote?.rest ?? 0} follows with payroll.</Tx>
-          <Tx style={styles.cardTitle}>Rate the shift</Tx>
-          <View style={styles.rateRow}>
-            {[1, 2, 3, 4, 5].map((value) => (
-              <Pressable key={value} onPress={() => setRating(value)} style={[styles.rate, rating === value && styles.rateOn]}>
-                <Tx style={[styles.rateText, rating === value && styles.rateTextOn]}>{value}</Tx>
-              </Pressable>
-            ))}
-          </View>
-        </View>
+      footer={done ? (
+        <Primary label="Open Money" onPress={() => navigation.navigate('MainTabs', { screen: 'Money' })} />
       ) : (
-        <View style={styles.card}>
-          <Tx style={styles.meta}>Earned so far</Tx>
-          <Tx style={styles.payLine}>€{earned}</Tx>
-          <View style={styles.track}>
-            <View style={[styles.trackFill, { width: `${Math.round(progress * 100)}%` }]} />
-          </View>
-          <Tx style={styles.body}>Ends at {quote ? formatHM(quote.endMin) : shift?.endTime}. Break {shift?.breakMinutes ?? 30} min, set by {shift?.companyName}.</Tx>
+        <View>
+          {breakMin > 0 ? (
+            <Secondary label={onBreak ? 'End break' : 'Take break'} onPress={() => setOnBreak((value) => !value)} />
+          ) : null}
+          <Primary label="Check out" onPress={finish} />
         </View>
+      )}
+    >
+      {done ? (
+        <>
+          <View style={styles.successWrap}>
+            <View style={styles.successOrb}>
+              <Ionicons name="checkmark" size={52} color="#fff" />
+            </View>
+            <Tx style={styles.successTitle}>Checked out</Tx>
+          </View>
+          <View style={styles.card}>
+            <Tx style={styles.meta}>Hours worked</Tx>
+            <Tx style={styles.sumHours}>{workedLabel(workedMin)}</Tx>
+            <Tx style={styles.body}>
+              {formatHM(startMin)}–{formatHM(endMin)}{breakMin > 0 ? ` minus ${breakMin} min break` : ''}
+            </Tx>
+            <View style={styles.sumRule} />
+            <Tx style={styles.sumNet}>€{quote?.net ?? 0} net</Tx>
+            <Tx style={styles.body}>€{quote?.instant ?? 0} sent to your IBAN now</Tx>
+            <Tx style={styles.body}>€{quote?.rest ?? 0} with payroll</Tx>
+          </View>
+          <View style={styles.card}>
+            <Tx style={styles.cardTitle}>Rate the shift</Tx>
+            <View style={styles.rateRow}>
+              {[1, 2, 3, 4, 5].map((value) => (
+                <Pressable key={value} onPress={() => setRating(value)} style={[styles.rate, rating === value && styles.rateOn]}>
+                  <Tx style={[styles.rateText, rating === value && styles.rateTextOn]}>{value}</Tx>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        </>
+      ) : (
+        <>
+          <View style={styles.timerCard}>
+            <Tx style={styles.timer}>{clockLabel}</Tx>
+            <Tx style={styles.timerSec}>{String(es).padStart(2, '0')}s</Tx>
+            <Tx style={styles.timerSub} numberOfLines={1}>{shift?.title.en} · {shift?.companyName}</Tx>
+          </View>
+          <View style={styles.card}>
+            <Tx style={styles.meta}>Earned so far</Tx>
+            <Tx style={styles.payLine}>{formatEuro(earned)}</Tx>
+            <View style={styles.track}>
+              <View style={[styles.trackFill, { width: `${Math.round(progress * 1000) / 10}%` }]} />
+            </View>
+            <Tx style={styles.body}>Ends at {endsAt}. Break {breakMin} min, set by {shift?.companyName}.</Tx>
+            {onBreak ? <Tx style={styles.breakNote}>On break · {breakMin} min</Tx> : null}
+          </View>
+        </>
       )}
     </Shell>
   );
@@ -821,7 +903,32 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   timer: { fontFamily: 'Poppins_700Bold', fontSize: 44, color: '#fff', letterSpacing: -1 },
+  timerSec: { marginTop: 2, fontFamily: 'Poppins_600SemiBold', fontSize: 14, color: 'rgba(255,255,255,0.7)' },
   timerSub: { marginTop: 4, fontFamily: 'Poppins_500Medium', fontSize: 13, color: 'rgba(255,255,255,0.78)' },
+  secondary: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: '#7C3AED',
+    marginBottom: 8,
+  },
+  secondaryText: { color: '#7C3AED', fontFamily: 'Poppins_700Bold', fontSize: 16 },
+  successWrap: { alignItems: 'center', marginTop: 8 },
+  successOrb: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    backgroundColor: '#7C3AED',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sumHours: { fontFamily: 'Poppins_700Bold', fontSize: 32, letterSpacing: -0.6, color: '#15131F' },
+  sumNet: { marginTop: 4, fontFamily: 'Poppins_700Bold', fontSize: 22, color: '#7C3AED' },
+  sumRule: { height: 1, backgroundColor: '#EFEBF8', marginVertical: 12 },
+  breakNote: { marginTop: 8, fontFamily: 'Poppins_600SemiBold', fontSize: 14, color: '#7C3AED' },
   rateRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
   rate: {
     flex: 1,

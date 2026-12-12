@@ -154,7 +154,7 @@ export const FULL_TIME_JOBS: FullTimeJob[] = [
     company: 'PostNL',
     agency: 'Tempo-Team',
     city: 'Tilburg',
-    address: 'PostNL Sorteercentrum, Keltenweg 1, Tilburg',
+    address: 'PostNL Sorteercentrum, Ledeboerstraat 82, Tilburg',
     salaryMonth: 2650,
     contractType: 'Agency → permanent after 7 months',
     hoursWeek: 38,

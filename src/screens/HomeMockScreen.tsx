@@ -62,6 +62,7 @@ import {
   startsInLabel,
   type LiveCardInput,
 } from '../components/home/livePay';
+import { BrandLogo, BrandWatermark } from '../components/home/BrandLogo';
 import { companyBrand } from '../components/home/companyBrand';
 
 const ES_LOGO = require('../../assets/es-logo.png');
@@ -695,6 +696,8 @@ const LiveCardView: React.FC<{
             fill="rgba(255,199,44,0.55)"
           />
         </Svg>
+      ) : tone === 'asap' ? (
+        <BrandWatermark name={card.company} />
       ) : null}
 
       {tone === 'asap' ? (
@@ -729,7 +732,7 @@ const LiveCardView: React.FC<{
             />
           </Svg>
         ) : (
-          <Monogram name={card.company} />
+          <BrandLogo name={card.company} size={36} />
         )}
       </View>
 
@@ -811,15 +814,6 @@ const LiveCardView: React.FC<{
   );
 }
 
-function Monogram({ name, onLight }: { name: string; onLight?: boolean }) {
-  const brand = companyBrand(name);
-  return (
-    <View style={[styles.monogram, { backgroundColor: onLight ? '#fff' : brand.color }]}>
-      <Tx style={[styles.monogramText, { color: onLight ? brand.color : brand.ink }]}>{brand.initials}</Tx>
-    </View>
-  );
-}
-
 function FullTimeCard({
   job,
   onOpen,
@@ -829,13 +823,16 @@ function FullTimeCard({
 }) {
   const brand = companyBrand(job.company);
   return (
-    <View style={[styles.ftCard, { backgroundColor: brand.color }]}>
+    <View style={styles.ftCard}>
+      <View style={[styles.ftFill, { backgroundColor: brand.color }]} pointerEvents="none">
+        <BrandWatermark name={job.company} />
+      </View>
       <Pressable onPress={onOpen} style={styles.cardHit} accessibilityRole="button" accessibilityLabel={job.title} />
       <View style={styles.ftBadge} pointerEvents="none">
         <Tx style={styles.ftBadgeText} numberOfLines={1}>🏢 Full-time · {job.city}</Tx>
       </View>
-      <View pointerEvents="none" style={styles.ftBadgeMark}>
-        <Monogram name={job.company} onLight />
+      <View pointerEvents="none" style={[styles.badge, /mcdonald/i.test(job.company) && styles.badgeMc]}>
+        <BrandLogo name={job.company} size={36} />
       </View>
       <View style={styles.ftCopy} pointerEvents="box-none">
         <Tx pointerEvents="none" style={styles.ftTitle} numberOfLines={2}>{job.title}</Tx>
@@ -1200,6 +1197,19 @@ const styles = StyleSheet.create({
     height: 214,
     marginTop: 11,
     marginHorizontal: 20,
+    borderRadius: 22,
+    shadowColor: '#15131F',
+    shadowOpacity: 0.16,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 6,
+  },
+  ftFill: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
     borderRadius: 22,
     overflow: 'hidden',
   },

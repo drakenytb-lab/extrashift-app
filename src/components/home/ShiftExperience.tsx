@@ -6,7 +6,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton } from './ScreenChrome';
 import { appleMapsUrl } from '../../data/homeCatalog';
-import { companyBrand } from './companyBrand';
+import { BrandLogo } from './BrandLogo';
 import {
   formatDuration,
   formatHM,
@@ -23,9 +23,8 @@ function Tx(props: React.ComponentProps<typeof Text>) {
 }
 
 export function CompanyBadge({ variant, company, size = 44 }: { variant: LiveCardInput['variant']; company?: string; size?: number }) {
-  const brand = companyBrand(company || '');
   return (
-    <View style={[styles.badge, { width: size, height: size, borderRadius: size * 0.28 }, variant === 'plain' && { backgroundColor: brand.color, borderColor: brand.color }]}>
+    <View style={[styles.badge, { width: size, height: size, borderRadius: size * 0.28 }, variant === 'plain' && { backgroundColor: '#fff', borderColor: '#fff' }]}>
       {variant === 'postnl' ? (
         <Image source={POSTNL_LOGO} style={{ width: size * 0.78, height: size * 0.78 }} resizeMode="contain" />
       ) : variant === 'mcdonalds' ? (
@@ -36,7 +35,7 @@ export function CompanyBadge({ variant, company, size = 44 }: { variant: LiveCar
           />
         </Svg>
       ) : (
-        <Tx style={[styles.badgeInitials, { color: brand.ink }]}>{brand.initials}</Tx>
+        <BrandLogo name={company || ''} size={size * 0.78} />
       )}
     </View>
   );
@@ -106,25 +105,44 @@ export function InfoRow({ icon, label, value }: { icon: keyof typeof Ionicons.gl
   );
 }
 
+/** House numbers from OpenStreetMap. Keltenweg is not a Tilburg street; the PostNL depot is Ledeboerstraat 82. */
+const PLACES: Array<{ test: RegExp; lat: number; lon: number }> = [
+  { test: /ledeboer|keltenweg|sorteer/, lat: 51.583732, lon: 5.0440725 },
+  { test: /heuvelring\s*118/, lat: 51.5579789, lon: 5.0907639 },
+  { test: /heuvelring\s*49/, lat: 51.5586737, lon: 5.0904246 },
+  { test: /piusplein|heuvelring|mcdonald/, lat: 51.5558334, lon: 5.09073 },
+  { test: /hermes/, lat: 51.5911247, lon: 5.0126761 },
+  { test: /asteria/, lat: 51.6048682, lon: 4.9890358 },
+  { test: /de run|veldhoven/, lat: 51.3897313, lon: 5.3793654 },
+  { test: /coolsingel/, lat: 51.9216028, lon: 4.4796928 },
+  { test: /spoorlaan/, lat: 51.559618, lon: 5.0880457 },
+  { test: /zevenheuvelen/, lat: 51.5839876, lon: 5.0658656 },
+  { test: /bloemenlaan/, lat: 51.5430745, lon: 5.1117922 },
+  { test: /kraaivenstraat/, lat: 51.5787212, lon: 5.0640821 },
+  { test: /achtseweg/, lat: 51.4716775, lon: 5.4191596 },
+  { test: /high tech/, lat: 51.4140028, lon: 5.4588043 },
+  { test: /stationshal|utrecht/, lat: 52.089378, lon: 5.1108303 },
+  { test: /zinkerweg|waalwijk/, lat: 51.6925379, lon: 5.0488178 },
+  { test: /eindhoven/, lat: 51.4416, lon: 5.4697 },
+  { test: /rotterdam/, lat: 51.9225, lon: 4.47917 },
+  { test: /tilburg/, lat: 51.5555, lon: 5.0913 },
+];
+
 function geocode(address: string): { lat: number; lon: number } {
   const text = address.toLowerCase();
-  if (text.includes('keltenweg') || text.includes('sorteer')) return { lat: 51.5895, lon: 5.0612 };
-  if (text.includes('heuvelring') || text.includes("mcdonald")) return { lat: 51.5556, lon: 5.0913 };
-  if (text.includes('asteriastraat') || text.includes('vossenberg')) return { lat: 51.592, lon: 5.055 };
-  if (text.includes('hermesstraat')) return { lat: 51.568, lon: 5.078 };
-  if (text.includes('de run') || text.includes('veldhoven')) return { lat: 51.412, lon: 5.391 };
-  if (text.includes('eindhoven')) return { lat: 51.441, lon: 5.47 };
-  if (text.includes('rotterdam') || text.includes('coolsingel')) return { lat: 51.922, lon: 4.479 };
-  if (text.includes('tilburg')) return { lat: 51.555, lon: 5.091 };
-  return { lat: 51.555, lon: 5.091 };
+  const hit = PLACES.find((place) => place.test.test(text));
+  return hit ? { lat: hit.lat, lon: hit.lon } : { lat: 51.5555, lon: 5.0913 };
 }
 
-function tileOf(lat: number, lon: number, zoom: number) {
-  const n = 2 ** zoom;
-  const xf = ((lon + 180) / 360) * n;
+const TILE = 256;
+const MAP_ZOOM = 17;
+
+function worldPixel(lat: number, lon: number): { x: number; y: number } {
+  const n = 2 ** MAP_ZOOM;
+  const x = ((lon + 180) / 360) * n * TILE;
   const rad = (lat * Math.PI) / 180;
-  const yf = ((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n;
-  return { x: Math.floor(xf), y: Math.floor(yf), fx: xf - Math.floor(xf), fy: yf - Math.floor(yf) };
+  const y = ((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n * TILE;
+  return { x, y };
 }
 
 function IllustratedMap() {
@@ -151,23 +169,40 @@ function IllustratedMap() {
 export function MapThumb({ address }: { address: string }) {
   const open = () => Linking.openURL(appleMapsUrl(address, 'car')).catch(() => {});
   const [failed, setFailed] = React.useState(false);
+  const [box, setBox] = React.useState({ w: 340, h: 120 });
   const geo = geocode(address);
-  const zoom = 15;
-  const tile = tileOf(geo.lat, geo.lon, zoom);
-  const uri = `https://tile.openstreetmap.org/${zoom}/${tile.x}/${tile.y}.png`;
+  const origin = worldPixel(geo.lat, geo.lon);
+  const left = origin.x - box.w / 2;
+  const top = origin.y - box.h / 2;
+  const x0 = Math.floor(left / TILE);
+  const y0 = Math.floor(top / TILE);
+  const x1 = Math.floor((left + box.w - 1) / TILE);
+  const y1 = Math.floor((top + box.h - 1) / TILE);
+  const tiles: Array<{ x: number; y: number; left: number; top: number }> = [];
+  for (let x = x0; x <= x1; x += 1) {
+    for (let y = y0; y <= y1; y += 1) {
+      tiles.push({ x, y, left: x * TILE - left, top: y * TILE - top });
+    }
+  }
   return (
     <Pressable onPress={open} style={styles.map} accessibilityRole="button" accessibilityLabel="Open directions">
-      <View style={styles.mapCanvas}>
-        {failed ? <IllustratedMap /> : (
+      <View
+        style={styles.mapCanvas}
+        onLayout={(event) => {
+          const w = Math.round(event.nativeEvent.layout.width);
+          const h = Math.round(event.nativeEvent.layout.height);
+          if (w > 0 && h > 0 && (w !== box.w || h !== box.h)) setBox({ w, h });
+        }}
+      >
+        {failed ? <IllustratedMap /> : tiles.map((tile) => (
           <Image
-            source={{ uri }}
-            style={styles.mapImage}
+            key={`${tile.x}-${tile.y}`}
+            source={{ uri: `https://tile.openstreetmap.org/${MAP_ZOOM}/${tile.x}/${tile.y}.png` }}
+            style={[styles.mapTile, { left: tile.left, top: tile.top }]}
             onError={() => setFailed(true)}
           />
-        )}
-        {failed ? null : (
-          <View style={[styles.mapPin, { left: `${tile.fx * 100}%`, top: `${tile.fy * 100}%` }]} />
-        )}
+        ))}
+        {failed ? null : <View style={styles.mapPin} />}
       </View>
       <View style={styles.mapCaption}>
         <Ionicons name="location" size={16} color="#7C3AED" />
@@ -396,18 +431,21 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#EFEBF8',
   },
-  mapCanvas: { height: 120, backgroundColor: '#E7F0E4' },
-  mapImage: { width: '100%', height: 120 },
+  mapCanvas: { height: 120, backgroundColor: '#E7F0E4', overflow: 'hidden' },
+  mapTile: { position: 'absolute', width: 256, height: 256 },
   mapPin: {
     position: 'absolute',
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    marginLeft: -8,
-    marginTop: -8,
+    left: '50%',
+    top: '50%',
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    marginLeft: -9,
+    marginTop: -9,
     backgroundColor: '#7C3AED',
-    borderWidth: 2,
+    borderWidth: 3,
     borderColor: '#fff',
+    zIndex: 2,
   },
   mapCaption: {
     flexDirection: 'row',
