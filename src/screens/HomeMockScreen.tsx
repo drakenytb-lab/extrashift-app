@@ -13,7 +13,7 @@ import {
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { AppBackground, BottomSheet } from '../components/home/ScreenChrome';
+import { AppBackground, BackButton, BottomSheet } from '../components/home/ScreenChrome';
 import { PayDetailsSheet } from '../components/home/PayDetailsSheet';
 import { JoinConfirmBody } from '../components/home/ShiftExperience';
 import MaskedViewBase from '@react-native-masked-view/masked-view';
@@ -53,10 +53,16 @@ import {
   endsInLabel,
   formatDuration,
   formatEuro,
+  formatEuroGroup,
   formatHM,
   formatHoursLabel,
+  parseHM,
+  quoteFor,
+  shortRole,
+  startsInLabel,
   type LiveCardInput,
 } from '../components/home/livePay';
+import { companyBrand } from '../components/home/companyBrand';
 
 const ES_LOGO = require('../../assets/es-logo.png');
 const POSTNL_COVER = require('../../assets/postnl-cover-hd.png');
@@ -157,9 +163,9 @@ export const HomeInboxScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   return (
     <View style={styles.inbox}>
-      <Pressable onPress={() => navigation.goBack()} style={styles.inboxBack} accessibilityRole="button">
-        <Tx style={styles.inboxBackText}>Back</Tx>
-      </Pressable>
+      <View style={styles.inboxBack}>
+        <BackButton onPress={() => navigation.goBack()} />
+      </View>
       <Tx style={styles.inboxTitle}>No messages yet</Tx>
     </View>
   );
@@ -377,7 +383,7 @@ export const HomeMockScreen: React.FC<{
         contentInsetAdjustmentBehavior="never"
         automaticallyAdjustsScrollIndicatorInsets={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#7A2CF5" />}
-        contentContainerStyle={{ paddingTop: headerHeight, paddingBottom: 150 }}
+        contentContainerStyle={{ paddingTop: headerHeight, paddingBottom: insets.bottom + 150 }}
       >
       <View style={styles.toggle}>
         <Pressable style={[styles.seg, tab === 'live' && styles.segOn]} onPress={() => setTab('live')}>
@@ -472,6 +478,7 @@ export const HomeMockScreen: React.FC<{
           nowMin={nowMin}
           nowSec={nowSec}
           pulse={pulse}
+          tone="asap"
           onOpen={() => openShift(card)}
           onInfo={() => setSheet(card)}
           onJump={() => startJoin(card)}
@@ -479,34 +486,10 @@ export const HomeMockScreen: React.FC<{
       ))}
       {tab === 'full' && fullJobs.length === 0 ? <EmptyBoard onWiden={() => setRadius(100)} /> : null}
       {tab === 'full' && fullJobs.map((job) => (
-        <LiveCardView
+        <FullTimeCard
           key={job.id}
-          card={{
-            id: job.id,
-            title: job.title,
-            company: job.company,
-            city: job.city,
-            address: job.address,
-            distanceKm: job.distanceKm,
-            rate: 14.99,
-            netRatio: 0.85,
-            teamStart: '09:00',
-            end: '17:30',
-            walkMin: 40,
-            bikeMin: 18,
-            carMin: 12,
-            breakMin: 30,
-            eor: job.agency,
-            variant: job.variant,
-          }}
-          nowMin={nowMin}
-          nowSec={nowSec}
-          pulse={pulse}
-          netText={`€${job.salaryMonth}`}
-          instantText={job.contractType}
+          job={job}
           onOpen={() => navigation.navigate('FullTimeDetail', { jobId: job.id })}
-          onInfo={() => navigation.navigate('ContractExplainer')}
-          onJump={() => navigation.navigate('Messages')}
         />
       ))}
 
@@ -662,8 +645,9 @@ const LiveCardView: React.FC<{
   onJump: () => void;
   netText?: string;
   instantText?: string;
-}> = ({ card, nowMin, nowSec, pulse, onOpen, onInfo, onJump, netText, instantText }) => {
-  const pay = computeLivePay(card, nowMin, nowSec);
+  tone?: 'live' | 'asap';
+}> = ({ card, nowMin, nowSec, pulse, onOpen, onInfo, onJump, netText, instantText, tone = 'live' }) => {
+  const pay = tone === 'asap' ? quoteFor(card, nowMin, nowSec) : computeLivePay(card, nowMin, nowSec);
   const ring = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.8] });
   const ringOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] });
   const travelMins = pay.mode === 'walk' ? card.walkMin : pay.mode === 'bike' ? card.bikeMin : card.carMin;
@@ -680,7 +664,7 @@ const LiveCardView: React.FC<{
         style={[
           styles.cardFill,
           card.variant === 'mcdonalds' && styles.cardMc,
-          card.variant === 'plain' && styles.cardPlain,
+          card.variant === 'plain' && { backgroundColor: companyBrand(card.company).color },
         ]}
         pointerEvents="none"
       >
@@ -713,6 +697,11 @@ const LiveCardView: React.FC<{
         </Svg>
       ) : null}
 
+      {tone === 'asap' ? (
+        <View style={[styles.liveBadge, styles.asapBadge]}>
+          <Tx style={styles.asapBadgeText} numberOfLines={1}>⚡ {startsInLabel(card, nowMin)}</Tx>
+        </View>
+      ) : (
       <View style={styles.liveBadge}>
         <View style={styles.liveDotWrap}>
           <Animated.View style={[styles.liveHalo, { opacity: ringOpacity, transform: [{ scale: ring }] }]} />
@@ -722,6 +711,7 @@ const LiveCardView: React.FC<{
           {netText ? 'JOB' : 'LIVE'} · {netText ? card.city : endsInLabel(pay.remainMin)} <Tx style={styles.emojiSm}>🤑</Tx>
         </Tx>
       </View>
+      )}
 
       <View style={styles.progressTrack}>
         <View style={[styles.progressFill, { width: `${Math.round(pay.progress * 1000) / 10}%` }]} />
@@ -731,19 +721,27 @@ const LiveCardView: React.FC<{
       <View pointerEvents="none" style={[styles.badge, card.variant === 'mcdonalds' && styles.badgeMc, card.variant === 'plain' && styles.badgePlain]}>
         {card.variant === 'postnl' ? (
           <Image source={POSTNL_LOGO} style={styles.badgeImg} resizeMode="contain" />
-        ) : (
+        ) : card.variant === 'mcdonalds' ? (
           <Svg width={42} height={42} viewBox="0 0 42 42">
             <Path
               d="M6 36C6 18 9 7 15 7c3 0 4.5 6 6 13 1.5-7 3-13 6-13 6 0 9 11 9 29h-5c0-13-1.5-20-3.2-20-1.2 0-2.3 6-2.8 20h-6c-.5-14-1.6-20-2.8-20C11.5 16 10 23 10 36z"
               fill="#FFC72C"
             />
           </Svg>
+        ) : (
+          <Monogram name={card.company} />
         )}
       </View>
 
       <View style={styles.cardCopy} pointerEvents="box-none">
-      <Tx pointerEvents="none" style={styles.role} numberOfLines={1}>
-        {card.title}
+      <Tx
+        pointerEvents="none"
+        style={styles.role}
+        numberOfLines={tone === 'asap' ? 2 : 1}
+        adjustsFontSizeToFit={tone === 'asap'}
+        minimumFontScale={0.85}
+      >
+        {tone === 'asap' ? shortRole(card.title, card.company) : card.title}
       </Tx>
       <View style={styles.netRow} pointerEvents="box-none">
         <View style={styles.netLeft} pointerEvents="box-none">
@@ -776,8 +774,14 @@ const LiveCardView: React.FC<{
             <Tx style={styles.arriveEmoji}>{pay.emoji}</Tx>
           )}
           <Tx pointerEvents="none" style={styles.arriveText}>
-            Arrive at <Tx style={styles.arriveTime}>{formatHM(pay.paidStartMin)}</Tx>
-            {` · ${formatDuration(travelMins)}`}
+            {tone === 'asap' ? (
+              <>Starts at <Tx style={styles.arriveTime}>{formatHM(parseHM(card.teamStart))}</Tx></>
+            ) : (
+              <>
+                Arrive at <Tx style={styles.arriveTime}>{formatHM(pay.paidStartMin)}</Tx>
+                {` · ${formatDuration(travelMins)}`}
+              </>
+            )}
           </Tx>
         </View>
       </View>
@@ -802,6 +806,51 @@ const LiveCardView: React.FC<{
           <Tx style={styles.jumpText}>Jump in ⚡</Tx>
         </Pressable>
       </View>
+      </View>
+    </View>
+  );
+}
+
+function Monogram({ name, onLight }: { name: string; onLight?: boolean }) {
+  const brand = companyBrand(name);
+  return (
+    <View style={[styles.monogram, { backgroundColor: onLight ? '#fff' : brand.color }]}>
+      <Tx style={[styles.monogramText, { color: onLight ? brand.color : brand.ink }]}>{brand.initials}</Tx>
+    </View>
+  );
+}
+
+function FullTimeCard({
+  job,
+  onOpen,
+}: {
+  job: (typeof FULL_TIME_JOBS)[number];
+  onOpen: () => void;
+}) {
+  const brand = companyBrand(job.company);
+  return (
+    <View style={[styles.ftCard, { backgroundColor: brand.color }]}>
+      <Pressable onPress={onOpen} style={styles.cardHit} accessibilityRole="button" accessibilityLabel={job.title} />
+      <View style={styles.ftBadge} pointerEvents="none">
+        <Tx style={styles.ftBadgeText} numberOfLines={1}>🏢 Full-time · {job.city}</Tx>
+      </View>
+      <View pointerEvents="none" style={styles.ftBadgeMark}>
+        <Monogram name={job.company} onLight />
+      </View>
+      <View style={styles.ftCopy} pointerEvents="box-none">
+        <Tx pointerEvents="none" style={styles.ftTitle} numberOfLines={2}>{job.title}</Tx>
+        <Tx pointerEvents="none" style={styles.ftSalary}>{formatEuroGroup(job.salaryMonth)} / month</Tx>
+        <Tx pointerEvents="none" style={styles.ftMeta}>{job.hoursWeek} h/week</Tx>
+        <Tx pointerEvents="none" style={styles.ftMeta} numberOfLines={2}>{job.contractType}</Tx>
+        <View style={styles.bottomRow} pointerEvents="box-none">
+          <View style={styles.place} pointerEvents="none">
+            <Tx pointerEvents="none" numberOfLines={1} style={styles.placeCompany}>{job.company}</Tx>
+            <Tx pointerEvents="none" numberOfLines={1} style={styles.placeRest}>{` · ${job.city} · ${distanceLabel(job.distanceKm)}`}</Tx>
+          </View>
+          <Pressable onPress={onOpen} hitSlop={8} style={styles.jump} accessibilityRole="button">
+            <Tx style={styles.jumpText}>Apply</Tx>
+          </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -1143,6 +1192,34 @@ const styles = StyleSheet.create({
   cardPlain: { backgroundColor: '#5B21B6' },
   cover: { position: 'absolute', left: 0, top: 0, width: '100%', height: 250 },
   arches: { position: 'absolute', left: 150, top: 64 },
+  asapBadge: { backgroundColor: 'rgba(255,255,255,0.92)', maxWidth: 230 },
+  asapBadgeText: { color: '#15131F', fontFamily: 'Poppins_700Bold', fontSize: 12 },
+  monogram: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  monogramText: { fontFamily: 'Poppins_700Bold', fontSize: 14 },
+  ftCard: {
+    height: 214,
+    marginTop: 11,
+    marginHorizontal: 20,
+    borderRadius: 22,
+    overflow: 'hidden',
+  },
+  ftBadge: {
+    position: 'absolute',
+    top: 16,
+    left: 16,
+    height: 30,
+    borderRadius: 15,
+    paddingHorizontal: 10,
+    backgroundColor: 'rgba(255,255,255,0.92)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ftBadgeText: { color: '#15131F', fontFamily: 'Poppins_700Bold', fontSize: 12 },
+  ftBadgeMark: { position: 'absolute', top: 14, right: 16 },
+  ftCopy: { position: 'absolute', left: 0, right: 0, top: 58, bottom: 14, paddingHorizontal: 16 },
+  ftTitle: { color: '#fff', fontFamily: 'Poppins_700Bold', fontSize: 22, letterSpacing: -0.4, lineHeight: 26 },
+  ftSalary: { marginTop: 6, color: '#fff', fontFamily: 'Poppins_700Bold', fontSize: 20 },
+  ftMeta: { marginTop: 2, color: 'rgba(255,255,255,0.92)', fontFamily: 'Poppins_500Medium', fontSize: 13 },
   liveBadge: {
     position: 'absolute',
     top: 16,

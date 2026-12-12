@@ -28,7 +28,7 @@ import { CompanyLogo } from '../components/CompanyLogo';
 import { ExtraShiftLogo } from '../components/ExtraShiftLogo';
 import { LanguageButton } from '../components/LanguageButton';
 import { LanguagePickerModal } from '../components/LanguagePickerModal';
-import { AppBackground } from '../components/home/ScreenChrome';
+import { AppBackground, BackButton } from '../components/home/ScreenChrome';
 import { theme } from '../theme/tokens';
 import type { UserRole, WorkerProfile } from '../types';
 import { hapticError, hapticSelection, hapticSuccess } from '../utils/haptics';
@@ -75,6 +75,7 @@ export const WelcomeAuthScreen: React.FC = () => {
 
   const employerEntry = readWebEntry().portal === 'employer';
   const [view, setView] = useState<AuthView>(employerEntry ? 'email' : 'landing');
+  const [devAccounts, setDevAccounts] = useState(false);
   const [authRole, setAuthRole] = useState<UserRole>(employerEntry ? 'company' : 'worker');
   const [authMode, setAuthMode] = useState<AuthMode>(employerEntry ? 'signup' : 'signup');
   const [langModalOpen, setLangModalOpen] = useState(false);
@@ -381,9 +382,9 @@ export const WelcomeAuthScreen: React.FC = () => {
           </View>
 
           <View style={styles.heroCenter}>
-            <View style={styles.logoHalo}>
+            <Pressable onLongPress={() => setDevAccounts(true)} delayLongPress={700} style={styles.logoHalo}>
               <ExtraShiftLogo variant="light" size="lg" showWordmark={false} />
-            </View>
+            </Pressable>
             <View style={styles.brandWordmarkRow}>
               <Text style={styles.wordmarkExtra}>Extra</Text>
               <Text style={styles.wordmarkShift}>Shift</Text>
@@ -464,18 +465,13 @@ export const WelcomeAuthScreen: React.FC = () => {
             keyboardShouldPersistTaps="handled"
           >
             <View style={styles.authTopBar}>
-              <Pressable
+              <BackButton
                 onPress={() => {
                   setErrorMsg('');
                   if (view === 'code') setView('email');
                   else goLanding();
                 }}
-                hitSlop={8}
-                style={({ pressed }) => [styles.backBtn, pressed && styles.btnPressed]}
-              >
-                <Ionicons name="arrow-back" size={18} color={theme.colors.ink} />
-                <Text style={styles.backText}>{t.common.back}</Text>
-              </Pressable>
+              />
 
               <ProgressDots step={view === 'email' ? 1 : 2} />
 
@@ -574,19 +570,6 @@ export const WelcomeAuthScreen: React.FC = () => {
                     autoCapitalize="none"
                     style={styles.input}
                   />
-                  <Pressable
-                    onPress={() => {
-                      setErrorMsg('');
-                      setAuthMode(authMode === 'login' ? 'signup' : 'login');
-                    }}
-                    style={styles.hintRow}
-                  >
-                    <Text style={styles.hint}>
-                      {authMode === 'login'
-                        ? t.welcomeAuth.switchToSignupPrompt
-                        : t.welcomeAuth.switchToLoginPrompt}
-                    </Text>
-                  </Pressable>
                   {isDemoMode ? (
                     <View style={styles.hintRow}>
                       <Ionicons name="information-circle-outline" size={15} color={theme.colors.primary} />
@@ -684,7 +667,7 @@ export const WelcomeAuthScreen: React.FC = () => {
               </View>
             ) : null}
 
-            {authRole === 'worker' && view === 'email' ? (
+            {devAccounts && authRole === 'worker' && view === 'email' ? (
               <View style={styles.demoCard}>
                 <Text style={styles.demoTitle}>{t.welcomeAuth.demoWorkersTitle}</Text>
                 {TEST_WORKER_ACCOUNTS.map((account) => (

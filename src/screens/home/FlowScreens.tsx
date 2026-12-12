@@ -39,6 +39,7 @@ import {
   amsterdamClock,
   demoLiveCards,
   formatEuro,
+  formatEuroGroup,
   formatHM,
   type LiveCardInput,
 } from '../../components/home/livePay';
@@ -56,16 +57,33 @@ function Tx(props: React.ComponentProps<typeof Text>) {
   return <Text {...fixed} {...props} />;
 }
 
-function Shell({ title, children, footer }: { title: string; children: React.ReactNode; footer?: React.ReactNode }) {
+function Shell({
+  title,
+  children,
+  footer,
+  headerRight,
+  center,
+}: {
+  title: string;
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+  headerRight?: React.ReactNode;
+  center?: boolean;
+}) {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
   return (
     <View style={styles.screen}>
       <AppBackground />
-      <ScreenHeader title={title} onBack={() => navigation.goBack()} />
+      <ScreenHeader title={title} onBack={() => navigation.goBack()} right={headerRight} />
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: footer ? 24 : insets.bottom + 28 }}
+        contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingBottom: footer ? 24 : insets.bottom + 28,
+          flexGrow: center ? 1 : undefined,
+          justifyContent: center ? 'center' : undefined,
+        }}
       >
         {children}
       </ScrollView>
@@ -125,8 +143,14 @@ export const NotificationsScreen: React.FC = () => {
     kind === 'pay' ? 'cash-outline' : kind === 'contract' ? 'document-text-outline' : 'flash-outline';
 
   return (
-    <Shell title="Notifications">
-      <Primary label="Mark all read" onPress={() => update(items.map((item) => ({ ...item, read: true })))} />
+    <Shell
+      title="Notifications"
+      headerRight={
+        <Pressable onPress={() => update(items.map((item) => ({ ...item, read: true })))} hitSlop={8}>
+          <Tx style={styles.headerAction}>Mark all read</Tx>
+        </Pressable>
+      }
+    >
       {items.length === 0 ? (
         <View style={styles.card}>
           <Tx style={styles.cardTitle}>You're up to date</Tx>
@@ -300,7 +324,7 @@ export const FullTimeDetailScreen: React.FC = () => {
     >
       <View style={styles.salaryCard}>
         <Tx style={styles.salaryKicker} numberOfLines={1}>{job.company} · {job.city}</Tx>
-        <Tx style={styles.salary}>{formatEuro(job.salaryMonth, 0)}</Tx>
+        <Tx style={styles.salary}>{formatEuroGroup(job.salaryMonth)}</Tx>
         <Tx style={styles.salarySub}>per month · {job.hoursWeek} h/week</Tx>
       </View>
       <View style={styles.card}>
@@ -571,9 +595,12 @@ export const CheckInScreen: React.FC = () => {
     }
   };
 
+  const card = useMemo(() => (shift ? cardFromShift(shift, 'en') : null), [shift]);
+  const live = useLiveQuote(card);
   return (
     <Shell
       title="Check in"
+      center
       footer={
         <View style={{ gap: 8 }}>
           <Primary label="Use my location" onPress={locate} />
@@ -585,11 +612,17 @@ export const CheckInScreen: React.FC = () => {
         </View>
       }
     >
-      {shift?.address ? <MapThumb address={shift.address} /> : null}
-      <View style={styles.card}>
-        <Tx style={styles.cardTitle}>{shift?.title.en ?? 'This shift'}</Tx>
-        <Tx style={styles.body}>{note}</Tx>
+      <View style={styles.heroIcon}>
+        <Ionicons name="location" size={42} color="#7C3AED" />
       </View>
+      <Tx style={styles.heroHeading}>{shift?.title.en ?? 'This shift'}</Tx>
+      <Tx style={styles.heroSub}>{shift?.companyName}</Tx>
+      <View style={styles.card}>
+        <InfoRow icon="time-outline" label="Arrive" value={live ? formatHM(live.arriveMin) : 'When you get there'} />
+        <InfoRow icon="navigate-outline" label="Distance" value={shift ? `${shift.distanceKm.toFixed(1).replace('.', ',')} km` : '—'} />
+        <InfoRow icon="radio-outline" label="Status" value={manual ? 'Location off · you can still check in' : note} />
+      </View>
+      {shift?.address ? <MapThumb address={shift.address} /> : null}
     </Shell>
   );
 };
@@ -610,6 +643,7 @@ export const SafetyBriefingScreen: React.FC = () => {
   return (
     <Shell
       title={`Safety ${step + 1} / ${SLIDES.length}`}
+      center
       footer={<Primary label={last ? 'Start shift' : 'Next'} disabled={last && !ok} onPress={() => {
         if (!last) {
           setStep((value) => value + 1);
@@ -624,15 +658,13 @@ export const SafetyBriefingScreen: React.FC = () => {
           <View key={item.title} style={[styles.dot, index === step && styles.dotOn]} />
         ))}
       </View>
-      <View style={styles.card}>
-        <View style={styles.iconTile}>
-          <Ionicons name={slide.icon} size={18} color="#7C3AED" />
-        </View>
-        <Tx style={[styles.cardTitle, { marginTop: 12 }]}>{slide.title}</Tx>
-        <Tx style={styles.body}>{slide.body}</Tx>
+      <View style={styles.heroIcon}>
+        <Ionicons name={slide.icon} size={48} color="#7C3AED" />
       </View>
+      <Tx style={styles.heroHeading}>{slide.title}</Tx>
+      <Tx style={[styles.heroSub, { textAlign: 'center', marginBottom: 8 }]}>{slide.body}</Tx>
       {last ? (
-        <Pressable onPress={() => setOk((value) => !value)} style={styles.checkRow}>
+        <Pressable onPress={() => setOk((value) => !value)} style={styles.checkCard}>
           <View style={[styles.box, ok && styles.boxOn]} />
           <Tx style={styles.checkLabel}>I understand the briefing.</Tx>
         </Pressable>
@@ -647,6 +679,8 @@ export const ActiveShiftScreen: React.FC = () => {
   const { state, checkOutShift, demoApproveHours } = useApp();
   const app = state.applications.find((item) => item.id === route.params.applicationId);
   const shift = useShift(route.params.shiftId);
+  const card = useMemo(() => (shift ? cardFromShift(shift, state.language) : null), [shift, state.language]);
+  const quote = useLiveQuote(card);
   const [now, setNow] = useState(Date.now());
   const [rating, setRating] = useState(5);
   const [done, setDone] = useState(false);
@@ -673,10 +707,13 @@ export const ActiveShiftScreen: React.FC = () => {
     }).catch(() => {});
     setDone(true);
   };
+  const plannedNet = quote?.net ?? 0;
+  const earned = Math.min(plannedNet, Math.max(0, Math.round((elapsed / 3600) * (shift?.hourlyRate ?? 15) * 0.85)));
+  const progress = quote && quote.hours > 0 ? Math.min(1, (elapsed / 3600) / quote.hours) : 0;
   return (
     <Shell
-      title="On shift"
-      footer={<Primary label={done ? 'Open Money' : 'Check out'} onPress={done ? () => navigation.navigate('MainTabs', { screen: 'Money' }) : finish} />}
+      title={done ? 'Shift summary' : 'On shift'}
+      footer={done ? <Primary label="Open Money" onPress={() => navigation.navigate('MainTabs', { screen: 'Money' })} /> : <Primary label="Check out" onPress={finish} />}
     >
       <View style={styles.timerCard}>
         <Tx style={styles.timer}>{hh}:{mm}:{ss}</Tx>
@@ -685,10 +722,9 @@ export const ActiveShiftScreen: React.FC = () => {
       {done ? (
         <View style={styles.card}>
           <Tx style={styles.cardTitle}>Checked out</Tx>
-          <Tx style={styles.body}>The advance is in Money. The rest stays pending until payroll.</Tx>
-        </View>
-      ) : (
-        <View style={styles.card}>
+          <Tx style={styles.body}>Time on site {hh}:{mm}:{ss}. This is the pay for the shift.</Tx>
+          <Tx style={styles.payLine}>€{plannedNet} net</Tx>
+          <Tx style={styles.body}>€{quote?.instant ?? 0} is on the way to your IBAN. €{quote?.rest ?? 0} follows with payroll.</Tx>
           <Tx style={styles.cardTitle}>Rate the shift</Tx>
           <View style={styles.rateRow}>
             {[1, 2, 3, 4, 5].map((value) => (
@@ -697,6 +733,15 @@ export const ActiveShiftScreen: React.FC = () => {
               </Pressable>
             ))}
           </View>
+        </View>
+      ) : (
+        <View style={styles.card}>
+          <Tx style={styles.meta}>Earned so far</Tx>
+          <Tx style={styles.payLine}>€{earned}</Tx>
+          <View style={styles.track}>
+            <View style={[styles.trackFill, { width: `${Math.round(progress * 100)}%` }]} />
+          </View>
+          <Tx style={styles.body}>Ends at {quote ? formatHM(quote.endMin) : shift?.endTime}. Break {shift?.breakMinutes ?? 30} min, set by {shift?.companyName}.</Tx>
         </View>
       )}
     </Shell>
@@ -828,6 +873,33 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   successTitle: { marginTop: 12, fontFamily: 'Poppins_700Bold', fontSize: 24, color: '#15131F' },
+  headerAction: { fontFamily: 'Poppins_600SemiBold', fontSize: 13, color: '#7C3AED' },
+  heroIcon: {
+    width: 112,
+    height: 112,
+    borderRadius: 56,
+    backgroundColor: '#F4F0FE',
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+    marginTop: 12,
+    marginBottom: 16,
+  },
+  heroHeading: { textAlign: 'center', fontFamily: 'Poppins_700Bold', fontSize: 28, letterSpacing: -0.6, color: '#15131F' },
+  heroSub: { textAlign: 'center', marginTop: 8, fontFamily: 'Poppins_400Regular', fontSize: 15, lineHeight: 22, color: '#3A3748' },
+  checkCard: {
+    marginTop: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#fff',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#EFEBF8',
+    padding: 14,
+  },
+  track: { height: 8, borderRadius: 4, backgroundColor: '#F4F0FE', marginVertical: 10, overflow: 'hidden' },
+  trackFill: { height: 8, borderRadius: 4, backgroundColor: '#7C3AED' },
   dots: { flexDirection: 'row', gap: 6, marginTop: 4 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#E4D8FF' },
   dotOn: { width: 22, backgroundColor: '#7C3AED' },

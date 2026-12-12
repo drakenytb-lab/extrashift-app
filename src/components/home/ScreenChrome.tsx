@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import {
   Animated,
   Modal,
@@ -9,6 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -51,22 +53,31 @@ const backCircle = {
   shadowOffset: { width: 0, height: 2 },
 };
 
-export function ScreenHeader({ title, onBack }: { title: string; onBack?: () => void }) {
+export function BackButton({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={backCircle} accessibilityRole="button" accessibilityLabel="Back" hitSlop={8}>
+      <Ionicons name="chevron-back" size={22} color="#15131F" />
+    </Pressable>
+  );
+}
+
+export function ScreenHeader({
+  title,
+  onBack,
+  right,
+}: {
+  title: string;
+  onBack?: () => void;
+  right?: ReactNode;
+}) {
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.header, { paddingTop: Math.max(insets.top, 20) + 8 }]}>
-      {onBack ? (
-        <Pressable onPress={onBack} style={backCircle} accessibilityRole="button" accessibilityLabel="Back">
-          <Text allowFontScaling={false} style={styles.backMark}>
-            ‹
-          </Text>
-        </Pressable>
-      ) : (
-        <View style={{ width: 40 }} />
-      )}
+      {onBack ? <BackButton onPress={onBack} /> : <View style={{ width: 40 }} />}
       <Text allowFontScaling={false} numberOfLines={1} style={styles.headerTitle}>
         {title}
       </Text>
+      {right ?? null}
     </View>
   );
 }

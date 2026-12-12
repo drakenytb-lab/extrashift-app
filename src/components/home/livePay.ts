@@ -180,6 +180,105 @@ export function computeLivePay(input: LiveCardInput, nowMinutes: number, nowSeco
   };
 }
 
+/** Paid hours for a shift that has not started: clock span minus the company break, never over 12 h. */
+export function scheduledHours(input: LiveCardInput): number {
+  let start = parseHM(input.teamStart);
+  let end = parseHM(input.end);
+  if (end <= start) end += 1440;
+  const span = (end - start) / 60;
+  const breakH = Math.min(span * 0.25, (input.breakMin || 0) / 60);
+  const hours = Math.round((span - breakH) * 4) / 4;
+  return Math.min(12, Math.max(1, hours));
+}
+
+/** Live demo cards and shifts whose window contains "now" use live pay. Upcoming shifts use the scheduled window. */
+export function isShiftLive(input: LiveCardInput, nowMinutes: number): boolean {
+  if (input.id.startsWith('demo-')) return true;
+  const now = Math.floor(nowMinutes) % 1440;
+  const start = parseHM(input.teamStart);
+  let end = parseHM(input.end);
+  if (end <= start) end += 1440;
+  return now >= start && now < end;
+}
+
+/** One quote for cards, detail, confirm, pay sheet and Money. */
+export function quoteFor(input: LiveCardInput, nowMinutes: number, nowSeconds?: number): LivePay {
+  if (isShiftLive(input, nowMinutes)) return computeLivePay(input, nowMinutes, nowSeconds);
+  return computeScheduledPay(input, nowMinutes, nowSeconds);
+}
+
+export function computeScheduledPay(input: LiveCardInput, nowMinutes: number, nowSeconds?: number): LivePay {
+  const live = computeLivePay(input, nowMinutes, nowSeconds);
+  const hours = scheduledHours(input);
+  const rate = Math.max(MIN_HOURLY_EUR, input.rate);
+  const gross = Math.round(rate * hours * 100) / 100;
+  const net = Math.round(gross * (input.netRatio > 0 ? input.netRatio : 0.85));
+  const instant = Math.round(net * 0.9);
+  const start = parseHM(input.teamStart);
+  let end = parseHM(input.end);
+  if (end <= start) end += 1440;
+  return {
+    ...live,
+    rate,
+    gross,
+    net,
+    instant,
+    rest: net - instant,
+    holiday: Math.round(gross * 0.08 * 100) / 100,
+    tax: Math.round((gross - net) * 100) / 100,
+    hours,
+    paidStartMin: start,
+    endMin: end,
+    arriveMin: start,
+    progress: 0,
+  };
+}
+
+/** ASAP badge. Upcoming shifts never use the LIVE countdown. */
+export function startsInLabel(input: LiveCardInput, nowMinutes: number): string {
+  if (!input.id.startsWith('demo-') && isShiftLive(input, nowMinutes)) return 'Happening now';
+  const now = Math.floor(nowMinutes) % 1440;
+  const start = parseHM(input.teamStart);
+  let wait = start - now;
+  if (input.dateLabel === 'Tomorrow' || wait <= 0) {
+    if (wait <= 0) wait += 1440;
+    if (wait >= 12 * 60) return `Starts tomorrow ${formatHM(start)}`;
+  }
+  const h = Math.floor(wait / 60);
+  const m = wait % 60;
+  if (h <= 0) return `Starts in ${m}m`;
+  return `Starts in ${h}h ${String(m).padStart(2, '0')}m`;
+}
+
+/** Role only. The company already sits in the location pill. */
+export function shortRole(title: string, company: string): string {
+  const hay = `${title} ${company}`.toLowerCase();
+  if (/ept|pallet|reach/.test(hay)) return 'EPT driver';
+  if (/grocery|picker|boodschap|order/.test(hay)) return 'Grocery picker';
+  if (/courier|bike|delivery|bezorg/.test(hay)) return 'Bike courier';
+  if (/parcel|sorter/.test(hay)) return 'Parcel sorter';
+  if (/kitchen|crew|barista/.test(hay) && /mcdonald|kitchen/.test(hay)) return 'Kitchen crew';
+  if (/barista|coffee/.test(hay)) return 'Barista';
+  if (/clean|facility/.test(hay)) return 'Cleaner';
+  if (/bakery|baker/.test(hay)) return 'Baker';
+  if (/hotel|housekeep|guest/.test(hay)) return 'Housekeeping';
+  if (/warehouse|operator/.test(hay)) return 'Warehouse operator';
+  const stripped = title
+    .replace(new RegExp(company.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig'), '')
+    .replace(/\(.*?\)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const words = (stripped || title).split(' ').filter(Boolean).slice(0, 3);
+  return words.join(' ') || title;
+}
+
+/** Dutch grouping: 2650 → €2.650 */
+export function formatEuroGroup(amount: number): string {
+  const whole = Math.round(amount);
+  const grouped = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `€${grouped}`;
+}
+
 const DEMO_BASE: LiveCardInput[] = [
   {
     id: 'demo-postnl',

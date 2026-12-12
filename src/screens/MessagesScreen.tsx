@@ -17,7 +17,7 @@ import { useApp } from '../state/AppContext';
 import { CompanyLogo } from '../components/CompanyLogo';
 import { EmptyState } from '../components/EmptyState';
 import type { RootStackParamList } from '../navigation/types';
-import { AppBackground } from '../components/home/ScreenChrome';
+import { AppBackground, BackButton } from '../components/home/ScreenChrome';
 import { theme } from '../theme/tokens';
 
 export const MessagesScreen: React.FC = () => {
@@ -34,25 +34,15 @@ export const MessagesScreen: React.FC = () => {
       <AppBackground />
       <SafeAreaView edges={['top']} style={styles.header}>
         <View style={styles.headerRow}>
-          {showBack ? (
-            <Pressable
-              onPress={() => navigation.goBack()}
-              style={styles.backBtn}
-              hitSlop={8}
-            >
-              <Ionicons name="arrow-back" size={20} color={theme.colors.ink} />
-            </Pressable>
-          ) : null}
+          {showBack ? <BackButton onPress={() => navigation.goBack()} /> : null}
           <View style={styles.headerLeft}>
             <Text style={styles.screenTitle}>{t.messages.title}</Text>
             <Text style={styles.subtitle}>{t.messages.supportSubtitle}</Text>
           </View>
         </View>
 
-        <Pressable onPress={handleWhatsApp} style={styles.waBanner}>
-          <Ionicons name="logo-whatsapp" size={17} color={theme.colors.success} />
-          <Text style={styles.waText}>{t.messages.whatsappQuick}</Text>
-          <Ionicons name="open-outline" size={14} color={theme.colors.success} />
+        <Pressable onPress={handleWhatsApp} hitSlop={8} style={styles.waLink}>
+          <Text style={styles.waLinkText}>WhatsApp support</Text>
         </Pressable>
       </SafeAreaView>
 
@@ -162,22 +152,8 @@ const styles = StyleSheet.create({
     color: theme.colors.inkSecondary,
     marginTop: 2,
   },
-  waBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: theme.colors.successBg,
-    borderWidth: 1,
-    borderColor: theme.colors.successBorder,
-    borderRadius: 14,
-    paddingVertical: 10,
-  },
-  waText: {
-    fontSize: 13,
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    color: theme.colors.success,
-  },
+  waLink: { alignSelf: 'flex-start', marginTop: 8 },
+  waLinkText: { fontSize: 13, fontFamily: 'Poppins_600SemiBold', color: theme.colors.primary },
   listContent: {
     padding: theme.spacing.lg,
     gap: 12,

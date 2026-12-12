@@ -4,7 +4,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BackButton } from './ScreenChrome';
 import { appleMapsUrl } from '../../data/homeCatalog';
+import { companyBrand } from './companyBrand';
 import {
   formatDuration,
   formatHM,
@@ -20,9 +22,10 @@ function Tx(props: React.ComponentProps<typeof Text>) {
   return <Text allowFontScaling={false} maxFontSizeMultiplier={1} {...props} />;
 }
 
-export function CompanyBadge({ variant, size = 44 }: { variant: LiveCardInput['variant']; size?: number }) {
+export function CompanyBadge({ variant, company, size = 44 }: { variant: LiveCardInput['variant']; company?: string; size?: number }) {
+  const brand = companyBrand(company || '');
   return (
-    <View style={[styles.badge, { width: size, height: size, borderRadius: size * 0.28 }]}>
+    <View style={[styles.badge, { width: size, height: size, borderRadius: size * 0.28 }, variant === 'plain' && { backgroundColor: brand.color, borderColor: brand.color }]}>
       {variant === 'postnl' ? (
         <Image source={POSTNL_LOGO} style={{ width: size * 0.78, height: size * 0.78 }} resizeMode="contain" />
       ) : variant === 'mcdonalds' ? (
@@ -33,7 +36,7 @@ export function CompanyBadge({ variant, size = 44 }: { variant: LiveCardInput['v
           />
         </Svg>
       ) : (
-        <Tx style={styles.badgeInitials}>ES</Tx>
+        <Tx style={[styles.badgeInitials, { color: brand.ink }]}>{brand.initials}</Tx>
       )}
     </View>
   );
@@ -54,25 +57,21 @@ export function ShiftHero({
   const wash = card.variant === 'mcdonalds' ? '#C8000A' : card.variant === 'plain' ? '#4C1D95' : '#3A2218';
   return (
     <View style={styles.hero}>
+      <View style={[styles.heroImage, { backgroundColor: wash }]} />
       {card.variant === 'postnl' ? (
-        <Image source={POSTNL_COVER} style={styles.heroImage} resizeMode="cover" />
-      ) : (
-        <View style={[styles.heroImage, { backgroundColor: wash }]} />
-      )}
+        <Image source={POSTNL_COVER} style={styles.heroMark} resizeMode="cover" />
+      ) : null}
       <LinearGradient
-        colors={['rgba(0,0,0,0.15)', 'rgba(0,0,0,0.72)']}
+        colors={['rgba(18,10,6,0.88)', 'rgba(18,10,6,0.42)', 'rgba(18,10,6,0.2)']}
+        start={{ x: 0, y: 0.45 }}
+        end={{ x: 1, y: 0.45 }}
         style={StyleSheet.absoluteFill}
       />
-      <Pressable
-        onPress={onBack}
-        style={[styles.back, { top: Math.max(insets.top, 16) + 6 }]}
-        accessibilityRole="button"
-        accessibilityLabel="Back"
-      >
-        <Ionicons name="chevron-back" size={22} color="#15131F" />
-      </Pressable>
+      <View style={{ position: 'absolute', left: 16, top: Math.max(insets.top, 16) + 6, zIndex: 2 }}>
+        <BackButton onPress={onBack} />
+      </View>
       <View style={[styles.heroBadge, { top: Math.max(insets.top, 16) + 6 }]}>
-        <CompanyBadge variant={card.variant} />
+        <CompanyBadge variant={card.variant} company={card.company} />
       </View>
       <View style={styles.heroCopy}>
         <Tx style={styles.heroKicker} numberOfLines={1}>
@@ -107,23 +106,75 @@ export function InfoRow({ icon, label, value }: { icon: keyof typeof Ionicons.gl
   );
 }
 
+function geocode(address: string): { lat: number; lon: number } {
+  const text = address.toLowerCase();
+  if (text.includes('keltenweg') || text.includes('sorteer')) return { lat: 51.5895, lon: 5.0612 };
+  if (text.includes('heuvelring') || text.includes("mcdonald")) return { lat: 51.5556, lon: 5.0913 };
+  if (text.includes('asteriastraat') || text.includes('vossenberg')) return { lat: 51.592, lon: 5.055 };
+  if (text.includes('hermesstraat')) return { lat: 51.568, lon: 5.078 };
+  if (text.includes('de run') || text.includes('veldhoven')) return { lat: 51.412, lon: 5.391 };
+  if (text.includes('eindhoven')) return { lat: 51.441, lon: 5.47 };
+  if (text.includes('rotterdam') || text.includes('coolsingel')) return { lat: 51.922, lon: 4.479 };
+  if (text.includes('tilburg')) return { lat: 51.555, lon: 5.091 };
+  return { lat: 51.555, lon: 5.091 };
+}
+
+function tileOf(lat: number, lon: number, zoom: number) {
+  const n = 2 ** zoom;
+  const xf = ((lon + 180) / 360) * n;
+  const rad = (lat * Math.PI) / 180;
+  const yf = ((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n;
+  return { x: Math.floor(xf), y: Math.floor(yf), fx: xf - Math.floor(xf), fy: yf - Math.floor(yf) };
+}
+
+function IllustratedMap() {
+  return (
+    <Svg width="100%" height={150} viewBox="0 0 360 150">
+      <Rect width="360" height="150" fill="#E7F0E4" />
+      <Path d="M0 28 H110 L140 8 H250 L280 28 H360" stroke="#F4F7F2" strokeWidth="18" />
+      <Path d="M0 96 H80 L120 118 H220 L250 96 H360" stroke="#F7F4EA" strokeWidth="16" />
+      <Path d="M70 0 V150" stroke="#FFFFFF" strokeWidth="10" />
+      <Path d="M210 0 V150" stroke="#FFFFFF" strokeWidth="8" />
+      <Path d="M0 70 H360" stroke="#FFFFFF" strokeWidth="12" />
+      <Path d="M0 70 H360" stroke="#E2D27A" strokeWidth="2" />
+      <Rect x="88" y="36" width="48" height="26" rx="3" fill="#F3E6D8" />
+      <Rect x="148" y="40" width="40" height="22" rx="3" fill="#E7D3C4" />
+      <Rect x="228" y="34" width="56" height="28" rx="3" fill="#F6E7D4" />
+      <Rect x="24" y="108" width="70" height="24" rx="3" fill="#D7E4C8" />
+      <Rect x="250" y="104" width="64" height="30" rx="4" fill="#C9DDB8" />
+      <Circle cx="168" cy="70" r="11" fill="#7C3AED" />
+      <Circle cx="168" cy="67" r="3.5" fill="#FFFFFF" />
+    </Svg>
+  );
+}
+
 export function MapThumb({ address }: { address: string }) {
   const open = () => Linking.openURL(appleMapsUrl(address, 'car')).catch(() => {});
+  const [failed, setFailed] = React.useState(false);
+  const geo = geocode(address);
+  const zoom = 15;
+  const tile = tileOf(geo.lat, geo.lon, zoom);
+  const uri = `https://tile.openstreetmap.org/${zoom}/${tile.x}/${tile.y}.png`;
   return (
     <Pressable onPress={open} style={styles.map} accessibilityRole="button" accessibilityLabel="Open directions">
-      <Svg width="100%" height={108} viewBox="0 0 340 108">
-        <Rect width="340" height="108" fill="#F6F1FF" />
-        <Path d="M0 72 H340" stroke="#E7DCFF" strokeWidth="16" />
-        <Path d="M118 0 V108" stroke="#E7DCFF" strokeWidth="14" />
-        <Path d="M0 46 H230" stroke="#FFFFFF" strokeWidth="7" />
-        <Path d="M200 20 V90" stroke="#FFFFFF" strokeWidth="6" />
-        <Circle cx="176" cy="52" r="14" fill="#7C3AED" />
-        <Circle cx="176" cy="48" r="4" fill="#FFFFFF" />
-        <Path d="M176 62 L170 48 H182 Z" fill="#7C3AED" />
-      </Svg>
+      <View style={styles.mapCanvas}>
+        {failed ? <IllustratedMap /> : (
+          <Image
+            source={{ uri }}
+            style={styles.mapImage}
+            onError={() => setFailed(true)}
+          />
+        )}
+        {failed ? null : (
+          <View style={[styles.mapPin, { left: `${tile.fx * 100}%`, top: `${tile.fy * 100}%` }]} />
+        )}
+      </View>
       <View style={styles.mapCaption}>
         <Ionicons name="location" size={16} color="#7C3AED" />
-        <Tx style={styles.mapText} numberOfLines={2}>{address}</Tx>
+        <View style={{ flex: 1 }}>
+          <Tx style={styles.mapText} numberOfLines={2}>{address}</Tx>
+          <Tx style={styles.mapCredit}>© OpenStreetMap</Tx>
+        </View>
         <Ionicons name="open-outline" size={14} color="#7C3AED" />
       </View>
     </Pressable>
@@ -212,7 +263,7 @@ export function JoinConfirmBody({
     <View>
       <View style={styles.grab} />
       <View style={styles.confirmHead}>
-        <CompanyBadge variant={card.variant} size={48} />
+        <CompanyBadge variant={card.variant} company={card.company} size={48} />
         <View style={{ flex: 1 }}>
           <Tx style={styles.confirmTitle} numberOfLines={1}>{card.title}</Tx>
           <Tx style={styles.confirmSub} numberOfLines={1}>{card.company} · {card.city}</Tx>
@@ -264,6 +315,14 @@ const styles = StyleSheet.create({
   badgeInitials: { fontFamily: 'Poppins_700Bold', color: '#7C3AED', fontSize: 14 },
   hero: { height: 268, justifyContent: 'flex-end' },
   heroImage: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' },
+  heroMark: {
+    position: 'absolute',
+    top: 0,
+    right: -40,
+    width: '78%',
+    height: '100%',
+    opacity: 0.28,
+  },
   back: {
     position: 'absolute',
     left: 16,
@@ -333,9 +392,22 @@ const styles = StyleSheet.create({
     marginTop: 8,
     borderRadius: 18,
     overflow: 'hidden',
-    backgroundColor: '#F6F1FF',
+    backgroundColor: '#E7F0E4',
     borderWidth: 1,
     borderColor: '#EFEBF8',
+  },
+  mapCanvas: { height: 120, backgroundColor: '#E7F0E4' },
+  mapImage: { width: '100%', height: 120 },
+  mapPin: {
+    position: 'absolute',
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    marginLeft: -8,
+    marginTop: -8,
+    backgroundColor: '#7C3AED',
+    borderWidth: 2,
+    borderColor: '#fff',
   },
   mapCaption: {
     flexDirection: 'row',
@@ -345,7 +417,8 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     backgroundColor: '#fff',
   },
-  mapText: { flex: 1, fontFamily: 'Poppins_500Medium', fontSize: 13, color: '#15131F', lineHeight: 18 },
+  mapText: { fontFamily: 'Poppins_500Medium', fontSize: 13, color: '#15131F', lineHeight: 18 },
+  mapCredit: { fontFamily: 'Poppins_400Regular', fontSize: 10, color: '#8A8799' },
   pillRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
   travelPill: {
     flex: 1,

@@ -120,7 +120,7 @@ export const ProfileScreen: React.FC = () => {
         <Text style={styles.screenTitle}>{t.market.accountTitle}</Text>
       </SafeAreaView>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+      <ScrollView showsVerticalScrollIndicator={false} style={{ marginBottom: 108 }} contentContainerStyle={styles.scroll}>
         {/* Inset 24px Rounded ExtraShift Gradient Profile Card */}
         <LinearGradient
           colors={['#FFFFFF', '#FFFFFF']}
@@ -531,7 +531,7 @@ const styles = StyleSheet.create({
   },
   scroll: {
     padding: 16,
-    paddingBottom: 130,
+    paddingBottom: 24,
     gap: 14,
   },
   heroCard: {

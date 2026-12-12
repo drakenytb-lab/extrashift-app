@@ -16,7 +16,7 @@ import { formatTimestampTime } from '../i18n';
 import { useApp } from '../state/AppContext';
 import { CompanyLogo } from '../components/CompanyLogo';
 import type { RootStackParamList } from '../navigation/types';
-import { AppBackground } from '../components/home/ScreenChrome';
+import { AppBackground, BackButton } from '../components/home/ScreenChrome';
 import { theme } from '../theme/tokens';
 
 export const ChatDetailScreen: React.FC = () => {
@@ -53,9 +53,7 @@ export const ChatDetailScreen: React.FC = () => {
       <AppBackground />
       <SafeAreaView edges={['top']} style={styles.header}>
         <View style={styles.headerRow}>
-          <Pressable onPress={() => navigation.goBack()} style={styles.backBtn}>
-            <Ionicons name="arrow-back" size={20} color={theme.colors.ink} />
-          </Pressable>
+          <BackButton onPress={() => navigation.goBack()} />
           <CompanyLogo
             name={thread.title}
             initials={thread.initials}

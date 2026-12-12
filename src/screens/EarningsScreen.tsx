@@ -123,11 +123,12 @@ export const EarningsScreen: React.FC = () => {
     <View style={styles.root}>
       <AppBackground />
       <SafeAreaView edges={['top']} style={styles.header}>
-        <Text style={styles.screenTitle}>🤑 {t.earnings.title}</Text>
+        <Text style={styles.screenTitle}>{t.earnings.title}</Text>
       </SafeAreaView>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
+        style={{ marginBottom: 108 }}
         contentContainerStyle={styles.scrollContent}
       >
         {/* Inset 24px ExtraShift Brand Gradient Wallet Card */}
@@ -426,7 +427,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 20,
     paddingTop: 8,
-    paddingBottom: 130,
+    paddingBottom: 24,
     gap: 16,
   },
   walletCard: {
