@@ -20,11 +20,38 @@ import { PrimaryButton } from '../components/PrimaryButton';
 import { ShiftTimeline } from '../components/ShiftTimeline';
 import type { RootStackParamList } from '../navigation/types';
 import { AppBackground } from '../components/home/ScreenChrome';
+import { computeLivePay, demoLiveCards, formatHM } from '../components/home/livePay';
+import { useAmsterdamClock } from '../components/home/useLiveQuote';
 import { theme } from '../theme/tokens';
 import { showAlert } from '../utils/alerts';
 import { hapticSuccess } from '../utils/haptics';
 
 type HistoryFilter = 'all' | 'paid' | 'pending';
+
+function LiveShiftPay({ onOpen }: { onOpen: (shiftId: string) => void }) {
+  const clock = useAmsterdamClock();
+  const cards = useMemo(() => demoLiveCards(clock.minutes), [Math.floor(clock.minutes / 30)]);
+  return (
+    <View style={{ gap: 10 }}>
+      <Text style={styles.sectionTitle}>Live shifts</Text>
+      {cards.map((card) => {
+        const pay = computeLivePay(card, clock.minutes, clock.seconds);
+        return (
+          <Pressable key={card.id} onPress={() => onOpen(card.id)} style={styles.livePayCard}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.livePayTitle} numberOfLines={1}>{card.title}</Text>
+              <Text style={styles.livePayMeta} numberOfLines={1}>Arrive at {formatHM(pay.arriveMin)} · {card.company}</Text>
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <Text style={styles.livePayNet}>€{pay.net}</Text>
+              <Text style={styles.livePayInstant}>€{pay.instant} after</Text>
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
 
 export const EarningsScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -162,6 +189,8 @@ export const EarningsScreen: React.FC = () => {
         </LinearGradient>
 
         {/* DirectPay Payout Flow Strip */}
+        <LiveShiftPay onOpen={(shiftId) => navigation.navigate('HomeShift', { shiftId })} />
+
         <Pressable onPress={() => navigation.navigate('InstantPayHelp')} style={styles.flowCard}>
           <View style={styles.flowIcon}>
             <Ionicons name="checkmark-circle" size={18} color={theme.colors.primary} />
@@ -532,6 +561,20 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.ink,
   },
+  livePayCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#fff',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#EFEBF8',
+    padding: 14,
+  },
+  livePayTitle: { fontFamily: 'Poppins_700Bold', fontSize: 15, color: '#15131F' },
+  livePayMeta: { marginTop: 2, fontFamily: 'Poppins_500Medium', fontSize: 12, color: '#8A8799' },
+  livePayNet: { fontFamily: 'Poppins_700Bold', fontSize: 18, color: '#7C3AED' },
+  livePayInstant: { fontFamily: 'Poppins_500Medium', fontSize: 11, color: '#5B21B6' },
   payoutCard: {
     flexDirection: 'row',
     alignItems: 'center',

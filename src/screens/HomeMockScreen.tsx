@@ -14,6 +14,8 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { AppBackground, BottomSheet } from '../components/home/ScreenChrome';
+import { PayDetailsSheet } from '../components/home/PayDetailsSheet';
+import { JoinConfirmBody } from '../components/home/ShiftExperience';
 import MaskedViewBase from '@react-native-masked-view/masked-view';
 
 const MaskedView = MaskedViewBase as React.ComponentType<{
@@ -517,9 +519,8 @@ export const HomeMockScreen: React.FC<{
         style={styles.fade}
       />
 
-      <PaySheet
+      <PayDetailsSheet
         card={sheet}
-        nowMin={nowMin}
         visible={sheet != null}
         onClose={() => setSheet(null)}
       />
@@ -568,7 +569,7 @@ export const HomeMockScreen: React.FC<{
         <View style={styles.choiceWrap}>
           {(['any', 'walk', 'bike', 'car'] as const).map((mode) => (
             <Pressable key={mode} onPress={() => setTravelMode(mode)} style={[styles.choice, travelMode === mode && styles.choiceOn]}>
-              <Tx style={styles.choiceText}>{mode}</Tx>
+              <Tx style={styles.choiceText}>{mode === 'any' ? 'Any' : mode[0].toUpperCase() + mode.slice(1)}</Tx>
             </Pressable>
           ))}
         </View>
@@ -576,7 +577,7 @@ export const HomeMockScreen: React.FC<{
         <View style={styles.choiceWrap}>
           {['any', 'EPT', 'Forklift', 'VCA', 'HACCP'].map((item) => (
             <Pressable key={item} onPress={() => setCert(item)} style={[styles.choice, cert === item && styles.choiceOn]}>
-              <Tx style={styles.choiceText}>{item}</Tx>
+              <Tx style={styles.choiceText}>{item === 'any' ? 'Any' : item}</Tx>
             </Pressable>
           ))}
         </View>
@@ -598,19 +599,9 @@ export const HomeMockScreen: React.FC<{
         </Pressable>
       </ChoiceSheet>
       <BottomSheet visible={joinCard != null} onClose={() => setJoinCard(null)}>
-        <View style={styles.grab} />
-        <Tx style={styles.sheetTitle}>{joinCard?.title ?? 'Shift'}</Tx>
-        <Tx style={styles.contractBody}>
-          {joinCard ? `${joinCard.company} · ${joinCard.city}` : ''}
-        </Tx>
-        <Tx style={styles.contractBody}>
-          {joinCard
-            ? `Arrive at ${formatHM(computeLivePay(joinCard, nowMin).paidStartMin)} · ${formatEuro(computeLivePay(joinCard, nowMin).net, 0)} net · ${formatEuro(computeLivePay(joinCard, nowMin).instant, 0)} instant`
-            : ''}
-        </Tx>
-        <Pressable onPress={confirmJoin} style={styles.sheetSave}>
-          <Tx style={styles.sheetSaveText}>Confirm & sign contract</Tx>
-        </Pressable>
+        {joinCard ? (
+          <JoinConfirmBody card={joinCard} pay={computeLivePay(joinCard, nowMin, nowSec)} onConfirm={confirmJoin} />
+        ) : null}
       </BottomSheet>
       <BottomSheet
         visible={contractCard != null}
@@ -675,7 +666,6 @@ const LiveCardView: React.FC<{
   const pay = computeLivePay(card, nowMin, nowSec);
   const ring = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.8] });
   const ringOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] });
-  const place = [card.company, card.city, distanceLabel(card.distanceKm)].join(' · ');
   const travelMins = pay.mode === 'walk' ? card.walkMin : pay.mode === 'bike' ? card.bikeMin : card.carMin;
 
   return (
@@ -793,7 +783,7 @@ const LiveCardView: React.FC<{
       </View>
       <View style={styles.bottomRow} pointerEvents="box-none">
         <View style={styles.place} pointerEvents="none">
-          <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+          <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" style={{ marginRight: 5 }}>
             <Path
               d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"
               stroke="#fff"
@@ -801,8 +791,11 @@ const LiveCardView: React.FC<{
             />
             <Circle cx={12} cy={9.5} r={2.4} stroke="#fff" strokeWidth={1.8} />
           </Svg>
-          <Tx pointerEvents="none" style={styles.placeText}>
-            {place}
+          <Tx pointerEvents="none" numberOfLines={1} ellipsizeMode="tail" style={styles.placeCompany}>
+            {card.company}
+          </Tx>
+          <Tx pointerEvents="none" numberOfLines={1} style={styles.placeRest}>
+            {` · ${card.city} · ${distanceLabel(card.distanceKm)}`}
           </Tx>
         </View>
         <Pressable onPress={onJump} hitSlop={8} style={styles.jump} accessibilityRole="button">
@@ -1340,17 +1333,21 @@ const styles = StyleSheet.create({
   place: {
     flexGrow: 0,
     flexShrink: 1,
+    minWidth: 0,
     alignSelf: 'flex-start',
+    maxWidth: '100%',
     height: 26,
     borderRadius: 13,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.45)',
     backgroundColor: 'rgba(255,255,255,0.2)',
     flexDirection: 'row',
+    flexWrap: 'nowrap',
     alignItems: 'center',
-    gap: 5,
+    gap: 0,
     paddingLeft: 8,
     paddingRight: 8,
+    overflow: 'hidden',
   },
   jump: {
     height: 26,
@@ -1368,7 +1365,18 @@ const styles = StyleSheet.create({
   },
   jumpText: { color: '#fff', fontFamily: 'Poppins_700Bold', fontSize: 13, lineHeight: 16 },
   placeWide: { width: 322, paddingRight: 6, letterSpacing: -0.25 },
-  placeText: {
+  placeCompany: {
+    flexShrink: 1,
+    minWidth: 0,
+    color: '#fff',
+    fontFamily: 'Poppins_600SemiBold',
+    fontSize: 12.5,
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
+  },
+  placeRest: {
+    flexShrink: 0,
     color: '#fff',
     fontFamily: 'Poppins_600SemiBold',
     fontSize: 12.5,
