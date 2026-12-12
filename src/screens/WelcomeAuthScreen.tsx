@@ -28,6 +28,7 @@ import { CompanyLogo } from '../components/CompanyLogo';
 import { ExtraShiftLogo } from '../components/ExtraShiftLogo';
 import { LanguageButton } from '../components/LanguageButton';
 import { LanguagePickerModal } from '../components/LanguagePickerModal';
+import { AppBackground } from '../components/home/ScreenChrome';
 import { theme } from '../theme/tokens';
 import type { UserRole, WorkerProfile } from '../types';
 import { hapticError, hapticSelection, hapticSuccess } from '../utils/haptics';
@@ -368,6 +369,7 @@ export const WelcomeAuthScreen: React.FC = () => {
   if (view === 'landing') {
     return (
       <View style={styles.root}>
+      <AppBackground />
         <SafeAreaView style={styles.landingSafe}>
           <View style={styles.landingTopBar}>
             <ProgressDots step={0} />
@@ -450,6 +452,7 @@ export const WelcomeAuthScreen: React.FC = () => {
 
   return (
     <View style={styles.root}>
+      <AppBackground />
       <SafeAreaView style={styles.authSafe}>
         <KeyboardAvoidingView
           style={styles.flex1}
@@ -764,7 +767,7 @@ export const WelcomeAuthScreen: React.FC = () => {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: theme.colors.background,
+    backgroundColor: 'transparent',
   },
   flex1: { flex: 1 },
   landingSafe: {

@@ -23,6 +23,7 @@ import { PrimaryButton } from '../components/PrimaryButton';
 import { SECTOR_ICONS } from '../components/SectorChips';
 import { ShiftTimeline } from '../components/ShiftTimeline';
 import type { RootStackParamList } from '../navigation/types';
+import { AppBackground } from '../components/home/ScreenChrome';
 import { theme } from '../theme/tokens';
 import { showAlert, showConfirm } from '../utils/alerts';
 import { hapticSelection, hapticSuccess } from '../utils/haptics';
@@ -152,6 +153,7 @@ export const ShiftDetailScreen: React.FC = () => {
 
   return (
     <View style={styles.root}>
+      <AppBackground />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollBody}>
         <SafeAreaView edges={['top']} style={styles.slimBar}>
           <Pressable onPress={() => navigation.goBack()} style={styles.circleBtn}>
@@ -466,7 +468,7 @@ export const ShiftDetailScreen: React.FC = () => {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: theme.colors.background,
+    backgroundColor: 'transparent',
   },
   missingContainer: {
     flex: 1,

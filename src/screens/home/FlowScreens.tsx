@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Screen, ScreenHeader } from '../../components/home/ScreenChrome';
 import * as Location from 'expo-location';
 import {
   appleMapsUrl,
@@ -49,28 +49,16 @@ function Tx(props: React.ComponentProps<typeof Text>) {
 
 function Shell({ title, children }: { title: string; children: React.ReactNode }) {
   const navigation = useNavigation<Nav>();
-  const insets = useSafeAreaInsets();
   return (
-    <View style={styles.root}>
-      <View style={[styles.bar, { paddingTop: insets.top + 8 }]}>
-        <Pressable onPress={() => navigation.goBack()} style={styles.back} accessibilityRole="button">
-          <Tx style={styles.backText}>‹</Tx>
-        </Pressable>
-        <Tx style={styles.barTitle} numberOfLines={1}>
-          {title}
-        </Tx>
-      </View>
-      <ScrollView
-        contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 28 }}
-        showsVerticalScrollIndicator={false}
-      >
-        {children}
-      </ScrollView>
-    </View>
+    <Screen header={<ScreenHeader title={title} onBack={() => navigation.goBack()} />}>
+      {children}
+    </Screen>
   );
 }
 
 function cardFromShift(shift: Shift, language: 'en' | 'nl' | 'ro' | 'hu' | 'pl'): LiveCardInput {
+  const demo = demoLiveCards(amsterdamClock().minutes).find((item) => item.id === shift.id);
+  if (demo) return demo;
   const km = Math.max(shift.distanceKm, 0.4);
   const name = shift.companyName;
   const variant = /postnl/i.test(name) ? 'postnl' : /mcdonald/i.test(name) ? 'mcdonalds' : 'plain';
@@ -290,7 +278,7 @@ export const HomeShiftScreen: React.FC = () => {
         Team {card.teamStart} – {card.end} · break {card.breakMin} min (set by {card.company}) · max 12 h
       </Tx>
       <Tx style={styles.body}>
-        Paid window {formatHM(live.paidStartMin)} – {formatHM(live.endMin)} ({formatHoursLabel(live.hours)}). Instant 90% {formatEuro(live.instant)} · rest {formatEuro(live.rest)}.
+        Arrive at {formatHM(live.paidStartMin)} (rounded up to the quarter hour). Paid window {formatHM(live.paidStartMin)} – {formatHM(live.endMin)} ({formatHoursLabel(live.hours)}). Instant 90% {formatEuro(live.instant)} · rest {formatEuro(live.rest)}.
       </Tx>
       <Pressable onPress={() => Linking.openURL(appleMapsUrl(shift.address, 'car')).catch(() => {})} style={styles.secondary}>
         <Tx style={styles.secondaryText}>{shift.address}</Tx>
@@ -298,9 +286,9 @@ export const HomeShiftScreen: React.FC = () => {
       <Tx style={styles.cardTitle}>Travel</Tx>
       {([
         ['walk', '🚶', card.walkMin],
-        ['bike', '🚴', card.bikeMin],
+        ['bike', '🚲', card.bikeMin],
         ['car', '🚗', card.carMin],
-      ] as const).map(([mode, emoji, mins]) => (
+      ] as const).filter(([mode, , mins]) => mode !== 'walk' || mins <= 120).map(([mode, emoji, mins]) => (
         <Pressable
           key={mode}
           onPress={() => Linking.openURL(appleMapsUrl(shift.address, mode)).catch(() => {})}

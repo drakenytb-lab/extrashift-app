@@ -22,6 +22,7 @@ import { LanguagePickerModal } from '../components/LanguagePickerModal';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { WorkerAvatar } from '../components/WorkerAvatar';
 import type { RootStackParamList } from '../navigation/types';
+import { AppBackground } from '../components/home/ScreenChrome';
 import { theme } from '../theme/tokens';
 import { showConfirm } from '../utils/alerts';
 import { hapticSuccess } from '../utils/haptics';
@@ -114,6 +115,7 @@ export const ProfileScreen: React.FC = () => {
 
   return (
     <View style={styles.root}>
+      <AppBackground />
       <SafeAreaView edges={['top']} style={styles.topHeader}>
         <Text style={styles.screenTitle}>{t.market.accountTitle}</Text>
       </SafeAreaView>
@@ -513,17 +515,17 @@ export const ProfileScreen: React.FC = () => {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: theme.colors.background,
+    backgroundColor: 'transparent',
   },
   topHeader: {
-    backgroundColor: theme.colors.background,
-    paddingHorizontal: theme.spacing.lg,
+    backgroundColor: 'transparent',
+    paddingHorizontal: 22,
     paddingTop: 10,
     paddingBottom: 10,
   },
   screenTitle: {
     fontSize: 30,
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontFamily: 'Poppins_700Bold',
     color: theme.colors.ink,
     letterSpacing: -0.9,
   },

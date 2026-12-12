@@ -17,6 +17,7 @@ import { useApp } from '../state/AppContext';
 import { ExtraShiftLogo } from '../components/ExtraShiftLogo';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { SECTOR_ICONS } from '../components/SectorChips';
+import { AppBackground } from '../components/home/ScreenChrome';
 import { theme } from '../theme/tokens';
 import type { SectorId, UserRole, WorkMode } from '../types';
 import { hapticSelection } from '../utils/haptics';
@@ -67,6 +68,7 @@ export const OnboardingScreen: React.FC = () => {
 
   return (
     <View style={styles.root}>
+      <AppBackground />
       <SafeAreaView edges={['top']} style={styles.topHeader}>
         <View style={styles.topRow}>
           <ExtraShiftLogo variant="light" size="sm" />
@@ -305,15 +307,13 @@ export const OnboardingScreen: React.FC = () => {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: theme.colors.background,
+    backgroundColor: 'transparent',
   },
   topHeader: {
-    backgroundColor: theme.colors.surface,
-    paddingHorizontal: 20,
+    backgroundColor: 'transparent',
+    paddingHorizontal: 22,
     paddingTop: 10,
     paddingBottom: 18,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
   },
   topRow: {
     flexDirection: 'row',

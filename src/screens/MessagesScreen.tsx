@@ -17,6 +17,7 @@ import { useApp } from '../state/AppContext';
 import { CompanyLogo } from '../components/CompanyLogo';
 import { EmptyState } from '../components/EmptyState';
 import type { RootStackParamList } from '../navigation/types';
+import { AppBackground } from '../components/home/ScreenChrome';
 import { theme } from '../theme/tokens';
 
 export const MessagesScreen: React.FC = () => {
@@ -30,6 +31,7 @@ export const MessagesScreen: React.FC = () => {
 
   return (
     <View style={styles.root}>
+      <AppBackground />
       <SafeAreaView edges={['top']} style={styles.header}>
         <View style={styles.headerRow}>
           {showBack ? (
@@ -124,15 +126,13 @@ export const MessagesScreen: React.FC = () => {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: theme.colors.background,
+    backgroundColor: 'transparent',
   },
   header: {
-    backgroundColor: theme.colors.surface,
-    paddingHorizontal: theme.spacing.lg,
+    backgroundColor: 'transparent',
+    paddingHorizontal: 22,
     paddingTop: 10,
     paddingBottom: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
   },
   headerRow: {
     flexDirection: 'row',
@@ -144,9 +144,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: theme.colors.background,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
+    backgroundColor: '#fff',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -155,7 +153,7 @@ const styles = StyleSheet.create({
   },
   screenTitle: {
     fontSize: 24,
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontFamily: 'Poppins_700Bold',
     color: theme.colors.ink,
     letterSpacing: -0.6,
   },

@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { AppBackground, BottomSheet } from '../components/home/ScreenChrome';
 import MaskedViewBase from '@react-native-masked-view/masked-view';
 
 const MaskedView = MaskedViewBase as React.ComponentType<{
@@ -34,7 +35,8 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { offsetDateISO, toLocalISODate } from '../data/seedShifts';
 import { calculateDistanceKm, DUTCH_CITIES } from '../data/dutchCities';
-import { FULL_TIME_JOBS, appleMapsUrl, loadNotices, shiftFromCard } from '../data/homeCatalog';
+import { FULL_TIME_JOBS, appleMapsUrl, loadNotices, shiftFromCard, workerReady } from '../data/homeCatalog';
+import { pushNotice } from '../data/homeCatalog';
 import { isDemoMode } from '../lib/supabaseClient';
 import { shiftsForWorkerBrowse } from '../lib/ownership';
 import type { RootStackParamList } from '../navigation/types';
@@ -44,7 +46,6 @@ import { ScheduleScreen } from './ScheduleScreen';
 import { ShiftsScreen } from './ShiftsScreen';
 import {
   amsterdamClock,
-  chipRowScale,
   computeLivePay,
   demoLiveCards,
   endsInLabel,
@@ -168,7 +169,7 @@ export const HomeMockScreen: React.FC<{
 }> = ({ showFind, showBooked }) => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
-  const { state, refreshRemote, updateProfile, setFilters, ensureShift } = useApp();
+  const { state, refreshRemote, updateProfile, setFilters, ensureShift, joinShiftNow } = useApp();
   const [tab, setTab] = useState<BoardTab>('live');
   const [sheet, setSheet] = useState<LiveCardInput | null>(null);
   const [clock, setClock] = useState(() => Date.now());
@@ -176,6 +177,8 @@ export const HomeMockScreen: React.FC<{
   const [radius, setRadius] = useState(state.filters.maxDistanceKm && state.filters.maxDistanceKm > 0 ? state.filters.maxDistanceKm : 50);
   const [locOpen, setLocOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [contractCard, setContractCard] = useState<LiveCardInput | null>(null);
+  const [contractAgreed, setContractAgreed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [unread, setUnread] = useState(false);
   const [minRate, setMinRate] = useState(0);
@@ -293,15 +296,9 @@ export const HomeMockScreen: React.FC<{
 
   return (
     <View style={styles.root}>
-      <LinearGradient
-        colors={['#C9B2FF', '#EFE8FF', '#FFFFFF']}
-        locations={[0, 0.42, 0.72]}
-        start={{ x: 0.82, y: 0 }}
-        end={{ x: 0.2, y: 0.55 }}
-        style={StyleSheet.absoluteFill}
-      />
+      <AppBackground />
 
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
+      <View style={styles.header} pointerEvents="box-none">
       <View style={styles.logoRow}>
         <Image source={ES_LOGO} style={styles.logoImg} resizeMode="contain" />
         <Tx style={styles.extraWord}>Extra</Tx>
@@ -352,7 +349,7 @@ export const HomeMockScreen: React.FC<{
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#7A2CF5" />}
-        contentContainerStyle={{ paddingTop: insets.top + 64, paddingBottom: 150 }}
+        contentContainerStyle={{ paddingTop: 112, paddingBottom: 150 }}
       >
       <View style={styles.toggle}>
         <Pressable style={[styles.seg, tab === 'live' && styles.segOn]} onPress={() => setTab('live')}>
@@ -371,10 +368,10 @@ export const HomeMockScreen: React.FC<{
 
       <View style={styles.liveRow}>
         <View style={styles.liveLeft}>
-          <Tx style={styles.liveTitle}>
-            {heading}{' '}
+          <View style={styles.liveTitleRow}>
+            <Tx style={styles.liveTitle}>{heading}</Tx>
             <Tx style={styles.liveCount}>{headingCount}</Tx>
-          </Tx>
+          </View>
           <Pressable onPress={() => setLocOpen(true)} style={styles.locPill} accessibilityRole="button">
             <Svg width={15} height={15} viewBox="0 0 24 24" fill="none">
               <Path
@@ -438,7 +435,8 @@ export const HomeMockScreen: React.FC<{
           onInfo={() => setSheet(card)}
           onContract={() => {
             ensureShift(shiftFromCard(card));
-            navigation.navigate('ContractPreview', { shiftId: card.id });
+            setContractAgreed(false);
+            setContractCard(card);
           }}
           onChip={(mode) => Linking.openURL(appleMapsUrl(card.address || `${card.company}, ${card.city}`, mode)).catch(() => {})}
         />
@@ -454,7 +452,11 @@ export const HomeMockScreen: React.FC<{
           hoursText={`${card.dateLabel ?? ''} ${card.teamStart}–${card.end}`.trim()}
           onOpen={() => openShift(card)}
           onInfo={() => setSheet(card)}
-          onContract={() => navigation.navigate('ContractPreview', { shiftId: card.shiftId || card.id })}
+          onContract={() => {
+            ensureShift(shiftFromCard(card));
+            setContractAgreed(false);
+            setContractCard(card);
+          }}
           onChip={(mode) => Linking.openURL(appleMapsUrl(card.address || `${card.company}, ${card.city}`, mode)).catch(() => {})}
         />
       ))}
@@ -583,6 +585,51 @@ export const HomeMockScreen: React.FC<{
           <Tx style={styles.sheetSaveText}>Show shifts</Tx>
         </Pressable>
       </ChoiceSheet>
+      <BottomSheet
+        visible={contractCard != null}
+        onClose={() => setContractCard(null)}
+      >
+        <View style={styles.grab} />
+        <Tx style={styles.sheetTitle}>Shift contract</Tx>
+        <ScrollView style={{ maxHeight: 280 }} showsVerticalScrollIndicator={false}>
+          <Tx style={styles.contractBody}>
+            {contractCard
+              ? `${contractCard.title} at ${contractCard.company}, ${contractCard.address || contractCard.city}. The employer is ${contractCard.eor}, not Extra Shift. Pay is at least €14,99/h, pre-funded into escrow. You receive 90% after the shift as a wage advance. Breaks are set by the company. The shift cannot exceed 12 hours.`
+              : ''}
+          </Tx>
+        </ScrollView>
+        <Pressable onPress={() => setContractAgreed((value) => !value)} style={styles.checkRow}>
+          <View style={[styles.checkBox, contractAgreed && styles.checkBoxOn]} />
+          <Tx style={styles.contractBody}>I have read this contract and I sign it.</Tx>
+        </Pressable>
+        <Pressable
+          onPress={() => {
+            if (!contractCard || !contractAgreed) return;
+            const shift = shiftFromCard(contractCard);
+            ensureShift(shift);
+            if (!workerReady(state.profile)) {
+              setContractCard(null);
+              navigation.navigate('JoinOnboarding', { shiftId: shift.id });
+              return;
+            }
+            const applicationId = joinShiftNow(shift);
+            if (!applicationId) return;
+            pushNotice({
+              id: `n-${applicationId}`,
+              kind: 'contract',
+              title: 'Contract signed',
+              body: `${shift.title.en} at ${shift.companyName}.`,
+              at: new Date().toISOString(),
+              read: false,
+            }).catch(() => {});
+            setContractCard(null);
+            navigation.navigate('YoureIn', { shiftId: shift.id, applicationId });
+          }}
+          style={[styles.sheetSave, !contractAgreed && { opacity: 0.45 }]}
+        >
+          <Tx style={styles.sheetSaveText}>Sign and continue</Tx>
+        </Pressable>
+      </BottomSheet>
     </View>
   );
 };
@@ -609,10 +656,15 @@ const LiveCardView: React.FC<{
     .join(' · ');
 
   return (
-    <Pressable
-      onPress={onOpen}
-      style={[styles.card, card.variant === 'mcdonalds' && styles.cardMc, card.variant === 'plain' && styles.cardPlain]}
-    >
+    <Pressable onPress={onOpen} style={styles.card}>
+      <View
+        style={[
+          styles.cardFill,
+          card.variant === 'mcdonalds' && styles.cardMc,
+          card.variant === 'plain' && styles.cardPlain,
+        ]}
+        pointerEvents="box-none"
+      >
       {card.variant === 'postnl' ? (
         <>
           <Image source={POSTNL_COVER} style={styles.cover} resizeMode="stretch" />
@@ -661,7 +713,8 @@ const LiveCardView: React.FC<{
         <View style={[styles.progressFill, { width: `${Math.round(pay.progress * 1000) / 10}%` }]} />
       </View>
 
-      <View style={[styles.badge, card.variant === 'mcdonalds' && styles.badgeMc]}>
+      </View>
+      <View style={[styles.badge, card.variant === 'mcdonalds' && styles.badgeMc, card.variant === 'plain' && styles.badgePlain]}>
         {card.variant === 'postnl' ? (
           <Image source={POSTNL_LOGO} style={styles.badgeImg} resizeMode="contain" />
         ) : (
@@ -694,7 +747,7 @@ const LiveCardView: React.FC<{
         <View style={styles.arrive}>
           <Tx style={styles.arriveEmoji}>{pay.emoji}</Tx>
           <Tx style={styles.arriveText}>
-            Arrive at <Tx style={styles.arriveTime}>{formatHM(pay.arriveMin)}</Tx>
+            Arrive at <Tx style={styles.arriveTime}>{formatHM(pay.paidStartMin)}</Tx>
           </Tx>
         </View>
       </View>
@@ -712,11 +765,15 @@ const LiveCardView: React.FC<{
         </Tx>
       </View>
       <View style={styles.footerRow}>
-        <FittedChips>
-          <TravelChip emoji="🚶" label={formatDuration(card.walkMin)} onPress={() => onChip('walk')} />
-          <TravelChip emoji="🚴" label={formatDuration(card.bikeMin)} onPress={() => onChip('bike')} />
-          <TravelChip emoji="🚗" label={formatDuration(card.carMin)} onPress={() => onChip('car')} />
-        </FittedChips>
+        <View style={styles.chipsBox} onLayout={() => {}}>
+          <View style={styles.chipsInner}>
+            {card.walkMin <= 120 ? (
+              <TravelChip emoji="🚶" label={formatDuration(card.walkMin)} onPress={() => onChip('walk')} />
+            ) : null}
+            <TravelChip emoji="🚲" label={formatDuration(card.bikeMin)} onPress={() => onChip('bike')} />
+            <TravelChip emoji="🚗" label={formatDuration(card.carMin)} onPress={() => onChip('car')} />
+          </View>
+        </View>
         <Pressable onPress={onContract} style={styles.contract}>
         <Svg width={15} height={15} viewBox="0 0 24 24" fill="none">
           <Path d="M7 3h7l4 4v14H7z" stroke="#fff" strokeWidth={2} strokeLinejoin="round" />
@@ -728,25 +785,6 @@ const LiveCardView: React.FC<{
     </Pressable>
   );
 };
-
-function FittedChips({ children }: { children: React.ReactNode }) {
-  const [avail, setAvail] = useState(0);
-  const [natural, setNatural] = useState(0);
-  const scale = chipRowScale(avail, natural);
-  return (
-    <View style={styles.chipsBox} onLayout={(event) => setAvail(event.nativeEvent.layout.width)}>
-      <View
-        onLayout={(event) => setNatural(event.nativeEvent.layout.width)}
-        style={[
-          styles.chipsInner,
-          { transform: [{ scale }], transformOrigin: 'left center' },
-        ]}
-      >
-        {children}
-      </View>
-    </View>
-  );
-}
 
 function TravelChip({ emoji, label, onPress }: { emoji: string; label: string; onPress: () => void }) {
   return (
@@ -771,19 +809,16 @@ function ChoiceSheet({
   children: React.ReactNode;
 }) {
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.dim} onPress={onClose} />
-      <View style={styles.sheet}>
-        <View style={styles.grab} />
-        <View style={styles.sheetHead}>
-          <Tx style={styles.sheetTitle}>{title}</Tx>
-          <Pressable onPress={onClose} style={styles.sheetClose}>
-            <Tx style={styles.sheetCloseText}>×</Tx>
-          </Pressable>
-        </View>
-        {children}
+    <BottomSheet visible={visible} onClose={onClose}>
+      <View style={styles.grab} />
+      <View style={styles.sheetHead}>
+        <Tx style={styles.sheetTitle}>{title}</Tx>
+        <Pressable onPress={onClose} style={styles.sheetClose}>
+          <Tx style={styles.sheetCloseText}>×</Tx>
+        </Pressable>
       </View>
-    </Modal>
+      {children}
+    </BottomSheet>
   );
 }
 
@@ -810,16 +845,19 @@ function PaySheet({
   visible: boolean;
   onClose: () => void;
 }) {
-  if (!card) return null;
-  const pay = computeLivePay(card, nowMin);
+  const held = React.useRef(card);
+  if (card) held.current = card;
+  const data = held.current;
+  if (!data) return null;
+  const pay = computeLivePay(data, nowMin);
   const rows: Array<{ label: string; sub?: string; value: string; kind?: 'net' | 'instant' }> = [
-    { label: 'Hourly rate', sub: `Gross, set by ${card.company}`, value: `${formatEuro(pay.rate)} / h` },
+    { label: 'Hourly rate', sub: `Gross, set by ${data.company}`, value: `${formatEuro(pay.rate)} / h` },
     {
       label: 'Hours',
       sub: `${formatHM(pay.paidStartMin)} – ${formatHM(pay.endMin)}`,
       value: formatHoursLabel(pay.hours),
     },
-    { label: `Break · ${card.breakMin} min · paid`, sub: `set by ${card.company}`, value: 'Paid' },
+    { label: `Break · ${data.breakMin} min · paid`, sub: `set by ${data.company}`, value: 'Paid' },
     {
       label: 'Gross pay',
       sub: `${formatEuro(pay.rate)} × ${String(pay.hours).replace('.', ',')} h`,
@@ -842,13 +880,11 @@ function PaySheet({
   ];
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.dim} onPress={onClose} />
-      <View style={styles.sheet}>
-        <View style={styles.grab} />
+    <BottomSheet visible={visible} onClose={onClose}>
+      <View style={styles.grab} />
         <View style={styles.sheetHead}>
           <View style={styles.sheetLogo}>
-            {card.variant === 'postnl' ? (
+            {data.variant === 'postnl' ? (
               <Image source={POSTNL_LOGO} style={styles.sheetLogoImg} resizeMode="contain" />
             ) : (
               <Svg width={28} height={28} viewBox="0 0 42 42">
@@ -862,7 +898,7 @@ function PaySheet({
           <View style={{ flex: 1 }}>
             <Tx style={styles.sheetTitle}>Pay details</Tx>
             <Tx style={styles.sheetSub}>
-              {card.title} · {card.company} · {card.city}
+              {data.title} · {data.company} · {data.city}
             </Tx>
           </View>
           <Pressable onPress={onClose} style={styles.sheetClose}>
@@ -909,12 +945,11 @@ function PaySheet({
                 <Path d="M14 3v4h4M10 12h5M10 16h5" stroke="#7C3AED" strokeWidth={2} />
               </Svg>
             </View>
-            <Tx style={styles.noteText}>Employer of record: {card.eor}</Tx>
+            <Tx style={styles.noteText}>Employer of record: {data.eor}</Tx>
           </View>
           <Tx style={styles.disclaimer}>Estimate. Final amounts on your payslip.</Tx>
         </ScrollView>
-      </View>
-    </Modal>
+    </BottomSheet>
   );
 }
 
@@ -933,16 +968,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingBottom: 8,
-    backgroundColor: '#EFE8FF',
+    paddingHorizontal: 22,
+    height: 108,
+    backgroundColor: 'transparent',
   },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  headerActions: { position: 'absolute', top: 56, right: 20, flexDirection: 'row', alignItems: 'center', gap: 10 },
   logoRow: {
+    position: 'absolute',
+    top: 62,
+    left: 22,
     height: 36,
     flexDirection: 'row',
     alignItems: 'center',
-    flexShrink: 1,
   },
   logoImg: { width: 28.4, height: 18, marginRight: 8 },
   extraWord: { ...WORD, color: '#15131F' },
@@ -974,7 +1011,6 @@ const styles = StyleSheet.create({
   },
   toggle: {
     marginHorizontal: 20,
-    marginTop: 8,
     height: 46,
     borderRadius: 23,
     backgroundColor: '#fff',
@@ -992,22 +1028,25 @@ const styles = StyleSheet.create({
   segOn: { backgroundColor: '#15131F' },
   segText: { fontFamily: 'Poppins_700Bold', fontSize: 14, color: '#15131F' },
   segOnText: { fontFamily: 'Poppins_700Bold', fontSize: 14, color: '#fff' },
-  emoji: { fontSize: 14, marginRight: 6 },
+  emoji: { fontSize: 15, marginRight: 6, transform: [{ translateY: -1.5 }] },
   emojiSm: { fontSize: 15 },
   liveRow: {
     marginHorizontal: 20,
-    marginTop: 14,
+    marginTop: 16,
     height: 40,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  liveLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
-  liveTitle: { fontFamily: 'Poppins_700Bold', fontSize: 17, letterSpacing: -0.2, color: '#15131F' },
+  liveLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
+  liveTitleRow: { flexDirection: 'row', alignItems: 'center' },
+  liveTitle: { fontFamily: 'Poppins_700Bold', fontSize: 17, lineHeight: 21, letterSpacing: -0.2, color: '#15131F' },
   liveCount: {
     color: '#7C3AED',
     fontFamily: 'Poppins_700Bold',
     fontSize: 17,
+    lineHeight: 21,
+    marginLeft: 6,
   },
   locPill: {
     flexDirection: 'row',
@@ -1019,7 +1058,7 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     backgroundColor: '#F4F0FE',
   },
-  locPillText: { fontFamily: 'Poppins_600SemiBold', fontSize: 12.5, color: '#5B21B6' },
+  locPillText: { fontFamily: 'Poppins_600SemiBold', fontSize: 12.5, lineHeight: 16.5, color: '#5B21B6' },
   filterBtn: {
     width: 40,
     height: 40,
@@ -1043,7 +1082,7 @@ const styles = StyleSheet.create({
   },
   info: {
     marginHorizontal: 20,
-    marginTop: 12,
+    marginTop: 14,
     height: 72,
     borderRadius: 18,
     backgroundColor: '#fff',
@@ -1070,16 +1109,25 @@ const styles = StyleSheet.create({
   infoSub: { fontFamily: 'Poppins_400Regular', fontSize: 12, color: '#8A8799', marginTop: 3 },
   card: {
     marginHorizontal: 20,
-    marginTop: 14,
+    marginTop: 16,
     height: 250,
     borderRadius: 24,
-    overflow: 'hidden',
-    backgroundColor: '#F56900',
+    backgroundColor: 'transparent',
     shadowColor: '#15131F',
     shadowOpacity: 0.16,
     shadowRadius: 24,
     shadowOffset: { width: 0, height: 8 },
     elevation: 6,
+  },
+  cardFill: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    borderRadius: 24,
+    overflow: 'hidden',
+    backgroundColor: '#F56900',
   },
   cardMc: { backgroundColor: '#C8000A' },
   cardPlain: { backgroundColor: '#5B21B6' },
@@ -1107,7 +1155,15 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: '#FF3B30',
   },
-  liveBadgeText: { color: '#fff', fontFamily: 'Poppins_700Bold', fontSize: 12.5, letterSpacing: 0.3 },
+  liveBadgeText: {
+    color: '#fff',
+    fontFamily: 'Poppins_700Bold',
+    fontSize: 12.5,
+    letterSpacing: 0.3,
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
+  },
   hoursPill: {
     position: 'absolute',
     top: 16,
@@ -1119,7 +1175,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 3,
   },
-  hoursText: { color: '#fff', fontFamily: 'Poppins_600SemiBold', fontSize: 9, letterSpacing: -0.2 },
+  hoursText: {
+    color: '#fff',
+    fontFamily: 'Poppins_600SemiBold',
+    fontSize: 9,
+    letterSpacing: -0.2,
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
+  },
   progressTrack: {
     position: 'absolute',
     top: 49,
@@ -1138,17 +1202,22 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 12,
     right: 16,
-    width: 44,
-    height: 44,
-    borderRadius: 13,
-    overflow: 'hidden',
+    width: 48,
+    height: 48,
+    borderRadius: 15,
     borderWidth: 2,
     borderColor: '#fff',
     backgroundColor: '#fff',
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#15131F',
+    shadowOpacity: 0.22,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 8,
   },
   badgeMc: { backgroundColor: '#DA0F0F' },
+  badgePlain: { backgroundColor: '#fff' },
   badgeImg: { width: 38, height: 38 },
   role: {
     position: 'absolute',
@@ -1160,6 +1229,9 @@ const styles = StyleSheet.create({
     fontSize: 30,
     letterSpacing: -0.8,
     lineHeight: 36,
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
   },
   net: {
     position: 'absolute',
@@ -1169,6 +1241,9 @@ const styles = StyleSheet.create({
     fontFamily: 'Poppins_700Bold',
     fontSize: 26,
     letterSpacing: -0.7,
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
   },
   instantRow: {
     position: 'absolute',
@@ -1178,7 +1253,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   instantEmoji: { fontSize: 14, marginRight: 1 },
-  instantText: { color: '#fff', fontFamily: 'Poppins_700Bold', fontSize: 12 },
+  instantText: {
+    color: '#fff',
+    fontFamily: 'Poppins_700Bold',
+    fontSize: 12,
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
+  },
   grossRow: {
     position: 'absolute',
     top: 134,
@@ -1190,7 +1272,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   grossLeft: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  grossText: { color: '#fff', fontFamily: 'Poppins_600SemiBold', fontSize: 12, letterSpacing: -0.1 },
+  grossText: {
+    color: '#fff',
+    fontFamily: 'Poppins_600SemiBold',
+    fontSize: 12,
+    letterSpacing: -0.1,
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
+  },
   arrive: {
     height: 24,
     borderRadius: 12,
@@ -1203,8 +1293,23 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.32)',
   },
   arriveEmoji: { fontSize: 14, marginRight: 3 },
-  arriveText: { color: '#fff', fontFamily: 'Poppins_700Bold', fontSize: 12 },
-  arriveTime: { marginLeft: 2, fontFamily: 'Poppins_700Bold', fontSize: 12, color: '#fff' },
+  arriveText: {
+    color: '#fff',
+    fontFamily: 'Poppins_700Bold',
+    fontSize: 12,
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
+  },
+  arriveTime: {
+    marginLeft: 2,
+    fontFamily: 'Poppins_700Bold',
+    fontSize: 12,
+    color: '#fff',
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
+  },
   place: {
     position: 'absolute',
     top: 164,
@@ -1222,23 +1327,31 @@ const styles = StyleSheet.create({
     maxWidth: '92%',
   },
   placeWide: { width: 322, paddingRight: 6, letterSpacing: -0.25 },
-  placeText: { color: '#fff', fontFamily: 'Poppins_600SemiBold', fontSize: 13, flexShrink: 1 },
+  placeText: {
+    color: '#fff',
+    fontFamily: 'Poppins_600SemiBold',
+    fontSize: 13,
+    flexShrink: 1,
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
+  },
   placeTight: { letterSpacing: -0.25, fontSize: 12 },
   footerRow: {
     position: 'absolute',
-    left: 12,
-    right: 12,
+    left: 8,
+    right: 8,
     bottom: 13,
     height: 28,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 5,
   },
   chipsBox: {
     flex: 1,
     minWidth: 0,
     flexShrink: 1,
-    overflow: 'hidden',
+    overflow: 'visible',
     height: 28,
     justifyContent: 'center',
   },
@@ -1257,7 +1370,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 6,
-    gap: 4,
+    gap: 3,
     flexShrink: 0,
   },
   travelEmoji: { fontSize: 14, lineHeight: 16 },
@@ -1269,8 +1382,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#7C3AED',
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: 9,
-    paddingRight: 11,
+    paddingHorizontal: 10,
     gap: 5,
     shadowColor: '#15131F',
     shadowOpacity: 0.3,
@@ -1360,4 +1472,8 @@ const styles = StyleSheet.create({
   choiceLabel: { fontFamily: 'Poppins_700Bold', fontSize: 13, color: '#15131F', marginBottom: 8 },
   sheetSave: { backgroundColor: '#7A2CF5', borderRadius: 14, minHeight: 46, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   sheetSaveText: { color: '#fff', fontFamily: 'Poppins_700Bold', fontSize: 15 },
+  contractBody: { fontFamily: 'Poppins_400Regular', fontSize: 14, lineHeight: 20, color: '#3A3748', marginTop: 8 },
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
+  checkBox: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: '#7A2CF5' },
+  checkBoxOn: { backgroundColor: '#7A2CF5' },
 });

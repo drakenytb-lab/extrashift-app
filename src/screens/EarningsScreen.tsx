@@ -19,6 +19,7 @@ import { EmptyState } from '../components/EmptyState';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ShiftTimeline } from '../components/ShiftTimeline';
 import type { RootStackParamList } from '../navigation/types';
+import { AppBackground } from '../components/home/ScreenChrome';
 import { theme } from '../theme/tokens';
 import { showAlert } from '../utils/alerts';
 import { hapticSuccess } from '../utils/haptics';
@@ -93,6 +94,7 @@ export const EarningsScreen: React.FC = () => {
 
   return (
     <View style={styles.root}>
+      <AppBackground />
       <SafeAreaView edges={['top']} style={styles.header}>
         <Text style={styles.screenTitle}>🤑 {t.earnings.title}</Text>
       </SafeAreaView>
@@ -378,22 +380,23 @@ export const EarningsScreen: React.FC = () => {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: theme.colors.background,
+    backgroundColor: 'transparent',
   },
   header: {
-    backgroundColor: theme.colors.background,
-    paddingHorizontal: theme.spacing.lg,
+    backgroundColor: 'transparent',
+    paddingHorizontal: 22,
     paddingTop: 10,
     paddingBottom: 10,
   },
   screenTitle: {
     fontSize: 30,
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontFamily: 'Poppins_700Bold',
     color: theme.colors.ink,
     letterSpacing: -0.9,
   },
   scrollContent: {
-    padding: theme.spacing.lg,
+    paddingHorizontal: 20,
+    paddingTop: 8,
     paddingBottom: 130,
     gap: 16,
   },

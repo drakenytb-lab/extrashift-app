@@ -16,6 +16,7 @@ import { formatTimestampTime } from '../i18n';
 import { useApp } from '../state/AppContext';
 import { CompanyLogo } from '../components/CompanyLogo';
 import type { RootStackParamList } from '../navigation/types';
+import { AppBackground } from '../components/home/ScreenChrome';
 import { theme } from '../theme/tokens';
 
 export const ChatDetailScreen: React.FC = () => {
@@ -49,6 +50,7 @@ export const ChatDetailScreen: React.FC = () => {
 
   return (
     <View style={styles.root}>
+      <AppBackground />
       <SafeAreaView edges={['top']} style={styles.header}>
         <View style={styles.headerRow}>
           <Pressable onPress={() => navigation.goBack()} style={styles.backBtn}>
@@ -149,7 +151,7 @@ export const ChatDetailScreen: React.FC = () => {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: theme.colors.background,
+    backgroundColor: 'transparent',
   },
   missing: {
     flex: 1,
@@ -162,7 +164,7 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans_700Bold',
   },
   header: {
-    backgroundColor: theme.colors.surface,
+    backgroundColor: 'transparent',
     paddingHorizontal: 14,
     paddingTop: 8,
     paddingBottom: 12,
@@ -189,7 +191,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 16,
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontFamily: 'Poppins_700Bold',
     color: theme.colors.ink,
   },
   sub: {

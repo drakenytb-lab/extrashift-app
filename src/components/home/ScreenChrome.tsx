@@ -1,0 +1,223 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Animated,
+  Modal,
+  PanResponder,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+/**
+ * Mockup page background (home frame, 390×844):
+ * background:#fff;
+ * background-image: radial-gradient(125% 58% at 100% -8%,
+ *   rgba(186,148,255,.62) 0%, rgba(214,196,255,.30) 34%, rgba(255,255,255,0) 70%);
+ * One layer behind the header and the content, so scrolling never shows a seam.
+ */
+export function AppBackground() {
+  const id = useRef(`esGlow${Math.random().toString(36).slice(2, 8)}`).current;
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFFFF' }]} />
+      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+        <Defs>
+          <RadialGradient id={id} cx="100%" cy="-8%" rx="125%" ry="58%" fx="100%" fy="0%">
+            <Stop offset="0" stopColor="#BA94FF" stopOpacity="0.62" />
+            <Stop offset="0.34" stopColor="#D6C4FF" stopOpacity="0.3" />
+            <Stop offset="0.7" stopColor="#FFFFFF" stopOpacity="0" />
+          </RadialGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id})`} />
+      </Svg>
+    </View>
+  );
+}
+
+const backCircle = {
+  width: 40,
+  height: 40,
+  borderRadius: 20,
+  backgroundColor: '#fff',
+  alignItems: 'center' as const,
+  justifyContent: 'center' as const,
+  shadowColor: '#15131F',
+  shadowOpacity: 0.08,
+  shadowRadius: 8,
+  shadowOffset: { width: 0, height: 2 },
+};
+
+export function ScreenHeader({ title, onBack }: { title: string; onBack?: () => void }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.header, { paddingTop: Math.max(insets.top, 20) + 8 }]}>
+      {onBack ? (
+        <Pressable onPress={onBack} style={backCircle} accessibilityRole="button" accessibilityLabel="Back">
+          <Text allowFontScaling={false} style={styles.backMark}>
+            ‹
+          </Text>
+        </Pressable>
+      ) : (
+        <View style={{ width: 40 }} />
+      )}
+      <Text allowFontScaling={false} numberOfLines={1} style={styles.headerTitle}>
+        {title}
+      </Text>
+    </View>
+  );
+}
+
+export function Screen({
+  children,
+  header,
+  scroll = true,
+  contentContainerStyle,
+}: {
+  children: React.ReactNode;
+  header?: React.ReactNode;
+  scroll?: boolean;
+  contentContainerStyle?: object;
+}) {
+  const insets = useSafeAreaInsets();
+  const body = scroll ? (
+    <ScrollView
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={[{ paddingHorizontal: 20, paddingBottom: insets.bottom + 32 }, contentContainerStyle]}
+    >
+      {children}
+    </ScrollView>
+  ) : (
+    children
+  );
+  return (
+    <View style={styles.screen}>
+      <AppBackground />
+      {header}
+      {body}
+    </View>
+  );
+}
+
+const HIDDEN_Y = 720;
+
+/** Backdrop fades 0→0.45 in 250ms. The sheet springs up (damping 20). */
+export function BottomSheet({
+  visible,
+  onClose,
+  children,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  const [rendered, setRendered] = useState(visible);
+  const backdrop = useRef(new Animated.Value(0)).current;
+  const translateY = useRef(new Animated.Value(HIDDEN_Y)).current;
+
+  const open = () => {
+    translateY.setValue(HIDDEN_Y);
+    backdrop.setValue(0);
+    Animated.parallel([
+      Animated.timing(backdrop, { toValue: 1, duration: 250, useNativeDriver: true }),
+      Animated.spring(translateY, {
+        toValue: 0,
+        damping: 20,
+        stiffness: 220,
+        mass: 0.85,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
+
+  const close = () => {
+    Animated.parallel([
+      Animated.timing(backdrop, { toValue: 0, duration: 250, useNativeDriver: true }),
+      Animated.timing(translateY, { toValue: HIDDEN_Y, duration: 250, useNativeDriver: true }),
+    ]).start(({ finished }) => {
+      if (finished) setRendered(false);
+    });
+  };
+
+  useEffect(() => {
+    if (visible) setRendered(true);
+  }, [visible]);
+
+  useEffect(() => {
+    if (!rendered) return;
+    if (visible) open();
+    else close();
+    // open/close are stable enough for this mount cycle
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, rendered]);
+
+  const pan = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, gesture) => gesture.dy > 8 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
+      onPanResponderMove: (_, gesture) => {
+        if (gesture.dy > 0) translateY.setValue(gesture.dy);
+      },
+      onPanResponderRelease: (_, gesture) => {
+        if (gesture.dy > 90 || gesture.vy > 0.85) onClose();
+        else {
+          Animated.spring(translateY, {
+            toValue: 0,
+            damping: 20,
+            stiffness: 220,
+            mass: 0.85,
+            useNativeDriver: true,
+          }).start();
+        }
+      },
+    })
+  ).current;
+
+  if (!rendered) return null;
+
+  const opacity = backdrop.interpolate({ inputRange: [0, 1], outputRange: [0, 0.45] });
+
+  return (
+    <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={onClose}>
+      <View style={styles.sheetRoot}>
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#15131F', opacity }]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Dismiss" />
+        </Animated.View>
+        <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]} {...pan.panHandlers}>
+          {children}
+        </Animated.View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: '#fff' },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 22,
+    paddingBottom: 10,
+  },
+  headerTitle: {
+    flex: 1,
+    fontFamily: 'Poppins_700Bold',
+    fontSize: 20,
+    letterSpacing: -0.4,
+    color: '#15131F',
+  },
+  backMark: { fontSize: 30, lineHeight: 32, color: '#15131F', marginTop: -2, fontFamily: 'Poppins_500Medium' },
+  sheetRoot: { flex: 1, justifyContent: 'flex-end' },
+  sheet: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 28,
+    maxHeight: '88%',
+  },
+});
