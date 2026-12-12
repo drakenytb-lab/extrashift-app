@@ -123,15 +123,30 @@ export function formatHoursLabel(hours: number): string {
   return `${h} h ${m} min`;
 }
 
+/** 7.25 h → 7h 15m. Same wording on the confirm sheet and the shift summary. */
+export function formatPaidHours(hours: number): string {
+  const total = Math.round(hours * 60);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return `${h}h ${String(m).padStart(2, '0')}m`;
+}
+
 /** Countdown label, minutes rounded down. */
 export function endsInLabel(remainMin: number): string {
   const rem = Math.max(0, Math.floor(remainMin));
   return `ends in ${Math.floor(rem / 60)}h ${String(rem % 60).padStart(2, '0')}m`;
 }
 
+/** Clock span minus the company break, never over 12 h. Break is unpaid. */
+export function paidHoursBetween(startMin: number, endMin: number, breakMin: number): number {
+  const span = Math.max(0, endMin - startMin);
+  const unpaid = Math.min(span, Math.max(0, breakMin || 0));
+  return Math.min(12, Math.max(0, span - unpaid) / 60);
+}
+
 /**
  * Paid window starts at the earliest arrival, rounded UP to the next 15 minutes,
- * and runs until the shift end. Recompute when the clock crosses :00 or :30.
+ * and runs until the shift end. The company break is unpaid.
  */
 export function computeLivePay(input: LiveCardInput, nowMinutes: number, nowSeconds?: number): LivePay {
   const rate = Math.max(MIN_HOURLY_EUR, input.rate);
@@ -144,21 +159,19 @@ export function computeLivePay(input: LiveCardInput, nowMinutes: number, nowSeco
   const paidStart = Math.ceil(arrive / 15) * 15;
   let end = parseHM(input.end);
   if (end <= slot) end += 1440;
-  const mins = Math.max(0, end - paidStart);
-  const hours = mins / 60;
+  const hours = paidHoursBetween(paidStart, end, input.breakMin);
   const gross = Math.round(rate * hours * 100) / 100;
   const net = Math.round(gross * input.netRatio);
   const instant = Math.round(net * 0.9);
   const remainMin = Math.max(0, end - slot);
 
   let progress = 0;
-  if (nowSeconds != null) {
-    const team = parseHM(input.teamStart);
-    let elapsed = nowSeconds - team * 60;
-    if (elapsed < 0) elapsed += 86400;
-    let total = end * 60 - team * 60;
-    if (total <= 0) total += 86400;
-    progress = Math.max(0, Math.min(1, elapsed / total));
+  if (nowSeconds != null && end > paidStart) {
+    let cursor = nowSeconds;
+    const startSec = paidStart * 60;
+    const endSec = end * 60;
+    if (end > 1440 && cursor < startSec) cursor += 86400;
+    progress = Math.max(0, Math.min(1, (cursor - startSec) / (endSec - startSec)));
   }
 
   return {
@@ -180,15 +193,18 @@ export function computeLivePay(input: LiveCardInput, nowMinutes: number, nowSeco
   };
 }
 
-/** Paid hours for a shift that has not started: clock span minus the company break, never over 12 h. */
-export function scheduledHours(input: LiveCardInput): number {
-  let start = parseHM(input.teamStart);
+/** A shift that has not started: you arrive at the posted start, rounded up to the quarter hour. */
+export function scheduledArrival(input: LiveCardInput): { start: number; end: number } {
+  const start = Math.ceil(parseHM(input.teamStart) / 15) * 15;
   let end = parseHM(input.end);
   if (end <= start) end += 1440;
-  const span = (end - start) / 60;
-  const breakH = Math.min(span * 0.25, (input.breakMin || 0) / 60);
-  const hours = Math.round((span - breakH) * 4) / 4;
-  return Math.min(12, Math.max(1, hours));
+  return { start, end };
+}
+
+/** Paid hours for a shift that has not started. The break is unpaid, and a shift never exceeds 12 h. */
+export function scheduledHours(input: LiveCardInput): number {
+  const window = scheduledArrival(input);
+  return paidHoursBetween(window.start, window.end, input.breakMin);
 }
 
 /** Live demo cards and shifts whose window contains "now" use live pay. Upcoming shifts use the scheduled window. */
@@ -214,9 +230,9 @@ export function computeScheduledPay(input: LiveCardInput, nowMinutes: number, no
   const gross = Math.round(rate * hours * 100) / 100;
   const net = Math.round(gross * (input.netRatio > 0 ? input.netRatio : 0.85));
   const instant = Math.round(net * 0.9);
-  const start = parseHM(input.teamStart);
-  let end = parseHM(input.end);
-  if (end <= start) end += 1440;
+  const window = scheduledArrival(input);
+  const start = window.start;
+  const end = window.end;
   return {
     ...live,
     rate,

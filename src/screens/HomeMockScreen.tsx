@@ -913,7 +913,7 @@ function PaySheet({
       sub: `${formatHM(pay.paidStartMin)} – ${formatHM(pay.endMin)}`,
       value: formatHoursLabel(pay.hours),
     },
-    { label: `Break · ${data.breakMin} min · paid`, sub: `set by ${data.company}`, value: 'Paid' },
+    { label: `Break · ${data.breakMin} min`, sub: `set by ${data.company}`, value: 'Unpaid' },
     {
       label: 'Gross pay',
       sub: `${formatEuro(pay.rate)} × ${String(pay.hours).replace('.', ',')} h`,

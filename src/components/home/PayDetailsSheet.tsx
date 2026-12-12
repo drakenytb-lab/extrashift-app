@@ -36,10 +36,10 @@ export function PayDetailsSheet({
     { label: 'Hourly rate', sub: `Gross, set by ${data.company}`, value: `${formatEuro(pay.rate)} / h` },
     {
       label: 'Hours you are paid',
-      sub: `${formatHM(pay.paidStartMin)} – ${formatHM(pay.endMin)}`,
+      sub: `${formatHM(pay.paidStartMin)} – ${formatHM(pay.endMin)}${data.breakMin ? ` · minus ${data.breakMin} min break` : ''}`,
       value: formatHoursLabel(pay.hours),
     },
-    { label: `Break · ${data.breakMin} min`, sub: `Set by ${data.company}`, value: 'Paid' },
+    { label: `Break · ${data.breakMin} min`, sub: `Set by ${data.company}`, value: 'Unpaid' },
     {
       label: 'Gross pay',
       sub: `${formatEuro(pay.rate)} × ${String(pay.hours.toFixed(2)).replace('.', ',')} h`,

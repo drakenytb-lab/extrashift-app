@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -41,6 +41,7 @@ import {
   formatEuro,
   formatEuroGroup,
   formatHM,
+  formatPaidHours,
   parseHM,
   type LiveCardInput,
 } from '../../components/home/livePay';
@@ -138,10 +139,7 @@ function amsterdamWallMs(totalMin: number, base = new Date()): number {
 }
 
 function workedLabel(mins: number): string {
-  const whole = Math.max(0, Math.round(mins));
-  const h = Math.floor(whole / 60);
-  const m = whole % 60;
-  return `${h}h ${String(m).padStart(2, '0')}m`;
+  return formatPaidHours(mins / 60);
 }
 
 function cardFromShift(shift: Shift, language: 'en' | 'nl' | 'ro' | 'hu' | 'pl'): LiveCardInput {
@@ -724,6 +722,9 @@ export const ActiveShiftScreen: React.FC = () => {
   const shift = useShift(route.params.shiftId);
   const card = useMemo(() => (shift ? cardFromShift(shift, state.language) : null), [shift, state.language]);
   const quote = useLiveQuote(card);
+  const lockedPay = useRef(quote);
+  if (quote && !lockedPay.current) lockedPay.current = quote;
+  const pay = lockedPay.current ?? quote;
   const [now, setNow] = useState(Date.now());
   const [rating, setRating] = useState(5);
   const [done, setDone] = useState(false);
@@ -732,24 +733,23 @@ export const ActiveShiftScreen: React.FC = () => {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
-  const startMin = parseHM(card?.teamStart || shift?.startTime || '09:00');
-  let endMin = parseHM(card?.end || shift?.endTime || '17:00');
-  if (endMin <= startMin) endMin += 1440;
-  const breakMin = shift?.breakMinutes ?? card?.breakMin ?? 0;
-  let startedAt = amsterdamWallMs(startMin, new Date(now));
-  const windowMs = (endMin - startMin) * 60_000;
+  const payStart = pay?.paidStartMin ?? parseHM(card?.teamStart || shift?.startTime || '09:00');
+  const payEnd = pay?.endMin ?? parseHM(card?.end || shift?.endTime || '17:00');
+  const breakMin = card?.breakMin ?? shift?.breakMinutes ?? 0;
+  let startedAt = amsterdamWallMs(payStart % 1440, new Date(now));
+  if (payStart >= 1440) startedAt += 86_400_000;
+  const windowMs = Math.max(60_000, (payEnd - payStart) * 60_000);
   const yesterday = startedAt - 86_400_000;
   if (now < startedAt && now >= yesterday && now < yesterday + windowMs) startedAt = yesterday;
   const elapsed = Math.max(0, Math.floor((now - startedAt) / 1000));
-  const totalSec = Math.max(60, (endMin - startMin) * 60);
-  const progress = Math.min(1, elapsed / totalSec);
+  const progress = Math.min(1, elapsed / (windowMs / 1000));
   const eh = Math.floor(elapsed / 3600);
   const em = Math.floor((elapsed % 3600) / 60);
   const es = elapsed % 60;
   const clockLabel = `${eh}h ${String(em).padStart(2, '0')}m`;
-  const hourlyNet = quote && quote.hours > 0 ? quote.net / quote.hours : (shift?.hourlyRate ?? 15) * 0.85;
-  const earned = Math.min(quote?.net ?? hourlyNet * 12, Math.max(0, hourlyNet * (elapsed / 3600)));
-  const workedMin = Math.max(0, endMin - startMin - breakMin);
+  const hourlyNet = pay && pay.hours > 0 ? pay.net / pay.hours : 0;
+  const earned = Math.min(pay?.net ?? 0, Math.max(0, hourlyNet * (elapsed / 3600)));
+  const workedMin = Math.round((pay?.hours ?? 0) * 60);
   const finish = () => {
     checkOutShift(route.params.applicationId, workedMin, breakMin, rating);
     demoApproveHours(route.params.applicationId);
@@ -763,7 +763,7 @@ export const ActiveShiftScreen: React.FC = () => {
     }).catch(() => {});
     setDone(true);
   };
-  const endsAt = formatHM(quote?.endMin ?? endMin);
+  const endsAt = formatHM(payEnd);
   return (
     <Shell
       title={done ? 'Shift summary' : 'On shift'}
@@ -790,12 +790,12 @@ export const ActiveShiftScreen: React.FC = () => {
             <Tx style={styles.meta}>Hours worked</Tx>
             <Tx style={styles.sumHours}>{workedLabel(workedMin)}</Tx>
             <Tx style={styles.body}>
-              {formatHM(startMin)}–{formatHM(endMin)}{breakMin > 0 ? ` minus ${breakMin} min break` : ''}
+              {formatHM(payStart)}–{formatHM(payEnd)}{breakMin > 0 ? ` minus ${breakMin} min break` : ''}
             </Tx>
             <View style={styles.sumRule} />
-            <Tx style={styles.sumNet}>€{quote?.net ?? 0} net</Tx>
-            <Tx style={styles.body}>€{quote?.instant ?? 0} sent to your IBAN now</Tx>
-            <Tx style={styles.body}>€{quote?.rest ?? 0} with payroll</Tx>
+            <Tx style={styles.sumNet}>€{pay?.net ?? 0} net</Tx>
+            <Tx style={styles.body}>€{pay?.instant ?? 0} sent to your IBAN now</Tx>
+            <Tx style={styles.body}>€{pay?.rest ?? 0} with payroll</Tx>
           </View>
           <View style={styles.card}>
             <Tx style={styles.cardTitle}>Rate the shift</Tx>
@@ -821,7 +821,9 @@ export const ActiveShiftScreen: React.FC = () => {
             <View style={styles.track}>
               <View style={[styles.trackFill, { width: `${Math.round(progress * 1000) / 10}%` }]} />
             </View>
-            <Tx style={styles.body}>Ends at {endsAt}. Break {breakMin} min, set by {shift?.companyName}.</Tx>
+            <Tx style={styles.body}>
+              {elapsed === 0 ? `Pay starts at ${formatHM(payStart)}. ` : ''}Ends at {endsAt}. Break {breakMin} min, set by {shift?.companyName}.
+            </Tx>
             {onBreak ? <Tx style={styles.breakNote}>On break · {breakMin} min</Tx> : null}
           </View>
         </>

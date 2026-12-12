@@ -10,6 +10,7 @@ import { BrandLogo } from './BrandLogo';
 import {
   formatDuration,
   formatHM,
+  formatPaidHours,
   type LiveCardInput,
   type LivePay,
   type TravelMode,
@@ -306,6 +307,10 @@ export function JoinConfirmBody({
       </View>
       <Tx style={styles.arriveLabel}>Arrive at</Tx>
       <Tx style={styles.arriveBig}>{formatHM(pay.arriveMin)}</Tx>
+      <Tx style={styles.confirmWindow}>
+        {formatPaidHours(pay.hours)} · {formatHM(pay.paidStartMin)}–{formatHM(pay.endMin)}
+        {card.breakMin ? ` minus ${card.breakMin} min break` : ''}
+      </Tx>
       <View style={styles.confirmStats}>
         <View style={styles.confirmStat}>
           <Tx style={styles.confirmStatValue}>€{pay.net}</Tx>
@@ -510,6 +515,7 @@ const styles = StyleSheet.create({
   confirmSub: { fontFamily: 'Poppins_500Medium', fontSize: 13, color: '#8A8799', marginTop: 2 },
   arriveLabel: { marginTop: 16, fontFamily: 'Poppins_500Medium', fontSize: 13, color: '#8A8799' },
   arriveBig: { fontFamily: 'Poppins_700Bold', fontSize: 40, letterSpacing: -1, color: '#15131F', lineHeight: 46 },
+  confirmWindow: { marginTop: 2, fontFamily: 'Poppins_500Medium', fontSize: 13, color: '#3A3748' },
   confirmStats: {
     marginTop: 12,
     flexDirection: 'row',
