@@ -172,12 +172,8 @@ export const HomeMockScreen: React.FC<{
   const nowSec = secondsNow();
   const dy = insets.top > 20 ? insets.top - 54 : 0;
 
-  if (showFind || tab === 'asap') {
-    return <ShiftsScreen />;
-  }
-  if (showBooked || tab === 'full') {
-    return <ScheduleScreen />;
-  }
+  if (showFind) return <ShiftsScreen />;
+  if (showBooked) return <ScheduleScreen />;
 
   return (
     <View style={styles.root}>
