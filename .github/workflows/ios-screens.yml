@@ -1,0 +1,130 @@
+name: iOS Simulator screenshots
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'home-v*'
+
+jobs:
+  ios-screens:
+    name: Simulator screenshots
+    runs-on: macos-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Cache CocoaPods and simulator DerivedData
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/CocoaPods
+            ios/Pods
+            ios/build-sim
+          key: ios-sim-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ios-sim-${{ runner.os }}-
+
+      - name: Prebuild iOS project
+        env:
+          EXPO_NO_TELEMETRY: '1'
+        run: npx expo prebuild --platform ios --non-interactive
+
+      - name: Install CocoaPods
+        run: |
+          cd ios
+          pod install
+
+      - name: Build Release app for the simulator
+        run: |
+          set -euo pipefail
+          cd ios
+          WORKSPACE="$(find . -maxdepth 1 -name '*.xcworkspace' -print -quit)"
+          test -n "$WORKSPACE"
+          SCHEME="$(basename "$WORKSPACE" .xcworkspace)"
+          echo "workspace=$WORKSPACE scheme=$SCHEME"
+          xcodebuild \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build-sim \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Boot a Dynamic Island iPhone and capture screens
+        run: |
+          set -euo pipefail
+          UDID="$(python3 - << 'PY'
+          import json, subprocess, sys
+          raw = subprocess.check_output(['xcrun', 'simctl', 'list', 'devices', 'available', '-j'])
+          data = json.loads(raw)
+          prefer = ['iPhone 16', 'iPhone 16 Pro', 'iPhone 15', 'iPhone 15 Pro', 'iPhone 17', 'iPhone 17 Pro']
+          found = []
+          for runtime, devices in data.get('devices', {}).items():
+              if 'iOS' not in runtime:
+                  continue
+              for device in devices:
+                  if device.get('isAvailable'):
+                      found.append(device)
+          chosen = None
+          for name in prefer:
+              chosen = next((d for d in found if d['name'] == name), None)
+              if chosen:
+                  break
+          if chosen is None:
+              chosen = next((d for d in found if str(d['name']).startswith('iPhone')), None)
+          if chosen is None:
+              raise SystemExit('No iPhone simulator is available')
+          print(chosen['name'], file=sys.stderr)
+          print(chosen['udid'])
+          PY
+          )"
+          echo "Using simulator $UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          APP_PATH="$(find ios/build-sim/Build/Products -name '*.app' -path '*iphonesimulator*' -print -quit)"
+          test -n "$APP_PATH"
+          echo "Installing $APP_PATH"
+          xcrun simctl install "$UDID" "$APP_PATH"
+          BUNDLE_ID="nl.extrashift.app"
+          xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
+          xcrun simctl launch "$UDID" "$BUNDLE_ID"
+          sleep 12
+          mkdir -p ios-screens
+          CLOCK="2026-12-12T18:00:00%2B01:00"
+          shoot() {
+            local name="$1"
+            local query="$2"
+            xcrun simctl openurl "$UDID" "extrashift://shot?${query}&clock=${CLOCK}"
+            sleep 8
+            xcrun simctl io "$UDID" screenshot "ios-screens/${name}.png"
+          }
+          shoot live-home "tab=live&screen=home"
+          shoot asap-home "tab=asap&screen=home"
+          shoot fulltime-home "tab=full&screen=home"
+          shoot shift-detail "tab=live&screen=detail"
+          ls -lh ios-screens
+          ditto -c -k --keepParent ios-screens ios-screens.zip
+
+      - name: Upload simulator screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-screens
+          path: |
+            ios-screens
+            ios-screens.zip
+          retention-days: 14
+          if-no-files-found: error

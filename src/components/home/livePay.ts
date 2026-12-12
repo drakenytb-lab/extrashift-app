@@ -1,3 +1,5 @@
+import { shotClock } from '../../shot/iosShot';
+
 /** Pay math from the approved Home mock (t516). */
 
 export const MIN_HOURLY_EUR = 14.99;
@@ -52,15 +54,16 @@ const MODES: Array<{ mode: TravelMode; emoji: string; key: 'walkMin' | 'bikeMin'
   { mode: 'car', emoji: '🚗', key: 'carMin' },
 ];
 
-/** Clock in Europe/Amsterdam, not the device/UTC clock. */
-export function amsterdamClock(date = new Date()): { minutes: number; seconds: number } {
+/** Clock in Europe/Amsterdam, not the device/UTC clock. A simulator shot can pin it. */
+export function amsterdamClock(date?: Date): { minutes: number; seconds: number } {
+  const when = date ?? shotClock() ?? new Date();
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Europe/Amsterdam',
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
     hourCycle: 'h23',
-  }).formatToParts(date);
+  }).formatToParts(when);
   const num = (type: string) => {
     const raw = parts.find((part) => part.type === type)?.value ?? '0';
     const value = Number(raw);

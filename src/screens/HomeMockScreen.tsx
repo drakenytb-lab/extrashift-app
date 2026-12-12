@@ -16,6 +16,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { AppBackground, BackButton, BottomSheet } from '../components/home/ScreenChrome';
 import { PayDetailsSheet } from '../components/home/PayDetailsSheet';
+import { getShot, subscribeShot } from '../shot/iosShot';
+import { iconSlotStyle, poppinsLineHeight, poppinsTextStyle } from '../components/home/poppinsAlign';
+import { AmberBolt, BuildingMark, WhiteBolt } from '../components/home/tabMarks';
 import { JoinConfirmBody, TravelMark } from '../components/home/ShiftExperience';
 import MaskedViewBase from '@react-native-masked-view/masked-view';
 
@@ -170,7 +173,7 @@ function PlaceLine({ text }: { text: string }) {
         adjustsFontSizeToFit
         minimumFontScale={0.75}
         ellipsizeMode="clip"
-        style={[styles.placeLine, { fontSize: size, lineHeight: Math.round(size + 4) }]}
+        style={[styles.placeLine, poppinsTextStyle(size)]}
       >
         {text}
       </Tx>
@@ -224,7 +227,8 @@ export const HomeMockScreen: React.FC<{
   const insets = useSafeAreaInsets();
   const topInset = homeTopInset(insets.top);
   const { state, refreshRemote, updateProfile, setFilters, ensureShift, joinShiftNow } = useApp();
-  const [tab, setTab] = useState<BoardTab>('live');
+  const [tab, setTab] = useState<BoardTab>(getShot()?.tab ?? 'live');
+  const shotDetailOpened = React.useRef(false);
   const [sheet, setSheet] = useState<LiveCardInput | null>(null);
   const [clock, setClock] = useState(() => Date.now());
   const [city, setCity] = useState(state.profile.city || 'Tilburg');
@@ -334,6 +338,22 @@ export const HomeMockScreen: React.FC<{
     navigation.navigate('HomeShift', { shiftId: card.shiftId || card.id });
   };
 
+  useEffect(() => {
+    const apply = () => {
+      const shot = getShot();
+      if (!shot) return;
+      setTab(shot.tab);
+      if (shot.screen !== 'detail' || shotDetailOpened.current) return;
+      const card = demoLiveCards(amsterdamClock().minutes).find((item) => item.id === 'demo-postnl');
+      if (!card) return;
+      shotDetailOpened.current = true;
+      ensureShift(shiftFromCard(card));
+      navigation.navigate('HomeShift', { shiftId: card.shiftId || card.id });
+    };
+    apply();
+    return subscribeShot(apply);
+  }, [ensureShift, navigation]);
+
   const [joinCard, setJoinCard] = useState<LiveCardInput | null>(null);
 
   const startJoin = (card: LiveCardInput) => {
@@ -374,16 +394,22 @@ export const HomeMockScreen: React.FC<{
       <View style={[styles.header, { paddingTop: topInset }]}>
         <View style={styles.toggle}>
           <Pressable style={[styles.seg, tab === 'live' && styles.segOn]} onPress={() => setTab('live')}>
-            <View style={styles.segDot} />
-            <Tx style={tab === 'live' ? styles.segOnText : styles.segText}>LIVE</Tx>
+            <View style={styles.segLabel}>
+              <View style={iconSlotStyle(14)}><View style={styles.segDot} /></View>
+              <Tx style={[tab === 'live' ? styles.segOnText : styles.segText, poppinsTextStyle(14)]}>LIVE</Tx>
+            </View>
           </Pressable>
           <Pressable style={[styles.seg, tab === 'asap' && styles.segOn]} onPress={() => setTab('asap')}>
-            <Ionicons name="flash" size={14} color={tab === 'asap' ? '#fff' : '#15131F'} />
-            <Tx style={tab === 'asap' ? styles.segOnText : styles.segText}>ASAP</Tx>
+            <View style={styles.segLabel}>
+              <View style={iconSlotStyle(14)}><AmberBolt fontSize={14} /></View>
+              <Tx style={[tab === 'asap' ? styles.segOnText : styles.segText, poppinsTextStyle(14)]}>ASAP</Tx>
+            </View>
           </Pressable>
           <Pressable style={[styles.seg, tab === 'full' && styles.segOn]} onPress={() => setTab('full')}>
-            <Ionicons name="business" size={14} color={tab === 'full' ? '#fff' : '#15131F'} />
-            <Tx style={tab === 'full' ? styles.segOnText : styles.segText}>Full-Time</Tx>
+            <View style={styles.segLabel}>
+              <View style={iconSlotStyle(14)}><BuildingMark fontSize={14} /></View>
+              <Tx style={[tab === 'full' ? styles.segOnText : styles.segText, poppinsTextStyle(14)]}>Full-Time</Tx>
+            </View>
           </Pressable>
         </View>
         <View style={styles.logoLine}>
@@ -744,16 +770,16 @@ const LiveCardView: React.FC<{
 
       {tone === 'asap' ? (
         <View style={[styles.liveBadge, styles.asapBadge]}>
-          <Ionicons name="flash" size={12} color="#15131F" />
-          <Tx style={styles.asapBadgeText} numberOfLines={1}>{startsInLabel(card, nowMin)}</Tx>
+          <View style={iconSlotStyle(12)}><AmberBolt fontSize={12} /></View>
+          <Tx style={[styles.asapBadgeText, poppinsTextStyle(12)]} numberOfLines={1}>{startsInLabel(card, nowMin)}</Tx>
         </View>
       ) : (
       <View style={styles.liveBadge}>
-        <View style={styles.liveDotWrap}>
+        <View style={[styles.liveDotWrap, iconSlotStyle(12.5)]}>
           <Animated.View style={[styles.liveHalo, { opacity: ringOpacity, transform: [{ scale: ring }] }]} />
           <View style={styles.liveDot} />
         </View>
-        <Tx style={styles.liveBadgeText} numberOfLines={1}>
+        <Tx style={[styles.liveBadgeText, poppinsTextStyle(12.5)]} numberOfLines={1}>
           {netText ? 'JOB' : 'LIVE'} · {netText ? card.city : endsInLabel(pay.remainMin)} 🤑
         </Tx>
       </View>
@@ -807,8 +833,8 @@ const LiveCardView: React.FC<{
           </Pressable>
         </View>
         <View style={styles.instantInline} pointerEvents="none">
-          <Ionicons name="flash" size={12} color="#fff" />
-          <Tx style={styles.instantText} numberOfLines={1}>
+          <View style={iconSlotStyle(12)}><WhiteBolt fontSize={12} /></View>
+          <Tx style={[styles.instantText, poppinsTextStyle(12)]} numberOfLines={1}>
             {instantText ?? `€${pay.instant} instant after shift`}
           </Tx>
         </View>
@@ -821,7 +847,7 @@ const LiveCardView: React.FC<{
               <TravelMark mode={pay.mode} />
             </View>
           )}
-          <Tx pointerEvents="none" style={styles.arriveText}>
+          <Tx pointerEvents="none" style={[styles.arriveText, poppinsTextStyle(12)]}>
             {tone === 'asap' ? (
               <>Starts at <Tx style={styles.arriveTime}>{formatHM(parseHM(card.teamStart))}</Tx></>
             ) : (
@@ -835,7 +861,7 @@ const LiveCardView: React.FC<{
       </View>
       <View style={styles.bottomRow} pointerEvents="box-none">
         <View style={styles.place} pointerEvents="none">
-          <View style={styles.pinSlot}>
+          <View style={iconSlotStyle(12.5)}>
             <Svg width={14} height={14} viewBox="0 0 24 24">
               <Path d="M12 2.2C8.3 2.2 5.4 5.1 5.4 8.8c0 4.8 6.6 12.6 6.6 12.6s6.6-7.8 6.6-12.6c0-3.7-2.9-6.6-6.6-6.6z" fill="#fff" />
               <Circle cx="12" cy="8.8" r="2.3" fill="#7C3AED" />
@@ -844,8 +870,8 @@ const LiveCardView: React.FC<{
           <PlaceLine text={`${card.company} · ${card.city} · ${distanceLabel(card.distanceKm)}`} />
         </View>
         <Pressable onPress={onJump} hitSlop={8} style={styles.jump} accessibilityRole="button">
-          <Tx style={styles.jumpText}>Jump in</Tx>
-          <Ionicons name="flash" size={13} color="#fff" />
+          <Tx style={[styles.jumpText, poppinsTextStyle(13)]}>Jump in</Tx>
+          <View style={iconSlotStyle(13)}><WhiteBolt fontSize={13} /></View>
         </Pressable>
       </View>
       </View>
@@ -869,8 +895,8 @@ function FullTimeCard({
       </View>
       <Pressable onPress={onOpen} style={styles.cardHit} accessibilityRole="button" accessibilityLabel={job.title} />
       <View style={styles.ftBadge} pointerEvents="none">
-        <Ionicons name="business" size={13} color="#15131F" />
-        <Tx style={styles.ftBadgeText} numberOfLines={1}>Full-time · {job.city}</Tx>
+        <View style={iconSlotStyle(12)}><BuildingMark fontSize={12} /></View>
+        <Tx style={[styles.ftBadgeText, poppinsTextStyle(12)]} numberOfLines={1}>Full-time · {job.city}</Tx>
       </View>
       <View pointerEvents="none" style={[styles.badge, /mcdonald/i.test(job.company) && styles.badgeMc]}>
         <BrandLogo name={job.company} size={36} />
@@ -882,7 +908,7 @@ function FullTimeCard({
         <Tx pointerEvents="none" style={styles.ftMeta} numberOfLines={2}>{job.contractType}</Tx>
         <View style={styles.bottomRowFlush} pointerEvents="box-none">
           <View style={styles.place} pointerEvents="none">
-            <View style={styles.pinSlot}>
+            <View style={iconSlotStyle(12.5)}>
               <Svg width={14} height={14} viewBox="0 0 24 24">
                 <Path d="M12 2.2C8.3 2.2 5.4 5.1 5.4 8.8c0 4.8 6.6 12.6 6.6 12.6s6.6-7.8 6.6-12.6c0-3.7-2.9-6.6-6.6-6.6z" fill="#fff" />
                 <Circle cx="12" cy="8.8" r="2.3" fill="#7C3AED" />
@@ -891,7 +917,7 @@ function FullTimeCard({
             <PlaceLine text={`${job.company} · ${job.city} · ${distanceLabel(job.distanceKm)}`} />
           </View>
           <Pressable onPress={onOpen} hitSlop={8} style={styles.jump} accessibilityRole="button">
-            <Tx style={styles.jumpText}>Apply</Tx>
+            <Tx style={[styles.jumpText, poppinsTextStyle(13)]}>Apply</Tx>
           </Pressable>
         </View>
       </View>
@@ -1127,7 +1153,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#EFEBF8',
   },
-  seg: { flex: 1, borderRadius: 19, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
+  seg: { flex: 1, borderRadius: 19, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  segLabel: { height: poppinsLineHeight(14), flexDirection: 'row', alignItems: 'center' },
   segOn: { backgroundColor: '#15131F' },
   segDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#FF3B30' },
   segText: { fontFamily: 'Poppins_700Bold', fontSize: 14, lineHeight: 18, color: '#15131F' },
