@@ -169,6 +169,11 @@ export const HomeMockScreen: React.FC<{
 }> = ({ showFind, showBooked }) => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
+  const topInsetRef = React.useRef(47);
+  if (insets.top > topInsetRef.current) topInsetRef.current = insets.top;
+  const topInset = topInsetRef.current;
+  const logoTop = topInset + 15;
+  const headerHeight = logoTop + 50;
   const { state, refreshRemote, updateProfile, setFilters, ensureShift, joinShiftNow } = useApp();
   const [tab, setTab] = useState<BoardTab>('live');
   const [sheet, setSheet] = useState<LiveCardInput | null>(null);
@@ -317,13 +322,13 @@ export const HomeMockScreen: React.FC<{
     <View style={styles.root}>
       <AppBackground />
 
-      <View style={styles.header} pointerEvents="box-none">
-      <View style={styles.logoRow}>
+      <View style={[styles.header, { height: headerHeight }]} pointerEvents="box-none">
+      <View style={[styles.logoRow, { top: logoTop }]}>
         <Image source={ES_LOGO} style={styles.logoImg} resizeMode="contain" />
         <Tx style={styles.extraWord}>Extra</Tx>
         <GradientShift />
       </View>
-      <View style={styles.headerActions}>
+      <View style={[styles.headerActions, { top: logoTop - 6 }]}>
       <Pressable
         onPress={() => navigation.navigate('Messages')}
         style={styles.bell}
@@ -367,8 +372,10 @@ export const HomeMockScreen: React.FC<{
 
       <ScrollView
         showsVerticalScrollIndicator={false}
+        contentInsetAdjustmentBehavior="never"
+        automaticallyAdjustsScrollIndicatorInsets={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#7A2CF5" />}
-        contentContainerStyle={{ paddingTop: 112, paddingBottom: 150 }}
+        contentContainerStyle={{ paddingTop: headerHeight, paddingBottom: 150 }}
       >
       <View style={styles.toggle}>
         <Pressable style={[styles.seg, tab === 'live' && styles.segOn]} onPress={() => setTab('live')}>
@@ -794,7 +801,7 @@ const LiveCardView: React.FC<{
             />
             <Circle cx={12} cy={9.5} r={2.4} stroke="#fff" strokeWidth={1.8} />
           </Svg>
-          <Tx pointerEvents="none" style={styles.placeText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82}>
+          <Tx pointerEvents="none" style={styles.placeText}>
             {place}
           </Tx>
         </View>
@@ -1145,7 +1152,7 @@ const styles = StyleSheet.create({
   arches: { position: 'absolute', left: 150, top: 64 },
   liveBadge: {
     position: 'absolute',
-    top: 14,
+    top: 16,
     left: 16,
     height: 30,
     borderRadius: 15,
@@ -1176,8 +1183,8 @@ const styles = StyleSheet.create({
   },
   progressTrack: {
     position: 'absolute',
-    top: 49,
-    left: 12,
+    top: 54,
+    left: 16,
     right: 76,
     height: 3,
     borderRadius: 1.5,
@@ -1213,8 +1220,8 @@ const styles = StyleSheet.create({
   cardHit: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 1 },
   cardCopy: { flex: 1, paddingBottom: 11, zIndex: 2 },
   role: {
-    marginTop: 52,
-    marginHorizontal: 12,
+    marginTop: 69,
+    marginHorizontal: 16,
     marginRight: 64,
     color: '#fff',
     fontFamily: 'Poppins_700Bold',
@@ -1227,7 +1234,7 @@ const styles = StyleSheet.create({
   },
   netRow: {
     marginTop: 6,
-    marginHorizontal: 12,
+    marginHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -1283,7 +1290,7 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,
   },
-  arriveWrap: { marginTop: 10, marginHorizontal: 12, alignItems: 'flex-end' },
+  arriveWrap: { marginTop: 10, marginHorizontal: 16, alignItems: 'flex-end' },
   arrive: {
     height: 26,
     borderRadius: 13,
@@ -1325,13 +1332,15 @@ const styles = StyleSheet.create({
   },
   bottomRow: {
     marginTop: 'auto',
-    marginHorizontal: 12,
+    marginHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
   place: {
-    flex: 1,
+    flexGrow: 0,
+    flexShrink: 1,
+    alignSelf: 'flex-start',
     height: 26,
     borderRadius: 13,
     borderWidth: 1,
@@ -1354,6 +1363,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.28,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 3 },
+    marginLeft: 'auto',
     zIndex: 3,
   },
   jumpText: { color: '#fff', fontFamily: 'Poppins_700Bold', fontSize: 13, lineHeight: 16 },
@@ -1362,7 +1372,6 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontFamily: 'Poppins_600SemiBold',
     fontSize: 12.5,
-    flex: 1,
     textShadowColor: 'rgba(0,0,0,0.5)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,

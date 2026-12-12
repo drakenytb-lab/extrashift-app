@@ -186,7 +186,14 @@ export const RootNavigator: React.FC = () => {
 
   return (
     <NavigationContainer>
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Navigator
+        screenOptions={{
+          headerShown: false,
+          headerLargeTitle: false,
+          headerTransparent: false,
+          contentStyle: { backgroundColor: 'transparent' },
+        }}
+      >
         {state.activeRole === 'company' ? (
           <Stack.Screen name="CompanyTabs" component={CompanyTabs} />
         ) : (
