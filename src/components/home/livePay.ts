@@ -49,6 +49,29 @@ const MODES: Array<{ mode: TravelMode; emoji: string; key: 'walkMin' | 'bikeMin'
   { mode: 'car', emoji: '🚗', key: 'carMin' },
 ];
 
+/** Clock in Europe/Amsterdam, not the device/UTC clock. */
+export function amsterdamClock(date = new Date()): { minutes: number; seconds: number } {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Amsterdam',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+  const num = (type: string) => {
+    const raw = parts.find((part) => part.type === type)?.value ?? '0';
+    const value = Number(raw);
+    return Number.isFinite(value) ? value : 0;
+  };
+  const hour = num('hour') % 24;
+  const minute = num('minute');
+  const second = num('second');
+  return {
+    minutes: hour * 60 + minute + second / 60,
+    seconds: hour * 3600 + minute * 60 + second,
+  };
+}
+
 export function parseHM(value: string): number {
   const [h, m] = value.split(':').map((part) => Number(part));
   if (!Number.isFinite(h) || !Number.isFinite(m)) return 0;
@@ -141,7 +164,7 @@ export function computeLivePay(input: LiveCardInput, nowMinutes: number, nowSeco
   };
 }
 
-export const DEMO_LIVE_CARDS: LiveCardInput[] = [
+const DEMO_BASE: LiveCardInput[] = [
   {
     id: 'demo-postnl',
     title: 'Parcel sorter',
@@ -178,3 +201,19 @@ export const DEMO_LIVE_CARDS: LiveCardInput[] = [
     variant: 'mcdonalds',
   },
 ];
+
+/** Demo shifts stay live: PostNL started ~40 min ago (9h), McDonald's ~2h ago (9h 45m). */
+export function demoLiveCards(nowMinutes: number): LiveCardInput[] {
+  const shifts = [
+    { startAgo: 40, duration: 9 * 60 },
+    { startAgo: 120, duration: 9 * 60 + 45 },
+  ];
+  return DEMO_BASE.map((card, index) => {
+    const team = nowMinutes - shifts[index].startAgo;
+    return {
+      ...card,
+      teamStart: formatHM(team),
+      end: formatHM(team + shifts[index].duration),
+    };
+  });
+}

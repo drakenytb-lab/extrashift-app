@@ -18,7 +18,15 @@ const MaskedView = MaskedViewBase as React.ComponentType<{
   style?: object;
   children?: React.ReactNode;
 }>;
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, {
+  Circle,
+  Defs,
+  LinearGradient as SvgLinear,
+  Path,
+  RadialGradient,
+  Rect,
+  Stop,
+} from 'react-native-svg';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,8 +39,9 @@ import type { LanguageCode, Shift } from '../types';
 import { ScheduleScreen } from './ScheduleScreen';
 import { ShiftsScreen } from './ShiftsScreen';
 import {
-  DEMO_LIVE_CARDS,
+  amsterdamClock,
   computeLivePay,
+  demoLiveCards,
   endsInLabel,
   formatDuration,
   formatEuro,
@@ -95,13 +104,11 @@ function GradientShift() {
 }
 
 function minutesNow(): number {
-  const now = new Date();
-  return now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+  return amsterdamClock().minutes;
 }
 
 function secondsNow(): number {
-  const now = new Date();
-  return now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+  return amsterdamClock().seconds;
 }
 
 function distanceLabel(km: number): string {
@@ -176,7 +183,7 @@ export const HomeMockScreen: React.FC<{
     const real = shiftsForWorkerBrowse(state.shifts, isDemoMode).filter(
       (shift) => shift.urgent && shift.dateISO === today && shift.spotsLeft > 0
     );
-    if (real.length === 0) return DEMO_LIVE_CARDS;
+    if (real.length === 0) return demoLiveCards(amsterdamClock().minutes);
     return real.map((shift) => fromShift(shift, state.language));
   }, [state.shifts, state.language]);
 
@@ -255,7 +262,7 @@ export const HomeMockScreen: React.FC<{
       <View style={[styles.liveRow, { top: 174 + dy }]}>
         <View style={styles.liveLeft}>
           <Text style={styles.liveTitle}>
-            Live now <Text style={styles.liveCount}>{liveCards.length}</Text>
+            Live now<Text style={styles.liveCount}>{liveCards.length}</Text>
           </Text>
           <View style={styles.locPill}>
             <Svg width={15} height={15} viewBox="0 0 24 24" fill="none">
@@ -362,17 +369,22 @@ const LiveCardView: React.FC<{
       {card.variant === 'postnl' ? (
         <>
           <Image source={POSTNL_COVER} style={styles.cover} resizeMode="stretch" />
-          <LinearGradient
-            colors={[
-              'rgba(0,0,0,0.42)',
-              'rgba(0,0,0,0.05)',
-              'rgba(0,0,0,0.08)',
-              'rgba(0,0,0,0.78)',
-            ]}
-            locations={[0, 0.4, 0.62, 1]}
-            style={StyleSheet.absoluteFill}
-            pointerEvents="none"
-          />
+          <Svg style={styles.cover} width={350} height={250} pointerEvents="none">
+            <Defs>
+              <RadialGradient id="postnlVig" cx="50%" cy="50%" rx="70%" ry="60%">
+                <Stop offset="0" stopColor="#000000" stopOpacity="0" />
+                <Stop offset="1" stopColor="#000000" stopOpacity="0.25" />
+              </RadialGradient>
+              <SvgLinear id="postnlLin" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor="#000000" stopOpacity="0.42" />
+                <Stop offset="0.35" stopColor="#000000" stopOpacity="0.38" />
+                <Stop offset="0.7" stopColor="#000000" stopOpacity="0.62" />
+                <Stop offset="1" stopColor="#000000" stopOpacity="0.82" />
+              </SvgLinear>
+            </Defs>
+            <Rect width="100%" height="100%" fill="url(#postnlVig)" />
+            <Rect width="100%" height="100%" fill="url(#postnlLin)" />
+          </Svg>
         </>
       ) : (
         <Svg style={styles.arches} width={150} height={150} viewBox="0 0 150 150">
@@ -398,8 +410,8 @@ const LiveCardView: React.FC<{
           ({card.teamStart} – {card.end})
         </Text>
       </View>
-      <View style={styles.progressTrack}>
-        <View style={[styles.progressFill, { width: `${pay.progress * 100}%` }]} />
+      <View style={[styles.progressTrack, card.variant === 'postnl' ? { width: 265 } : { width: 266 }]}>
+        <View style={[styles.progressFill, { width: `${Math.round(pay.progress * 1000) / 10}%` }]} />
       </View>
 
       <View style={[styles.badge, card.variant === 'mcdonalds' && styles.badgeMc]}>
@@ -472,7 +484,9 @@ function TravelChip({ emoji, label }: { emoji: string; label: string }) {
   return (
     <View style={styles.travelChip}>
       <Text style={styles.travelEmoji}>{emoji}</Text>
-      <Text style={styles.travelText}>{label}</Text>
+      <Text style={styles.travelText} numberOfLines={1}>
+        {label}
+      </Text>
     </View>
   );
 }
@@ -674,7 +688,12 @@ const styles = StyleSheet.create({
   },
   liveLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
   liveTitle: { fontFamily: 'Poppins_700Bold', fontSize: 17, letterSpacing: -0.2, color: '#15131F' },
-  liveCount: { color: '#7C3AED' },
+  liveCount: {
+    color: '#7C3AED',
+    fontFamily: 'Poppins_700Bold',
+    fontSize: 17,
+    marginLeft: 6,
+  },
   locPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -750,7 +769,7 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   cardMc: { backgroundColor: '#C8000A' },
-  cover: { ...StyleSheet.absoluteFill },
+  cover: { position: 'absolute', left: 0, top: 0, width: 350, height: 250 },
   arches: { position: 'absolute', left: 150, top: 64 },
   liveBadge: {
     position: 'absolute',
@@ -761,6 +780,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#15131F',
     flexDirection: 'row',
     alignItems: 'center',
+    alignSelf: 'flex-start',
     paddingLeft: 9,
     paddingRight: 10,
   },
@@ -790,10 +810,10 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 49,
     left: 16,
-    width: 265,
     height: 3,
     borderRadius: 1.5,
     backgroundColor: 'rgba(255,255,255,0.25)',
+    overflow: 'hidden',
   },
   progressFill: {
     height: 3,
@@ -870,7 +890,7 @@ const styles = StyleSheet.create({
   },
   arriveEmoji: { fontSize: 14, marginRight: 3 },
   arriveText: { color: '#fff', fontFamily: 'Poppins_700Bold', fontSize: 12 },
-  arriveTime: { marginLeft: 2 },
+  arriveTime: { marginLeft: 2, fontFamily: 'Poppins_700Bold', fontSize: 12, color: '#fff' },
   place: {
     position: 'absolute',
     top: 164,
@@ -893,13 +913,12 @@ const styles = StyleSheet.create({
   travelRow: {
     position: 'absolute',
     left: 16,
-    right: 124,
+    right: 108,
     bottom: 13,
     height: 28,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    overflow: 'hidden',
   },
   travelChip: {
     height: 28,
@@ -909,16 +928,15 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.18)',
     flexDirection: 'row',
     alignItems: 'center',
-    flexShrink: 1,
     paddingLeft: 2,
-    paddingRight: 3,
+    paddingRight: 2,
     gap: 1,
   },
-  travelEmoji: { fontSize: 13 },
-  travelText: { color: '#fff', fontFamily: 'Poppins_700Bold', fontSize: 11 },
+  travelEmoji: { fontSize: 14, lineHeight: 16 },
+  travelText: { color: '#fff', fontFamily: 'Poppins_700Bold', fontSize: 12, lineHeight: 14 },
   contract: {
     position: 'absolute',
-    right: 16,
+    right: 12,
     bottom: 13,
     height: 28,
     borderRadius: 14,

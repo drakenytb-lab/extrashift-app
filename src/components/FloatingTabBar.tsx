@@ -1,9 +1,39 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '../theme/tokens';
 import { hapticSelection } from '../utils/haptics';
+
+function TabIcon({ name, color }: { name: string; color: string }) {
+  if (name === 'Shifts') {
+    return (
+      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+        <Rect x={3} y={8} width={18} height={12} rx={2.5} stroke={color} strokeWidth={1.8} />
+        <Path d="M9 8V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v2M3 13.5h18M10.5 13.5v1.5h3v-1.5" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
+      </Svg>
+    );
+  }
+  if (name === 'Money') {
+    return (
+      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+        <Path d="M5 7.5A2.5 2.5 0 0 1 7.5 5H18v3" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
+        <Rect x={3.5} y={7.5} width={17} height={12} rx={2.8} stroke={color} strokeWidth={1.8} />
+        <Path d="M20.5 12.5h-3.5a1.8 1.8 0 0 0 0 3.6h3.5" stroke={color} strokeWidth={1.8} />
+      </Svg>
+    );
+  }
+  if (name === 'Profile') {
+    return (
+      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+        <Circle cx={12} cy={8} r={4} stroke={color} strokeWidth={1.8} />
+        <Path d="M4.5 20.5c.8-4 3.9-6 7.5-6s6.7 2 7.5 6" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
+      </Svg>
+    );
+  }
+  return null;
+}
 
 /** Clean floating tab bar: near-white pill, soft shadow, thin icons. */
 export const FloatingTabBar: React.FC<BottomTabBarProps> = ({ state, descriptors, navigation }) => {
@@ -11,7 +41,10 @@ export const FloatingTabBar: React.FC<BottomTabBarProps> = ({ state, descriptors
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.outer, { paddingBottom: Math.max(insets.bottom, 12) }]}
+      style={[
+        styles.outer,
+        { paddingBottom: insets.bottom > 0 ? Math.max(8, insets.bottom - 8) : 26 },
+      ]}
     >
       <View style={styles.shadow}>
         <View style={styles.glass}>
@@ -19,7 +52,8 @@ export const FloatingTabBar: React.FC<BottomTabBarProps> = ({ state, descriptors
             {state.routes.map((route, index) => {
               const { options } = descriptors[route.key];
               const focused = state.index === index;
-              const color = focused ? theme.colors.primary : '#8A8A96';
+              const color = focused ? '#7C3AED' : '#6B6880';
+              const iconName = route.name === 'Shifts' || route.name === 'Money' || route.name === 'Profile' ? route.name : '';
               const label =
                 typeof options.tabBarLabel === 'string'
                   ? options.tabBarLabel
@@ -41,14 +75,14 @@ export const FloatingTabBar: React.FC<BottomTabBarProps> = ({ state, descriptors
                   style={[styles.item, focused && styles.itemActive]}
                 >
                   <View>
-                    {options.tabBarIcon?.({ focused, color, size: 22 })}
+                    {iconName ? <TabIcon name={iconName} color={color} /> : options.tabBarIcon?.({ focused, color, size: 22 })}
                     {badge !== undefined && badge !== null && (
                       <View style={styles.badge}>
                         <Text style={styles.badgeText}>{String(badge)}</Text>
                       </View>
                     )}
                   </View>
-                  <Text style={[styles.label, { color }]} numberOfLines={1}>
+                  <Text style={[styles.label, { color }, focused && styles.labelOn]} numberOfLines={1}>
                     {label}
                   </Text>
                 </Pressable>
@@ -67,39 +101,38 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
   },
   shadow: {
     borderRadius: 32,
-    shadowColor: '#111114',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.08,
-    shadowRadius: 28,
+    shadowColor: '#15131F',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.16,
+    shadowRadius: 30,
     elevation: 8,
   },
   glass: {
+    height: 64,
     borderRadius: 32,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#E7E8EE',
+    borderColor: '#EFEBF8',
     backgroundColor: '#FFFFFF',
   },
-  row: { flexDirection: 'row', alignItems: 'center', padding: 6 },
+  row: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 7 },
   item: {
     flex: 1,
+    height: 50,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 8,
-    borderRadius: 28,
+    borderRadius: 25,
     gap: 2,
-    borderWidth: 1,
-    borderColor: 'transparent',
   },
   itemActive: {
-    backgroundColor: '#F3ECFF',
-    borderColor: 'transparent',
+    backgroundColor: '#F1EBFE',
   },
-  label: { fontSize: 11, fontFamily: 'PlusJakartaSans_700Bold', letterSpacing: 0 },
+  label: { fontSize: 11, fontFamily: 'Poppins_500Medium', color: '#6B6880' },
+  labelOn: { fontFamily: 'Poppins_600SemiBold', color: '#7C3AED' },
   badge: {
     position: 'absolute',
     top: -5,
