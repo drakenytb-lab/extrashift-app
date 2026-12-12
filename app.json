@@ -34,6 +34,7 @@
     },
     "plugins": [
       "./plugins/withUnsignedIosBuild",
+      "./plugins/withIosShotLaunch",
       "expo-font",
       [
         "expo-location",

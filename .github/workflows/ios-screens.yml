@@ -101,21 +101,19 @@ jobs:
           xcrun simctl install "$UDID" "$APP_PATH"
           BUNDLE_ID="nl.extrashift.app"
           xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
-          xcrun simctl launch "$UDID" "$BUNDLE_ID"
-          sleep 12
           mkdir -p ios-screens
-          CLOCK="2026-12-12T18:00:00%2B01:00"
           shoot() {
             local name="$1"
             local query="$2"
-            xcrun simctl openurl "$UDID" "extrashift://shot?${query}&clock=${CLOCK}"
-            sleep 8
+            xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
+            SIMCTL_CHILD_EXTRASHIFT_SHOT="$query" xcrun simctl launch "$UDID" "$BUNDLE_ID"
+            sleep 12
             xcrun simctl io "$UDID" screenshot "ios-screens/${name}.png"
           }
-          shoot live-home "tab=live&screen=home"
-          shoot asap-home "tab=asap&screen=home"
-          shoot fulltime-home "tab=full&screen=home"
-          shoot shift-detail "tab=live&screen=detail"
+          shoot live-home "tab=live&screen=home&clock=2026-12-12T18:00:00%2B01:00"
+          shoot asap-home "tab=asap&screen=home&clock=2026-12-12T18:00:00%2B01:00"
+          shoot fulltime-home "tab=full&screen=home&clock=2026-12-12T18:00:00%2B01:00"
+          shoot shift-detail "tab=live&screen=detail&clock=2026-12-12T18:00:00%2B01:00"
           ls -lh ios-screens
           ditto -c -k --keepParent ios-screens ios-screens.zip
 
