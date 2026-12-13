@@ -16,19 +16,53 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { brandConfig } from '../config/brand';
 import { AVAILABLE_CERTIFICATES } from '../data/seedShifts';
-import { getLanguageOption, interpolate } from '../i18n';
+import { formatEuro, getLanguageOption, interpolate } from '../i18n';
 import { useApp } from '../state/AppContext';
 import { LanguagePickerModal } from '../components/LanguagePickerModal';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { WorkerAvatar } from '../components/WorkerAvatar';
 import type { RootStackParamList } from '../navigation/types';
 import { AppBackground } from '../components/home/ScreenChrome';
-import { SupportMark } from '../components/home/SupportMark';
 import { theme } from '../theme/tokens';
 import { showConfirm } from '../utils/alerts';
 import { hapticSuccess } from '../utils/haptics';
 import { pickLibraryImage } from '../utils/pickImage';
 import { workerCanApply } from '../utils/profileReady';
+
+type ProfilePanel = 'personal' | 'documents' | 'payments';
+
+function SettingRow({
+  icon,
+  label,
+  value,
+  onPress,
+  last,
+}: {
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  label: string;
+  value?: string;
+  onPress: () => void;
+  last?: boolean;
+}) {
+  return (
+    <Pressable onPress={onPress} style={[styles.settingRow, !last && styles.settingBorder]}>
+      <View style={styles.settingIcon}>
+        <Ionicons name={icon} size={18} color={theme.colors.primary} />
+      </View>
+      <Text style={styles.settingLabel} numberOfLines={1}>
+        {label}
+      </Text>
+      {value ? (
+        <Text style={styles.settingValue} numberOfLines={1}>
+          {value}
+        </Text>
+      ) : (
+        <View style={styles.flex1} />
+      )}
+      <Ionicons name="chevron-forward" size={16} color="#A7A3B5" />
+    </Pressable>
+  );
+}
 
 export const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -45,7 +79,8 @@ export const ProfileScreen: React.FC = () => {
 
   const [langModalOpen, setLangModalOpen] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [panel, setPanel] = useState<ProfilePanel | null>(null);
+  const togglePanel = (key: ProfilePanel) => setPanel((current) => (current === key ? null : key));
   const [versionTaps, setVersionTaps] = useState(0);
 
   const [fullName, setFullName] = useState(state.profile.fullName);
@@ -59,6 +94,14 @@ export const ProfileScreen: React.FC = () => {
   const activeLang = getLanguageOption(state.language);
   const unreadMessages = state.threads.reduce((acc, th) => acc + th.unreadCount, 0);
   const docLast4 = state.profile.idDocumentLast4 || state.profile.bsnLast4 || '0000';
+  const recorded = state.applications.filter(
+    (item) => item.status === 'paid' || item.status === 'approved' || item.status === 'submitted'
+  );
+  const hoursWorked = recorded.reduce((acc, item) => acc + (item.workedMinutes ?? 0), 0) / 60;
+  const earnedTotal = recorded.reduce(
+    (acc, item) => acc + (item.grossEarnings ?? 0) + (item.travelCompensation ?? 0),
+    0
+  );
 
   const startEditing = () => {
     setFullName(state.profile.fullName);
@@ -126,7 +169,7 @@ export const ProfileScreen: React.FC = () => {
       <ScrollView showsVerticalScrollIndicator={false} style={{ marginBottom: 128 }} contentContainerStyle={styles.scroll}>
         {/* Inset 24px Rounded ExtraShift Gradient Profile Card */}
         <LinearGradient
-          colors={['#FFFFFF', '#FFFFFF']}
+          colors={theme.gradients.brand}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.heroCard}
@@ -146,16 +189,19 @@ export const ProfileScreen: React.FC = () => {
               </View>
             </Pressable>
             <View style={styles.profileMeta}>
-              <Text style={styles.name}>
-                {state.profile.fullName.trim() || state.profile.email}
-              </Text>
+              <View style={styles.nameRow}>
+                <Text style={styles.name} numberOfLines={1}>
+                  {state.profile.fullName.trim() || state.profile.email}
+                </Text>
+                <Text style={styles.ratingInline}>{state.profile.rating.toFixed(1)} ★</Text>
+              </View>
               <Text style={styles.cityLine}>
                 {state.profile.city ? `${state.profile.city} • ` : ''}
                 {state.profile.email}
               </Text>
               <View style={styles.badgeActionsRow}>
                 <View style={styles.verifiedPill}>
-                  <Ionicons name="checkmark-circle" size={13} color={theme.colors.white} />
+                  <Ionicons name="checkmark-circle" size={13} color={theme.colors.primary} />
                   <Text style={styles.verifiedText}>{t.profile.verifiedBadge}</Text>
                 </View>
                 <Pressable onPress={handlePickAvatar} hitSlop={6}>
@@ -177,319 +223,249 @@ export const ProfileScreen: React.FC = () => {
 
           <View style={styles.metricsBar}>
             <View style={styles.metricItem}>
-              <Text style={styles.metricValue}>{state.profile.rating.toFixed(1)} ★</Text>
-              <Text style={styles.metricLabel}>{t.profile.ratingLabel}</Text>
-            </View>
-            <View style={styles.metricDiv} />
-            <View style={styles.metricItem}>
-              <Text style={styles.metricValue}>{state.profile.reliabilityScore}%</Text>
-              <Text style={styles.metricLabel}>{t.profile.reliabilityLabel}</Text>
-            </View>
-            <View style={styles.metricDiv} />
-            <View style={styles.metricItem}>
               <Text style={styles.metricValue}>{state.profile.completedShiftsCount}</Text>
-              <Text style={styles.metricLabel}>{t.profile.completedLabel}</Text>
+              <Text style={styles.metricLabel}>Shifts done</Text>
+            </View>
+            <View style={styles.metricDiv} />
+            <View style={styles.metricItem}>
+              <Text style={styles.metricValue}>{hoursWorked.toFixed(1)}</Text>
+              <Text style={styles.metricLabel}>Hours</Text>
+            </View>
+            <View style={styles.metricDiv} />
+            <View style={styles.metricItem}>
+              <Text style={styles.metricValue}>{formatEuro(earnedTotal)}</Text>
+              <Text style={styles.metricLabel}>Earned</Text>
             </View>
           </View>
         </LinearGradient>
 
-        {/* Messages & Support Shortcut */}
-        <Pressable
-          onPress={() => navigation.navigate('Messages')}
-          style={({ pressed }) => [styles.card, styles.shortcutCard, pressed && styles.cardPressed]}
-        >
-          <View style={styles.shortcutIcon}>
-            <Ionicons name="chatbubbles-outline" size={20} color={theme.colors.primary} />
-          </View>
-          <View style={styles.shortcutCopy}>
-            <Text style={styles.shortcutTitle}>{t.profile.messagesTitle}</Text>
-            <Text style={styles.shortcutSub}>{t.profile.messagesSub}</Text>
-          </View>
-          {unreadMessages > 0 && (
-            <View style={styles.unreadPill}>
-              <Text style={styles.unreadPillText}>{unreadMessages}</Text>
-            </View>
-          )}
-          <Ionicons name="chevron-forward" size={18} color={theme.colors.inkMuted} />
-        </Pressable>
-
-        <Pressable onPress={() => setDetailsOpen((value) => !value)} style={styles.card}>
-          <Text style={styles.cardTitle}>{detailsOpen ? 'Hide details' : 'Details'}</Text>
-        </Pressable>
-        {detailsOpen ? (
-        <>
-        {/* Verification & Progressive Profile Status */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>{t.profile.verificationSection}</Text>
-          <View style={styles.verifyRow}>
-            <Ionicons
-              name={state.profile.idVerified ? 'shield-checkmark' : 'shield-outline'}
-              size={20}
-              color={state.profile.idVerified ? theme.colors.success : theme.colors.primary}
+        <View style={styles.group}>
+          <Text style={styles.groupLabel}>Account</Text>
+          <View style={styles.groupCard}>
+            <SettingRow
+              icon="person-outline"
+              label="Personal details"
+              value={state.profile.city || undefined}
+              onPress={() => togglePanel('personal')}
             />
-            <Text style={styles.verifyText}>
-              {state.profile.idVerified
-                ? interpolate(t.profile.idVerifiedLabel, { last4: docLast4 })
-                : t.profile.idPendingLabel}
-            </Text>
-          </View>
-          {!workerCanApply(state.profile) && (
-            <Text style={styles.incompleteSub}>{t.profile.incompleteBody}</Text>
-          )}
-        </View>
-
-        {/* Language Card */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>{t.profile.languageSection}</Text>
-          <Pressable onPress={() => setLangModalOpen(true)} style={styles.langRow}>
-            <Text style={styles.langFlag}>{activeLang.flag}</Text>
-            <View style={styles.langInfo}>
-              <Text style={styles.langName}>{activeLang.nativeName}</Text>
-              <Text style={styles.langSub}>{t.profile.currentLanguage}</Text>
-            </View>
-            <View style={styles.changePill}>
-              <Text style={styles.changePillText}>{t.profile.changeLanguage}</Text>
-            </View>
-          </Pressable>
-        </View>
-
-        {/* Work Mode */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>{t.profile.workModeSection}</Text>
-          <View style={styles.modeRow}>
-            <Pressable
-              onPress={() => updateProfile({ workMode: 'flex' })}
-              style={[
-                styles.modeBtn,
-                state.profile.workMode === 'flex' && styles.modeBtnActive,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.modeText,
-                  state.profile.workMode === 'flex' && styles.modeTextActive,
-                ]}
-              >
-                {t.onboarding.flexModeTitle}
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => updateProfile({ workMode: 'direct' })}
-              style={[
-                styles.modeBtn,
-                state.profile.workMode === 'direct' && styles.modeBtnActive,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.modeText,
-                  state.profile.workMode === 'direct' && styles.modeTextActive,
-                ]}
-              >
-                {t.onboarding.directModeTitle}
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-
-        {/* Personal & Bank Details */}
-        <View style={styles.card}>
-          <View style={styles.cardHeaderRow}>
-            <Text style={styles.cardTitleNoMargin}>{t.profile.personalSection}</Text>
-            {!editing && (
-              <Pressable onPress={startEditing}>
-                <Text style={styles.editLink}>{t.profile.editProfile}</Text>
-              </Pressable>
-            )}
-          </View>
-
-          {editing ? (
-            <View style={styles.editForm}>
-              <Text style={styles.fieldLabel}>{t.profile.name}</Text>
-              <TextInput value={fullName} onChangeText={setFullName} style={styles.input} />
-
-              <Text style={styles.fieldLabel}>{t.profile.city}</Text>
-              <TextInput value={city} onChangeText={setCity} style={styles.input} />
-
-              <Text style={styles.fieldLabel}>{t.profile.phone}</Text>
-              <TextInput value={phone} onChangeText={setPhone} style={styles.input} />
-
-              <Text style={styles.fieldLabel}>{t.profile.email}</Text>
-              <TextInput value={email} onChangeText={setEmail} style={styles.input} />
-
-              <Text style={styles.fieldLabel}>{t.profile.iban}</Text>
-              <TextInput value={iban} onChangeText={setIban} style={styles.input} />
-
-              <Text style={styles.fieldLabel}>{t.profile.kvk}</Text>
-              <TextInput value={kvkNumber} onChangeText={setKvkNumber} style={styles.input} />
-
-              <Text style={styles.fieldLabel}>{t.profile.btw}</Text>
-              <TextInput value={btwNumber} onChangeText={setBtwNumber} style={styles.input} />
-
-              <View style={styles.editActions}>
-                <PrimaryButton
-                  label={t.common.cancel}
-                  variant="outline"
-                  compact
-                  onPress={() => setEditing(false)}
-                  style={styles.flex1}
-                />
-                <PrimaryButton
-                  label={t.profile.saveChanges}
-                  compact
-                  onPress={handleSave}
-                  style={styles.flex2}
-                />
-              </View>
-            </View>
-          ) : (
-            <View style={styles.infoGrid}>
-              {[
-                { label: t.profile.phone, value: state.profile.phone || '—' },
-                { label: t.profile.iban, value: state.profile.iban || '—' },
-                { label: t.profile.kvk, value: state.profile.kvkNumber || '—' },
-                { label: t.profile.btw, value: state.profile.btwNumber || '—' },
-              ].map((row) => (
-                <View key={row.label} style={styles.infoRow}>
-                  <Text style={styles.infoLabel}>{row.label}</Text>
-                  <Text style={styles.infoValue}>{row.value}</Text>
+            <SettingRow
+              icon="language-outline"
+              label={t.profile.languageSection}
+              value={activeLang.nativeName}
+              onPress={() => setLangModalOpen(true)}
+            />
+            <SettingRow
+              icon="briefcase-outline"
+              label={t.profile.workModeSection}
+              value={state.profile.workMode === 'direct' ? t.onboarding.directModeTitle : t.onboarding.flexModeTitle}
+              onPress={() => togglePanel('personal')}
+              last
+            />
+            {panel === 'personal' ? (
+              <View style={styles.panel}>
+                <View style={styles.cardHeaderRow}>
+                  <Text style={styles.cardTitleNoMargin}>{t.profile.personalSection}</Text>
+                  {!editing ? (
+                    <Pressable onPress={startEditing}>
+                      <Text style={styles.editLink}>{t.profile.editProfile}</Text>
+                    </Pressable>
+                  ) : null}
                 </View>
-              ))}
-            </View>
-          )}
-        </View>
-
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>{t.market.languagesSpoken}</Text>
-          <Text style={styles.certHint}>{t.market.languagesHint}</Text>
-          <View style={styles.certsWrap}>
-            {['Dutch', 'English', 'Romanian', 'Hungarian', 'Polish', 'Arabic', 'Turkish', 'Spanish'].map(
-              (language) => {
-                const active = (state.profile.languagesSpoken ?? []).includes(language);
-                return (
+                {editing ? (
+                  <View style={styles.editForm}>
+                    <Text style={styles.fieldLabel}>{t.profile.name}</Text>
+                    <TextInput value={fullName} onChangeText={setFullName} style={styles.input} />
+                    <Text style={styles.fieldLabel}>{t.profile.city}</Text>
+                    <TextInput value={city} onChangeText={setCity} style={styles.input} />
+                    <Text style={styles.fieldLabel}>{t.profile.phone}</Text>
+                    <TextInput value={phone} onChangeText={setPhone} style={styles.input} />
+                    <Text style={styles.fieldLabel}>{t.profile.email}</Text>
+                    <TextInput value={email} onChangeText={setEmail} style={styles.input} />
+                    <View style={styles.editActions}>
+                      <PrimaryButton label={t.common.cancel} variant="outline" compact onPress={() => setEditing(false)} style={styles.flex1} />
+                      <PrimaryButton label={t.profile.saveChanges} compact onPress={handleSave} style={styles.flex2} />
+                    </View>
+                  </View>
+                ) : (
+                  <View style={styles.infoGrid}>
+                    {[
+                      { label: t.profile.phone, value: state.profile.phone || '—' },
+                      { label: t.profile.email, value: state.profile.email || '—' },
+                    ].map((row) => (
+                      <View key={row.label} style={styles.infoRow}>
+                        <Text style={styles.infoLabel}>{row.label}</Text>
+                        <Text style={styles.infoValue}>{row.value}</Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
+                <View style={[styles.modeRow, { marginTop: 12 }]}>
                   <Pressable
-                    key={language}
-                    onPress={() => toggleSpokenLanguage(language)}
-                    style={[styles.certChip, active && styles.certChipActive]}
+                    onPress={() => updateProfile({ workMode: 'flex' })}
+                    style={[styles.modeBtn, state.profile.workMode === 'flex' && styles.modeBtnActive]}
                   >
-                    <Text style={[styles.certText, active && styles.certTextActive]}>{language}</Text>
+                    <Text style={[styles.modeText, state.profile.workMode === 'flex' && styles.modeTextActive]}>
+                      {t.onboarding.flexModeTitle}
+                    </Text>
                   </Pressable>
-                );
-              }
-            )}
+                  <Pressable
+                    onPress={() => updateProfile({ workMode: 'direct' })}
+                    style={[styles.modeBtn, state.profile.workMode === 'direct' && styles.modeBtnActive]}
+                  >
+                    <Text style={[styles.modeText, state.profile.workMode === 'direct' && styles.modeTextActive]}>
+                      {t.onboarding.directModeTitle}
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+            ) : null}
           </View>
         </View>
 
-        {/* Certificates */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>{t.profile.certificatesSection}</Text>
-          <Text style={styles.certHint}>{t.profile.certificatesHint}</Text>
-          <View style={styles.certsWrap}>
-            {AVAILABLE_CERTIFICATES.map((cert) => {
-              const active = state.profile.certificates.includes(cert);
-              return (
-                <Pressable
-                  key={cert}
-                  onPress={() => toggleCertificate(cert)}
-                  style={[styles.certChip, active && styles.certChipActive]}
-                >
+        <View style={styles.group}>
+          <Text style={styles.groupLabel}>Documents & ID</Text>
+          <View style={styles.groupCard}>
+            <SettingRow
+              icon="shield-checkmark-outline"
+              label="Identity"
+              value={state.profile.idVerified ? 'Verified' : 'Needed'}
+              onPress={() => togglePanel('documents')}
+            />
+            <SettingRow
+              icon="ribbon-outline"
+              label={t.profile.certificatesSection}
+              value={String(state.profile.certificates.length)}
+              onPress={() => togglePanel('documents')}
+            />
+            <SettingRow
+              icon="document-text-outline"
+              label="ID, BSN, contract"
+              onPress={() => navigation.navigate('JoinOnboarding', {})}
+              last
+            />
+            {panel === 'documents' ? (
+              <View style={styles.panel}>
+                <View style={styles.verifyRow}>
                   <Ionicons
-                    name={active ? 'checkmark-circle' : 'add-circle-outline'}
-                    size={15}
-                    color={active ? theme.colors.white : theme.colors.primary}
+                    name={state.profile.idVerified ? 'shield-checkmark' : 'shield-outline'}
+                    size={20}
+                    color={state.profile.idVerified ? theme.colors.success : theme.colors.primary}
                   />
-                  <Text style={[styles.certText, active && styles.certTextActive]}>
-                    {cert}
+                  <Text style={styles.verifyText}>
+                    {state.profile.idVerified
+                      ? interpolate(t.profile.idVerifiedLabel, { last4: docLast4 })
+                      : t.profile.idPendingLabel}
                   </Text>
-                </Pressable>
-              );
-            })}
+                </View>
+                {!workerCanApply(state.profile) ? (
+                  <Text style={styles.incompleteSub}>{t.profile.incompleteBody}</Text>
+                ) : null}
+                <Text style={[styles.fieldLabel, { marginTop: 14 }]}>{t.market.languagesSpoken}</Text>
+                <View style={styles.certsWrap}>
+                  {['Dutch', 'English', 'Romanian', 'Hungarian', 'Polish', 'Arabic', 'Turkish', 'Spanish'].map((language) => {
+                    const active = (state.profile.languagesSpoken ?? []).includes(language);
+                    return (
+                      <Pressable
+                        key={language}
+                        onPress={() => toggleSpokenLanguage(language)}
+                        style={[styles.certChip, active && styles.certChipActive]}
+                      >
+                        <Text style={[styles.certText, active && styles.certTextActive]}>{language}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <Text style={[styles.fieldLabel, { marginTop: 14 }]}>{t.profile.certificatesSection}</Text>
+                <Text style={styles.certHint}>{t.profile.certificatesHint}</Text>
+                <View style={styles.certsWrap}>
+                  {AVAILABLE_CERTIFICATES.map((cert) => {
+                    const active = state.profile.certificates.includes(cert);
+                    return (
+                      <Pressable
+                        key={cert}
+                        onPress={() => toggleCertificate(cert)}
+                        style={[styles.certChip, active && styles.certChipActive]}
+                      >
+                        <Ionicons
+                          name={active ? 'checkmark-circle' : 'add-circle-outline'}
+                          size={15}
+                          color={active ? theme.colors.white : theme.colors.primary}
+                        />
+                        <Text style={[styles.certText, active && styles.certTextActive]}>{cert}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            ) : null}
           </View>
         </View>
 
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Work preferences</Text>
-          <Pressable onPress={() => navigation.navigate('JoinOnboarding', {})} style={styles.supportRow}>
-            <Text style={styles.supportText}>Documents · ID, BSN, contract</Text>
-          </Pressable>
-          <Pressable
-            onPress={() =>
-              updateProfile({
-                travelMode: state.profile.travelMode === 'bike' ? 'car' : state.profile.travelMode === 'car' ? 'walk' : 'bike',
-              })
-            }
-            style={styles.supportRow}
-          >
-            <Text style={styles.supportText}>Travel mode · {state.profile.travelMode ?? 'bike'}</Text>
-          </Pressable>
-          <Pressable
-            onPress={() =>
-              updateProfile({
-                availabilityNote:
-                  state.profile.availabilityNote === 'Evenings' ? 'Mornings' : 'Evenings',
-              })
-            }
-            style={styles.supportRow}
-          >
-            <Text style={styles.supportText}>Availability · {state.profile.availabilityNote ?? 'Flexible'}</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => updateProfile({ notifyShifts: state.profile.notifyShifts === false })}
-            style={styles.supportRow}
-          >
-            <Text style={styles.supportText}>
-              Shift notifications · {state.profile.notifyShifts === false ? 'Off' : 'On'}
-            </Text>
-          </Pressable>
-          <Pressable onPress={() => navigation.navigate('Faq')} style={styles.supportRow}>
-            <Text style={styles.supportText}>Help and FAQ</Text>
-          </Pressable>
+        <View style={styles.group}>
+          <Text style={styles.groupLabel}>Payments</Text>
+          <View style={styles.groupCard}>
+            <SettingRow
+              icon="card-outline"
+              label={t.profile.iban}
+              value={state.profile.iban || 'Add'}
+              onPress={() => togglePanel('payments')}
+            />
+            <SettingRow
+              icon="flash-outline"
+              label="Instant Payment"
+              onPress={() => navigation.navigate('MainTabs', { screen: 'Money' })}
+              last
+            />
+            {panel === 'payments' ? (
+              <View style={styles.panel}>
+                <Text style={styles.fieldLabel}>{t.profile.iban}</Text>
+                <TextInput value={iban} onChangeText={setIban} style={styles.input} autoCapitalize="characters" />
+                <Text style={styles.fieldLabel}>{t.profile.kvk}</Text>
+                <TextInput value={kvkNumber} onChangeText={setKvkNumber} style={styles.input} />
+                <Text style={styles.fieldLabel}>{t.profile.btw}</Text>
+                <TextInput value={btwNumber} onChangeText={setBtwNumber} style={styles.input} />
+                <View style={styles.editActions}>
+                  <PrimaryButton label={t.profile.saveChanges} compact onPress={handleSave} />
+                </View>
+              </View>
+            ) : null}
+          </View>
         </View>
-        </>
-        ) : null}
 
-        {/* Support */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>{t.profile.supportSection}</Text>
-          <Text style={styles.hqTitle}>{t.profile.hqTitle}</Text>
-          <Text style={styles.hqAddress}>{t.profile.hqAddress}</Text>
-
-          <View style={styles.supportButtons}>
-            <Pressable
+        <View style={styles.group}>
+          <Text style={styles.groupLabel}>Support</Text>
+          <View style={styles.groupCard}>
+            <SettingRow
+              icon="call-outline"
+              label={t.profile.callSupport}
               onPress={() => Linking.openURL(brandConfig.supportTelUrl).catch(() => {})}
-              style={styles.supportRow}
-            >
-              <Ionicons name="call-outline" size={18} color={theme.colors.primary} />
-              <Text style={styles.supportText}>{t.profile.callSupport}</Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() =>
-                Linking.openURL(`mailto:${brandConfig.supportEmail}`).catch(() => {})
-              }
-              style={styles.supportRow}
-            >
-              <Ionicons name="mail-outline" size={18} color={theme.colors.primary} />
-              <Text style={styles.supportText}>{t.profile.emailSupport}</Text>
-            </Pressable>
-
-            <Pressable
+            />
+            <SettingRow
+              icon="mail-outline"
+              label={t.profile.emailSupport}
+              onPress={() => Linking.openURL(`mailto:${brandConfig.supportEmail}`).catch(() => {})}
+            />
+            <SettingRow
+              icon="chatbubbles-outline"
+              label="Extra Shift Support"
+              value={unreadMessages > 0 ? String(unreadMessages) : undefined}
               onPress={() => navigation.navigate('Messages')}
-              style={styles.supportRow}
-            >
-              <SupportMark size={22} />
-              <Text style={styles.supportText}>Extra Shift Support</Text>
-            </Pressable>
+            />
+            <SettingRow
+              icon="help-circle-outline"
+              label="Help and FAQ"
+              onPress={() => navigation.navigate('Faq')}
+              last
+            />
           </View>
         </View>
 
-        <View style={styles.supportButtons}>
-          <Pressable onPress={() => openLegal('/terms')} style={styles.supportRow}>
-            <Text style={styles.supportText}>{t.market.terms}</Text>
-          </Pressable>
-          <Pressable onPress={() => openLegal('/privacy')} style={styles.supportRow}>
-            <Text style={styles.supportText}>{t.market.privacy}</Text>
-          </Pressable>
+        <View style={styles.group}>
+          <Text style={styles.groupLabel}>Legal</Text>
+          <View style={styles.groupCard}>
+            <SettingRow icon="document-outline" label={t.market.terms} onPress={() => openLegal('/terms')} />
+            <SettingRow icon="lock-closed-outline" label={t.market.privacy} onPress={() => openLegal('/privacy')} last />
+          </View>
         </View>
 
         <PrimaryButton
@@ -593,15 +569,26 @@ const styles = StyleSheet.create({
   profileMeta: {
     flex: 1,
   },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   name: {
+    flex: 1,
     fontSize: 21,
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    color: theme.colors.ink,
+    color: '#FFFFFF',
     letterSpacing: -0.4,
+  },
+  ratingInline: {
+    fontSize: 14,
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    color: '#F5C400',
   },
   cityLine: {
     fontSize: 13,
-    color: theme.colors.inkMuted,
+    color: 'rgba(255,255,255,0.72)',
     marginTop: 2,
   },
   verifiedPill: {
@@ -621,7 +608,7 @@ const styles = StyleSheet.create({
   },
   metricsBar: {
     flexDirection: 'row',
-    backgroundColor: '#F4F6F8',
+    backgroundColor: 'rgba(255,255,255,0.1)',
     borderRadius: 16,
     paddingVertical: 12,
   },
@@ -636,12 +623,12 @@ const styles = StyleSheet.create({
   metricValue: {
     fontSize: 17,
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    color: theme.colors.ink,
+    color: '#FFFFFF',
   },
   metricLabel: {
     fontSize: 11,
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    color: theme.colors.inkMuted,
+    color: 'rgba(255,255,255,0.7)',
     marginTop: 2,
   },
   card: {
@@ -923,5 +910,60 @@ const styles = StyleSheet.create({
     color: theme.colors.inkMuted,
     textAlign: 'center',
     marginTop: 4,
+  },
+  group: {
+    gap: 8,
+  },
+  groupLabel: {
+    marginLeft: 4,
+    fontSize: 13,
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    color: '#6B6880',
+    letterSpacing: 0.2,
+  },
+  groupCard: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    overflow: 'hidden',
+    ...theme.shadow.card,
+  },
+  settingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+  },
+  settingBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0EDF6',
+  },
+  settingIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: '#F4F0FE',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  settingLabel: {
+    fontSize: 15,
+    fontFamily: 'PlusJakartaSans_700Bold',
+    color: theme.colors.ink,
+  },
+  settingValue: {
+    flex: 1,
+    textAlign: 'right',
+    fontSize: 13,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    color: '#8A8799',
+  },
+  panel: {
+    paddingHorizontal: 14,
+    paddingBottom: 14,
+    borderTopWidth: 1,
+    borderTopColor: '#F0EDF6',
   },
 });

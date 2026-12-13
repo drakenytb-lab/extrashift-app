@@ -360,7 +360,7 @@ export const HomeMockScreen: React.FC<{
       if (shot.screen === 'empty') setMinRate(999);
       if (shot.screen === 'filters') setFilterOpen(true);
       if (shot.screen === 'messages') navigation.navigate('Messages');
-      if (shot.screen === 'money') navigation.navigate('MainTabs', { screen: 'Money' });
+      if (shot.screen === 'money' || shot.screen === 'payouts') navigation.navigate('MainTabs', { screen: 'Money' });
       if (shot.screen === 'location') setLocOpen(true);
       if (shot.screen === 'notes') navigation.navigate('Notifications');
       if (shot.screen === 'note') navigation.navigate('NotificationDetail', { noticeId: 'n-live' });
