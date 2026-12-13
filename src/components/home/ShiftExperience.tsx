@@ -6,7 +6,6 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton } from './ScreenChrome';
 import { iconSlotStyle, poppinsTextStyle } from './poppinsAlign';
-import { useSheetDrag } from './ScreenChrome';
 import { AmberBolt } from './tabMarks';
 import { appleMapsUrl } from '../../data/homeCatalog';
 import { BrandLogo } from './BrandLogo';
@@ -338,11 +337,9 @@ export function JoinConfirmBody({
   pay: LivePay;
   onConfirm: () => void;
 }) {
-  const drag = useSheetDrag();
   return (
     <View style={styles.confirmFill}>
-      <View style={styles.grab} hitSlop={{ top: 12, bottom: 12, left: 40, right: 40 }} {...drag?.grab} />
-      <View style={styles.confirmHead} {...drag?.header}>
+      <View style={styles.confirmHead}>
         <CompanyBadge variant={card.variant} company={card.company} size={48} />
         <View style={{ flex: 1 }}>
           <Tx style={styles.confirmTitle} numberOfLines={1}>{card.title}</Tx>

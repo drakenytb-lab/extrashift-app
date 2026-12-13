@@ -11,7 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppBackground, BottomSheet, ScreenHeader } from '../../components/home/ScreenChrome';
+import { AppBackground, PageSheet, ScreenHeader } from '../../components/home/ScreenChrome';
 import { PayDetailsSheet } from '../../components/home/PayDetailsSheet';
 import {
   InfoRow,
@@ -474,9 +474,9 @@ export const HomeShiftScreen: React.FC = () => {
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
         <Primary label="Jump in" bolt onPress={() => setConfirmOpen(true)} />
       </View>
-      <BottomSheet fill visible={confirmOpen} onClose={() => setConfirmOpen(false)}>
+      <PageSheet visible={confirmOpen} onClose={() => setConfirmOpen(false)}>
         <JoinConfirmBody card={card} pay={live} onConfirm={continueJoin} />
-      </BottomSheet>
+      </PageSheet>
       <PayDetailsSheet card={payOpen ? card : null} visible={payOpen} onClose={() => setPayOpen(false)} />
     </View>
   );

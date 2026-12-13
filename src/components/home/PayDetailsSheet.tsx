@@ -2,7 +2,7 @@ import React, { useRef } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AmberBolt } from './tabMarks';
 import Svg, { Path } from 'react-native-svg';
-import { BottomSheet, useSheetDrag } from './ScreenChrome';
+import { PageSheet } from './ScreenChrome';
 import { getShot } from '../../shot/iosShot';
 import {
   formatEuro,
@@ -65,9 +65,9 @@ export function PayDetailsSheet({
   ];
 
   return (
-    <BottomSheet fill visible={visible} onClose={onClose} restOffset={getShot()?.screen === 'drag' ? 150 : 0}>
+    <PageSheet visible={visible} onClose={onClose}>
       <PayDetailsContent data={data} pay={pay} rows={rows} onClose={onClose} />
-    </BottomSheet>
+    </PageSheet>
   );
 }
 
@@ -82,11 +82,9 @@ function PayDetailsContent({
   rows: Array<{ label: string; sub?: string; value: string; kind?: 'net' | 'instant' }>;
   onClose: () => void;
 }) {
-  const drag = useSheetDrag();
   return (
-    <>
-      <View style={styles.grab} hitSlop={{ top: 12, bottom: 12, left: 40, right: 40 }} {...drag?.grab} />
-      <View style={styles.head} {...drag?.header}>
+    <View style={styles.body}>
+      <View style={styles.head}>
         <View style={styles.logo}>
           {data.variant === 'postnl' ? (
             <Image source={POSTNL_LOGO} style={styles.logoImg} resizeMode="contain" />
@@ -116,7 +114,7 @@ function PayDetailsContent({
           }
         }}
         style={styles.scroll}
-        contentContainerStyle={{ paddingBottom: 12 }}
+        contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         scrollEnabled
         nestedScrollEnabled
@@ -144,13 +142,14 @@ function PayDetailsContent({
         </Tx>
         <Tx style={styles.disclaimer}>Estimate. The final amount is on your payslip.</Tx>
       </ScrollView>
-    </>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: '#E3DEF0', alignSelf: 'center', marginBottom: 12 },
+  body: { flex: 1 },
   scroll: { flex: 1 },
+  scrollContent: { paddingBottom: 36 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
   logo: {
     width: 38,

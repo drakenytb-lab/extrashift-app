@@ -1,10 +1,8 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   Animated,
-  Dimensions,
   Modal,
-  PanResponder,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -115,36 +113,16 @@ export function Screen({
 }
 
 const HIDDEN_Y = 720;
-const DISMISS_DY = 90;
-const DISMISS_VY = 0.9;
 
-type SheetDragHandlers = {
-  grab: ReturnType<typeof PanResponder.create>['panHandlers'];
-  header: ReturnType<typeof PanResponder.create>['panHandlers'];
-};
-
-const SheetDragContext = createContext<SheetDragHandlers | null>(null);
-
-/** Pan handlers for a sheet grabber (captures immediately) and its header (drag only). */
-export function useSheetDrag(): SheetDragHandlers | null {
-  return useContext(SheetDragContext);
-}
-
-/** Backdrop fades 0→0.45 in 250ms. The sheet springs up (damping 20). */
+/** Backdrop fades 0→0.45 in 250ms. The sheet springs up (damping 20). No drag gesture. */
 export function BottomSheet({
   visible,
   onClose,
   children,
-  restOffset = 0,
-  fill = false,
 }: {
   visible: boolean;
   onClose: () => void;
   children: React.ReactNode;
-  /** Park the sheet this far down, used for the mid-drag simulator shot. */
-  restOffset?: number;
-  /** Fixed height so an inner ScrollView with flex:1 can actually overflow. */
-  fill?: boolean;
 }) {
   const [rendered, setRendered] = useState(visible);
   const backdrop = useRef(new Animated.Value(0)).current;
@@ -156,11 +134,11 @@ export function BottomSheet({
     Animated.parallel([
       Animated.timing(backdrop, { toValue: 1, duration: 250, useNativeDriver: true }),
       Animated.spring(translateY, {
-        toValue: restOffset,
+        toValue: 0,
         damping: 20,
         stiffness: 220,
         mass: 0.85,
-        useNativeDriver: false,
+        useNativeDriver: true,
       }),
     ]).start();
   };
@@ -168,7 +146,7 @@ export function BottomSheet({
   const close = () => {
     Animated.parallel([
       Animated.timing(backdrop, { toValue: 0, duration: 250, useNativeDriver: true }),
-      Animated.timing(translateY, { toValue: HIDDEN_Y, duration: 250, useNativeDriver: false }),
+      Animated.timing(translateY, { toValue: HIDDEN_Y, duration: 250, useNativeDriver: true }),
     ]).start(({ finished }) => {
       if (finished) setRendered(false);
     });
@@ -182,78 +160,12 @@ export function BottomSheet({
     if (!rendered) return;
     if (visible) open();
     else close();
-    // open/close are stable enough for this mount cycle
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, rendered, restOffset]);
-
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-
-  const springBack = () => {
-    Animated.spring(translateY, {
-      toValue: 0,
-      damping: 20,
-      stiffness: 220,
-      mass: 0.85,
-      useNativeDriver: false,
-    }).start();
-  };
-
-  const grantDrag = () => {
-    translateY.stopAnimation((value) => {
-      translateY.setOffset(value);
-      translateY.setValue(0);
-    });
-  };
-
-  const moveDrag = (_: unknown, gesture: { dy: number }) => {
-    translateY.setValue(Math.max(0, gesture.dy));
-  };
-
-  const releaseDrag = (_: unknown, gesture: { dy: number; vy: number }) => {
-    translateY.flattenOffset();
-    if (gesture.dy > DISMISS_DY || gesture.vy > DISMISS_VY) onCloseRef.current();
-    else springBack();
-  };
-
-  const endDrag = () => {
-    translateY.flattenOffset();
-    springBack();
-  };
-
-  const drag = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => false,
-      onMoveShouldSetPanResponder: (_, gesture) => gesture.dy > 6 && gesture.dy > Math.abs(gesture.dx),
-      onPanResponderTerminationRequest: () => true,
-      onPanResponderGrant: grantDrag,
-      onPanResponderMove: moveDrag,
-      onPanResponderRelease: releaseDrag,
-      onPanResponderTerminate: endDrag,
-    })
-  ).current;
-
-  const grab = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: (_, gesture) => gesture.dy > 2,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: grantDrag,
-      onPanResponderMove: moveDrag,
-      onPanResponderRelease: releaseDrag,
-      onPanResponderTerminate: endDrag,
-    })
-  ).current;
-
-  const sheetDrag = useRef<SheetDragHandlers>({
-    grab: grab.panHandlers,
-    header: drag.panHandlers,
-  }).current;
+  }, [visible, rendered]);
 
   if (!rendered) return null;
 
   const opacity = backdrop.interpolate({ inputRange: [0, 1], outputRange: [0, 0.45] });
-  const sheetHeight = Math.round(Dimensions.get('window').height * 0.78);
 
   return (
     <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={onClose}>
@@ -261,13 +173,37 @@ export function BottomSheet({
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#15131F', opacity }]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Dismiss" />
         </Animated.View>
-        {/* marginTop, not transform: a transformed ancestor swallows ScrollView pans on iOS. */}
-        <Animated.View
-          style={[styles.sheet, fill && { height: sheetHeight }, { marginTop: translateY }]}
-          collapsable={false}
-        >
-          <SheetDragContext.Provider value={sheetDrag}>{children}</SheetDragContext.Provider>
-        </Animated.View>
+        <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]}>{children}</Animated.View>
+      </View>
+    </Modal>
+  );
+}
+
+/**
+ * Native iOS page sheet: system grabber, swipe-down dismiss, and a normal ScrollView.
+ * Android uses the same modal; the back button calls onClose.
+ */
+export function PageSheet({
+  visible,
+  onClose,
+  children,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle="pageSheet"
+      allowSwipeDismissal
+      onRequestClose={onClose}
+      onDismiss={onClose}
+    >
+      <View style={styles.page}>
+        <View style={styles.pageGrab} />
+        {children}
       </View>
     </Modal>
   );
@@ -291,6 +227,15 @@ const styles = StyleSheet.create({
   },
   backMark: { fontSize: 30, lineHeight: 32, color: '#15131F', marginTop: -2, fontFamily: 'Poppins_500Medium' },
   sheetRoot: { flex: 1, justifyContent: 'flex-end' },
+  page: { flex: 1, backgroundColor: '#fff', paddingTop: 8, paddingHorizontal: 20 },
+  pageGrab: {
+    width: 36,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: '#E3DEF0',
+    alignSelf: 'center',
+    marginBottom: 8,
+  },
   sheet: {
     backgroundColor: '#fff',
     borderTopLeftRadius: 28,

@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { AppBackground, BackButton, BottomSheet } from '../components/home/ScreenChrome';
+import { AppBackground, BackButton, BottomSheet, PageSheet } from '../components/home/ScreenChrome';
 import { PayDetailsSheet } from '../components/home/PayDetailsSheet';
 import { getShot, subscribeShot } from '../shot/iosShot';
 import { iconSlotStyle, poppinsLineHeight, poppinsTextStyle } from '../components/home/poppinsAlign';
@@ -661,11 +661,11 @@ export const HomeMockScreen: React.FC<{
           <Tx style={styles.sheetSaveText}>Show shifts</Tx>
         </Pressable>
       </ChoiceSheet>
-      <BottomSheet fill visible={joinCard != null} onClose={() => setJoinCard(null)}>
+      <PageSheet visible={joinCard != null} onClose={() => setJoinCard(null)}>
         {joinCard ? (
           <JoinConfirmBody card={joinCard} pay={computeLivePay(joinCard, nowMin, nowSec)} onConfirm={confirmJoin} />
         ) : null}
-      </BottomSheet>
+      </PageSheet>
       <BottomSheet
         visible={contractCard != null}
         onClose={() => setContractCard(null)}
