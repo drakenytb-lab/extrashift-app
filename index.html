@@ -1,62 +1,134 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="nl">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Extra Shift</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/site.css" />
+  <title>Extra Shift – Binnenkort beschikbaar</title>
+  <meta name="description" content="Extra Shift is een online platform dat bedrijven en werkzoekenden met elkaar in contact brengt voor korte diensten. Binnenkort beschikbaar." />
+  <meta name="theme-color" content="#4f46e5" />
+  <link rel="icon" href="favicon.png" type="image/png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="stylesheet" href="site.css" />
 </head>
 <body>
   <header class="top">
-    <a class="brand" href="/">Extra <span>Shift</span></a>
-    <div class="top-actions">
-      <button type="button" class="lang" id="lang-toggle" aria-label="Language">EN</button>
-      <a class="ghost" href="/business.html">For businesses</a>
+    <div class="wrap">
+      <a class="brand" href="#top" aria-label="Extra Shift – naar boven"><img src="logo.png" alt="" width="47" height="30" /> Extra Shift</a>
+      <nav class="menu" aria-label="Hoofdmenu">
+        <a href="#over">Over ons</a>
+        <a href="#bedrijven">Voor bedrijven</a>
+        <a href="#werkzoekenden">Voor werkzoekenden</a>
+        <a href="#hoe">Hoe het werkt</a>
+        <a class="btn btn-primary btn-sm" href="#contact">Contact</a>
+      </nav>
     </div>
   </header>
-  <main>
-    <section class="hero">
-      <h1 data-en="See the pay. Pick the shift." data-nl="Zie het loon. Kies de shift.">See the pay. Pick the shift.</h1>
-      <p class="lead" data-en="Short shifts in the Netherlands. The company hires and pays you. Workers never pay." data-nl="Korte shifts in Nederland. Het bedrijf neemt je aan en betaalt je. Workers betalen nooit.">Short shifts in the Netherlands. The company hires and pays you. Workers never pay.</p>
-      <div class="cta-row">
-        <a class="primary" href="/app/" data-en="Find a shift" data-nl="Zoek een shift">Find a shift</a>
-        <a class="ghost" href="/business.html">For businesses</a>
+
+  <main id="top">
+    <section class="hero grad">
+      <div class="wrap">
+        <div>
+          <span class="pill"><span class="dot"></span> Binnenkort beschikbaar</span>
+          <h1>Korte diensten.<br /><span class="gradtext">Snel geregeld.</span></h1>
+          <p class="lead">Extra Shift is een online platform (app) dat bedrijven en werkzoekenden met elkaar in contact brengt voor korte diensten in onder meer magazijnen, horeca en retail.</p>
+          <div class="cta-row">
+            <a class="btn btn-light" href="#bedrijven">Voor bedrijven</a>
+            <a class="btn btn-ghost" href="#werkzoekenden">Voor werkzoekenden</a>
+          </div>
+        </div>
+        <div class="phone" aria-hidden="true">
+          <div class="screen">
+            <div class="bar"><span class="logo-chip"><img src="logo.png" alt="" /> Extra Shift</span><small>Tilburg</small></div>
+            <div class="shift"><div class="t">Orderpicker – magazijn</div><div class="m">Korte dienst · dagdienst</div><span class="tag">Voorbeeld</span></div>
+            <div class="shift"><div class="t">Bediening – horeca</div><div class="m">Korte dienst · avonddienst</div><span class="tag">Voorbeeld</span></div>
+            <div class="shift"><div class="t">Winkelmedewerker – retail</div><div class="m">Korte dienst · weekend</div><span class="tag soon">Binnenkort in de app</span></div>
+          </div>
+        </div>
       </div>
     </section>
-    <section class="stores">
-      <div class="badges">
-        <span>App Store · Coming soon</span>
-        <span>Google Play · Coming soon</span>
+
+    <section class="about" id="over">
+      <div class="wrap">
+        <p class="kicker">Over Extra Shift</p>
+        <h2>Een platform dat verbindt, geen werkgever</h2>
+        <p class="sub">Extra Shift brengt vraag en aanbod voor korte diensten samen in één app. Wij zijn een online platform voor bemiddeling: wij zijn niet de werkgever en geen uitzendbureau.</p>
+        <div class="grid about-grid">
+          <div class="card"><div class="icon">🤝</div><h3>Verbinden</h3><p>Bedrijven plaatsen korte diensten, werkzoekenden vinden werk dat bij hun agenda past.</p></div>
+          <div class="card"><div class="icon">🛡️</div><h3>Via een erkende partner</h3><p>Werkzoekenden worden in dienst genomen en betaald door een erkende partner (uitzend- of payrollorganisatie), die de loonheffingen inhoudt.</p></div>
+          <div class="card"><div class="icon">⚡</div><h3>Snel uitbetaald</h3><p>Nadat het bedrijf de gewerkte uren in de app heeft goedgekeurd, betaalt de partner het nettoloon snel uit.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="bedrijven">
+      <div class="wrap two">
+        <div class="card" id="voor-bedrijven">
+          <div class="icon">🏢</div>
+          <p class="kicker">Voor bedrijven</p>
+          <h3>Flexibel personeel voor korte diensten</h3>
+          <p>Voor magazijnen, horeca, retail en andere bedrijven die snel extra handen nodig hebben.</p>
+          <ul>
+            <li>Plaats een korte dienst met datum, tijden en functie.</li>
+            <li>Kies uit werkzoekenden die zich aanmelden.</li>
+            <li>Keur na afloop de gewerkte uren goed in de app.</li>
+            <li>Extra Shift verdient een servicevergoeding van bedrijven.</li>
+          </ul>
+        </div>
+        <div class="card" id="werkzoekenden">
+          <div class="icon">👷</div>
+          <p class="kicker">Voor werkzoekenden</p>
+          <h3>Werk wanneer het jou uitkomt</h3>
+          <p>Kies zelf korte diensten die passen bij jouw beschikbaarheid.</p>
+          <ul>
+            <li>Bekijk beschikbare diensten bij jou in de buurt.</li>
+            <li>Meld je aan voor de diensten die je wilt doen.</li>
+            <li>Je wordt in dienst genomen en betaald door een erkende partner.</li>
+            <li>Na goedkeuring van je uren betaalt de partner je nettoloon snel uit.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="hoe" class="about">
+      <div class="wrap">
+        <p class="kicker">Hoe het werkt</p>
+        <h2>In drie stappen</h2>
+        <div class="steps">
+          <div class="step"><div class="n">1</div><h3>Bedrijf plaatst een dienst</h3><p>Het bedrijf zet een korte dienst in de app, met functie, datum, tijden en locatie.</p></div>
+          <div class="step"><div class="n">2</div><h3>Werkzoekende meldt zich aan</h3><p>Een werkzoekende kiest de dienst en wordt voor die dienst in dienst genomen door de erkende partner.</p></div>
+          <div class="step"><div class="n">3</div><h3>Uren goedgekeurd, snel betaald</h3><p>Na de dienst keurt het bedrijf de uren goed. De partner houdt de loonheffingen in en betaalt het nettoloon snel uit.</p></div>
+        </div>
+        <div class="note">De app is nog niet live. We starten pas zodra de samenwerking met een erkende partner rond is.</div>
+      </div>
+    </section>
+
+    <section class="contact" id="contact" style="padding-top:80px">
+      <div class="wrap">
+        <div class="contact-box grad">
+          <div>
+            <p class="kicker" style="color:#c4b5fd">Contact</p>
+            <h2>Vragen of interesse?</h2>
+            <p>Ben je een bedrijf of werkzoekende en wil je op de hoogte blijven van de lancering? Stuur ons een e-mail.</p>
+            <a class="btn btn-light" href="mailto:info@extrashift.nl?subject=Extra%20Shift">Mail naar info@extrashift.nl</a>
+          </div>
+          <div class="contact-card">
+            <div><span class="lbl">E-mail</span><a href="mailto:info@extrashift.nl">info@extrashift.nl</a></div>
+            <div><span class="lbl">Adres</span>Extra Shift<br />Aphroditestraat 35<br />5047 TW Tilburg</div>
+          </div>
+        </div>
       </div>
     </section>
   </main>
+
   <footer>
-    <a href="/terms.html" data-en="Terms" data-nl="Voorwaarden">Terms</a>
-    <a href="/privacy.html" data-en="Privacy" data-nl="Privacy">Privacy</a>
-    <span>Extra Shift · Tilburg</span>
+    <div class="wrap">
+      <a class="brand" href="#top"><img src="logo.png" alt="" /> Extra Shift</a>
+      <nav aria-label="Voettekst">
+        <a href="privacy.html">Privacy</a>
+        <a href="mailto:info@extrashift.nl">Contact</a>
+      </nav>
+      <span>© 2026 Extra Shift · Tilburg · KVK-nummer volgt</span>
+    </div>
   </footer>
-  <script>
-    const key = 'extrashift_public_lang';
-    const stored = localStorage.getItem(key);
-    const browserNl = (navigator.language || '').toLowerCase().startsWith('nl');
-    let lang = stored === 'nl' || stored === 'en' ? stored : (browserNl ? 'nl' : 'en');
-    const toggle = document.getElementById('lang-toggle');
-    function apply() {
-      document.documentElement.lang = lang;
-      toggle.textContent = lang === 'nl' ? 'EN' : 'NL';
-      document.querySelectorAll('[data-en]').forEach((node) => {
-        node.textContent = node.getAttribute(lang === 'nl' ? 'data-nl' : 'data-en');
-      });
-    }
-    toggle.addEventListener('click', () => {
-      lang = lang === 'nl' ? 'en' : 'nl';
-      localStorage.setItem(key, lang);
-      apply();
-    });
-    apply();
-  </script>
 </body>
 </html>
