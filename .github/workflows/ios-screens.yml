@@ -86,16 +86,31 @@ jobs:
             python3 - "$1" << 'PY'
           import json, subprocess, sys
           want = sys.argv[1]
-          raw = subprocess.check_output(['xcrun', 'simctl', 'list', 'devices', 'available', '-j'])
-          data = json.loads(raw)
-          for runtime, devices in data.get('devices', {}).items():
-              if 'iOS' not in runtime:
-                  continue
-              for device in devices:
-                  if device.get('isAvailable') and device.get('name') == want:
-                      print(device['udid'])
-                      raise SystemExit(0)
-          raise SystemExit(1)
+          def devices():
+              raw = subprocess.check_output(['xcrun', 'simctl', 'list', 'devices', 'available', '-j'])
+              data = json.loads(raw)
+              found = []
+              for runtime, rows in data.get('devices', {}).items():
+                  if 'iOS' not in runtime:
+                      continue
+                  for device in rows:
+                      if device.get('isAvailable'):
+                          found.append((runtime, device))
+              return found
+          for runtime, device in devices():
+              if device.get('name') == want:
+                  print(device['udid'])
+                  raise SystemExit(0)
+          types = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'devicetypes', '-j']))
+          if not any(item.get('name') == want for item in types.get('devicetypes', [])):
+              raise SystemExit(1)
+          runtimes = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'runtimes', '-j']))
+          ios = [item for item in runtimes.get('runtimes', []) if item.get('isAvailable') and 'iOS' in item.get('name', '')]
+          if not ios:
+              raise SystemExit(1)
+          ios.sort(key=lambda item: item.get('version', ''))
+          created = subprocess.check_output(['xcrun', 'simctl', 'create', want, want, ios[-1]['identifier']], text=True).strip()
+          print(created)
           PY
           }
           APP_PATH="$(find ios/build-sim/Build/Products -name '*.app' -path '*iphonesimulator*' -print -quit)"
@@ -105,8 +120,14 @@ jobs:
           capture_device() {
             local label="$1"
             local name="$2"
+            local fallback="${3:-}"
             local UDID
             UDID="$(pick "$name" || true)"
+            if [ -z "$UDID" ] && [ -n "$fallback" ]; then
+              echo "Missing simulator $name, using $fallback"
+              name="$fallback"
+              UDID="$(pick "$name" || true)"
+            fi
             if [ -z "$UDID" ]; then
               echo "Missing simulator $name"
               return 0
@@ -143,8 +164,8 @@ jobs:
             shoot profile "tab=live&screen=profile&$clock"
             xcrun simctl shutdown "$UDID" || true
           }
-          capture_device iphone16 "iPhone 16"
-          capture_device iphone16-promax "iPhone 16 Pro Max"
+          capture_device iphone16 "iPhone 16" "iPhone 17"
+          capture_device iphone16-promax "iPhone 16 Pro Max" "iPhone 17 Pro Max"
           ls -lh ios-screens
           ditto -c -k --keepParent ios-screens ios-screens.zip
 
