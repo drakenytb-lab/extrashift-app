@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Animated,
+  Dimensions,
   Image,
   Linking,
   Modal,
@@ -940,10 +941,18 @@ function ChoiceSheet({
           <Tx style={styles.sheetCloseText}>×</Tx>
         </Pressable>
       </View>
-      <ScrollView style={{ maxHeight: 430 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 36 }}>
-        {children}
-      </ScrollView>
-      {footer ? <View style={{ marginTop: 12 }}>{footer}</View> : null}
+      {footer ? (
+        <View style={{ height: Math.round(Dimensions.get('window').height * 0.72) }}>
+          <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 28 }}>
+            {children}
+          </ScrollView>
+          <View style={{ paddingTop: 12 }}>{footer}</View>
+        </View>
+      ) : (
+        <ScrollView style={{ maxHeight: 520 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 12 }}>
+          {children}
+        </ScrollView>
+      )}
     </BottomSheet>
   );
 }
