@@ -2,9 +2,6 @@ name: iOS Simulator screenshots
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - cursor/home-v30-5a87
 
 jobs:
   ios-screens:
