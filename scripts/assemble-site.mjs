@@ -19,8 +19,8 @@ for (const file of ['index.html', 'privacy.html', 'site.css', 'logo.png', 'favic
 
 fs.cpSync(dist, path.join(site, 'app'), { recursive: true });
 
-if (fs.readFileSync(path.join(site, 'CNAME'), 'utf8').trim() !== 'extrashifts.nl') {
-  console.error('CNAME must stay extrashifts.nl');
+if (fs.readFileSync(path.join(site, 'CNAME'), 'utf8').trim() !== 'extrashift.nl') {
+  console.error('CNAME must stay extrashift.nl');
   process.exit(1);
 }
 
