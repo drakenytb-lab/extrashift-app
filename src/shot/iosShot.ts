@@ -1,6 +1,6 @@
 export type ShotTab = 'live' | 'asap' | 'full';
 
-export type ShotScreen = 'home' | 'detail' | 'scrolled' | 'pay' | 'drag' | 'filters' | 'location' | 'notes' | 'note' | 'profile' | 'mcd' | 'travel' | 'messages' | 'money' | 'empty';
+export type ShotScreen = 'home' | 'detail' | 'scrolled' | 'pay' | 'drag' | 'filters' | 'location' | 'notes' | 'note' | 'profile' | 'mcd' | 'travel' | 'messages' | 'money' | 'payouts' | 'empty';
 
 export type IosShot = {
   tab: ShotTab;
@@ -32,6 +32,7 @@ function screenOf(value: string | null): ShotScreen {
     value === 'travel' ||
     value === 'messages' ||
     value === 'money' ||
+    value === 'payouts' ||
     value === 'empty'
   ) {
     return value;

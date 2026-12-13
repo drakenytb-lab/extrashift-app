@@ -160,6 +160,7 @@ jobs:
               shoot messages "tab=live&screen=messages&$clock"
               shoot detail "tab=live&screen=detail&$clock"
               shoot money "tab=live&screen=money&$clock"
+              shoot payouts "tab=live&screen=payouts&$clock"
               shoot profile "tab=live&screen=profile&$clock"
               shoot empty "tab=live&screen=empty&$clock"
             fi

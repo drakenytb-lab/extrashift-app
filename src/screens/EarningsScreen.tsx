@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -14,8 +14,8 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { formatEuro, formatShortDate, interpolate } from '../i18n';
 import { useApp } from '../state/AppContext';
-import { CompanyLogo } from '../components/CompanyLogo';
 import { BrandLogo } from '../components/home/BrandLogo';
+import { getShot } from '../shot/iosShot';
 import { EmptyState } from '../components/EmptyState';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ShiftTimeline } from '../components/ShiftTimeline';
@@ -28,6 +28,17 @@ import { showAlert } from '../utils/alerts';
 import { hapticSuccess } from '../utils/haptics';
 
 type HistoryFilter = 'all' | 'paid' | 'pending';
+
+function InstantPayIcon() {
+  return (
+    <View style={styles.instantIcon}>
+      <Ionicons name="wallet" size={18} color="#7C3AED" />
+      <View style={styles.instantBolt}>
+        <Ionicons name="flash" size={11} color="#F5C400" />
+      </View>
+    </View>
+  );
+}
 
 function LiveShiftPay({ onOpen }: { onOpen: (shiftId: string) => void }) {
   const clock = useAmsterdamClock();
@@ -62,6 +73,7 @@ export const EarningsScreen: React.FC = () => {
   const [directPayOpen, setDirectPayOpen] = useState(false);
   const [showStats, setShowStats] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  const scrollRef = useRef<{ scrollTo: (options: { y: number; animated?: boolean }) => void } | null>(null);
 
   const shiftById = useMemo(
     () => new Map(state.shifts.map((s) => [s.id, s])),
@@ -131,6 +143,9 @@ export const EarningsScreen: React.FC = () => {
       </SafeAreaView>
 
       <ScrollView
+        ref={(node) => {
+          scrollRef.current = node as { scrollTo: (options: { y: number; animated?: boolean }) => void } | null;
+        }}
         showsVerticalScrollIndicator={false}
         style={{ marginBottom: 108 }}
         contentContainerStyle={styles.scrollContent}
@@ -198,10 +213,18 @@ export const EarningsScreen: React.FC = () => {
         {/* DirectPay Payout Flow Strip */}
         <LiveShiftPay onOpen={(shiftId) => navigation.navigate('HomeShift', { shiftId })} />
 
+        <View
+          style={{ gap: 16 }}
+          onLayout={(event) => {
+            if (getShot()?.screen !== 'payouts') return;
+            scrollRef.current?.scrollTo({
+              y: Math.max(0, event.nativeEvent.layout.y - 8),
+              animated: false,
+            });
+          }}
+        >
         <Pressable onPress={() => navigation.navigate('InstantPayHelp')} style={styles.flowCard}>
-          <View style={styles.flowIcon}>
-            <Ionicons name="checkmark-circle" size={18} color={theme.colors.primary} />
-          </View>
+          <InstantPayIcon />
           <View style={styles.flowCopy}>
             <Text style={styles.flowTitle}>{t.earnings.payoutFlowTitle}</Text>
             <Text style={styles.flowSub}>How instant pay, escrow and payslips work</Text>
@@ -214,10 +237,7 @@ export const EarningsScreen: React.FC = () => {
             <Text style={styles.sectionTitle}>{t.earnings.receiptsTitle}</Text>
             {state.payouts.map((payout) => (
               <View key={payout.id} style={styles.payoutCard}>
-                <View style={styles.payoutIcon}>
-                  <Ionicons name="flash" size={14} color="#F5C400" />
-                  <Ionicons name="wallet" size={16} color="#7C3AED" />
-                </View>
+                <InstantPayIcon />
                 <View style={styles.payoutInfo}>
                   <Text style={styles.payoutTitle}>
                     {t.earnings.directPayTag} → {payout.ibanMasked}
@@ -232,6 +252,7 @@ export const EarningsScreen: React.FC = () => {
             ))}
           </View>
         )}
+        </View>
 
         {/* Shift Earnings Breakdown + Timeline */}
         <View style={styles.section}>
@@ -533,11 +554,22 @@ const styles = StyleSheet.create({
     padding: 15,
     ...theme.shadow.soft,
   },
-  flowIcon: {
+  instantIcon: {
     width: 36,
     height: 36,
     borderRadius: 12,
-    backgroundColor: theme.colors.secondarySurface,
+    backgroundColor: '#F4F0FE',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  instantBolt: {
+    position: 'absolute',
+    top: 1,
+    right: 1,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: '#1C1730',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -586,16 +618,6 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.successBorder,
     borderRadius: 18,
     padding: 14,
-  },
-  payoutIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: '#F4F0FE',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexDirection: 'row',
-    gap: 1,
   },
   payoutInfo: {
     flex: 1,
