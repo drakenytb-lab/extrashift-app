@@ -38,7 +38,17 @@ jobs:
       - name: Install CocoaPods dependencies
         run: |
           cd ios
-          pod install
+          ok=0
+          for attempt in 1 2 3; do
+            if pod install; then
+              ok=1
+              break
+            fi
+            echo "pod install failed (attempt $attempt)"
+            rm -rf "$HOME/.cocoapods/repos/trunk" || true
+            sleep 8
+          done
+          test "$ok" = 1
 
       - name: Build unsigned Release app bundle
         run: |
