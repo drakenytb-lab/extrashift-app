@@ -158,5 +158,5 @@ const styles = StyleSheet.create({
     color: '#15131F',
     textAlign: 'center',
   },
-  disclaimer: { marginTop: 8, marginBottom: 8, textAlign: 'center', fontFamily: 'Poppins_400Regular', fontSize: 11, color: '#9A97A8' },
+  disclaimer: { marginTop: 8, textAlign: 'center', fontFamily: 'Poppins_400Regular', fontSize: 11, color: '#9A97A8' },
 });

@@ -195,7 +195,9 @@ export function FittedSheet({ children }: { children: React.ReactNode }) {
         const next = Math.ceil(height);
         if (Math.abs(next - contentHeight) > 2) setContentHeight(next);
       }}
-      contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 16 }}
+      contentInsetAdjustmentBehavior="never"
+      automaticallyAdjustsScrollIndicatorInsets={false}
+      contentContainerStyle={{ flexGrow: 0, paddingHorizontal: 20, paddingBottom: insets.bottom + 12 }}
       showsVerticalScrollIndicator={tall}
       keyboardShouldPersistTaps="handled"
     >
