@@ -13,7 +13,7 @@ if (!fs.existsSync(path.join(dist, 'index.html'))) {
 fs.rmSync(site, { recursive: true, force: true });
 fs.mkdirSync(path.join(site, 'app'), { recursive: true });
 
-for (const file of ['index.html', 'business.html', 'terms.html', 'privacy.html', 'site.css', 'CNAME']) {
+for (const file of ['index.html', 'privacy.html', 'site.css', 'logo.png', 'favicon.png', 'apple-touch-icon.png', 'CNAME']) {
   fs.copyFileSync(path.join(root, 'landing', file), path.join(site, file));
 }
 

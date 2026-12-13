@@ -1,44 +1,62 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="nl">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Privacy — Extra Shift</title>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/site.css" />
+  <title>Privacyverklaring – Extra Shift</title>
+  <meta name="description" content="Privacyverklaring van Extra Shift." />
+  <link rel="icon" href="favicon.png" type="image/png" />
+  <link rel="stylesheet" href="site.css" />
 </head>
 <body>
   <header class="top">
-    <a class="brand" href="/">Extra <span>Shift</span></a>
-    <button type="button" class="lang" id="lang-toggle">EN</button>
-  </header>
-  <main>
-    <div class="draft">
-      <strong data-en="DRAFT — to be reviewed before publication." data-nl="CONCEPT — nog te controleren vóór publicatie.">DRAFT — to be reviewed before publication.</strong>
-      <p data-en="This page is a placeholder privacy notice, not a finished AVG/GDPR document." data-nl="Deze pagina is een placeholder privacyverklaring, geen afgerond AVG-document.">This page is a placeholder privacy notice, not a finished AVG/GDPR document.</p>
+    <div class="wrap">
+      <a class="brand" href="index.html" aria-label="Extra Shift – home"><img src="logo.png" alt="" width="47" height="30" /> Extra Shift</a>
+      <nav class="menu" aria-label="Hoofdmenu">
+        <a href="index.html">Home</a>
+        <a class="btn btn-primary btn-sm" href="mailto:info@extrashift.nl">Contact</a>
+      </nav>
     </div>
-    <h1 data-en="Privacy" data-nl="Privacy">Privacy</h1>
-    <p class="lead" data-en="Without Supabase keys the app runs in demo mode. Accounts, shifts and applications then stay in this browser only. They are not sent to Extra Shift." data-nl="Zonder Supabase-sleutels draait de app in demomodus. Accounts, shifts en aanmeldingen blijven dan alleen in deze browser. Ze gaan niet naar Extra Shift.">Without Supabase keys the app runs in demo mode. Accounts, shifts and applications then stay in this browser only. They are not sent to Extra Shift.</p>
-    <p data-en="When a Supabase project is connected, email, company profile, shifts and applications are stored there so companies and workers can sign in. We do not sell that data. A full privacy notice, including retention and your rights, still has to be written and reviewed." data-nl="Als een Supabase-project is gekoppeld, slaan we daar e-mail, bedrijfsprofiel, shifts en aanmeldingen op zodat bedrijven en workers kunnen inloggen. We verkopen die gegevens niet. Een volledige privacyverklaring, inclusief bewaartermijnen en je rechten, moet nog worden geschreven en gecontroleerd.">When a Supabase project is connected, email, company profile, shifts and applications are stored there so companies and workers can sign in. We do not sell that data. A full privacy notice, including retention and your rights, still has to be written and reviewed.</p>
-    <p><a href="/terms.html" data-en="Terms" data-nl="Voorwaarden">Terms</a> · <a href="/">Home</a></p>
+  </header>
+
+  <main class="legal">
+    <div class="wrap">
+      <a class="back" href="index.html">← Terug naar home</a>
+      <h1>Privacyverklaring</h1>
+      <p>Laatst bijgewerkt: 13 december 2026</p>
+      <p>Extra Shift respecteert je privacy en verwerkt persoonsgegevens volgens de Algemene Verordening Gegevensbescherming (AVG).</p>
+
+      <h2>1. Wie zijn wij?</h2>
+      <p>Extra Shift<br />Aphroditestraat 35, 5047 TW Tilburg<br />E-mail: <a href="mailto:info@extrashift.nl">info@extrashift.nl</a><br />KVK-nummer: volgt</p>
+      <p>Extra Shift is een online platform dat bedrijven en werkzoekenden met elkaar in contact brengt voor korte diensten. De app is nog niet live.</p>
+
+      <h2>2. Welke gegevens verwerken wij nu?</h2>
+      <p>Deze website is een informatieve pagina. Er zijn geen accounts, formulieren of advertenties en wij plaatsen geen tracking- of advertentiecookies.</p>
+      <ul>
+        <li><strong>Bezoek aan de website:</strong> de website wordt gehost door GitHub Pages. De hostingpartij kan technische gegevens zoals je IP-adres verwerken om de website te kunnen tonen en te beveiligen.</li>
+        <li><strong>E-mail:</strong> als je ons een e-mail stuurt, verwerken wij je e-mailadres, je naam (als je die vermeldt) en de inhoud van je bericht, alleen om je vraag te beantwoorden.</li>
+      </ul>
+
+      <h2>3. Grondslag</h2>
+      <p>Wij verwerken deze gegevens op basis van ons gerechtvaardigd belang om bereikbaar te zijn en vragen te beantwoorden, en om de website veilig te laten werken.</p>
+
+      <h2>4. Bewaren en delen</h2>
+      <p>Wij bewaren e-mails niet langer dan nodig is om je vraag af te handelen. Wij verkopen je gegevens niet en delen ze alleen met dienstverleners die nodig zijn voor e-mail en hosting, of als de wet ons daartoe verplicht.</p>
+
+      <h2>5. Als de app live gaat</h2>
+      <p>Voordat de app live gaat, werken wij deze privacyverklaring bij. Daarin leggen wij uit welke gegevens nodig zijn voor een account en voor het koppelen van bedrijven en werkzoekenden, met wie die gegevens worden gedeeld (zoals de erkende partner die werkzoekenden in dienst neemt en betaalt) en hoe lang ze worden bewaard.</p>
+
+      <h2>6. Jouw rechten</h2>
+      <p>Je hebt het recht om je gegevens in te zien, te laten corrigeren of verwijderen, de verwerking te beperken, bezwaar te maken en je gegevens over te dragen. Stuur je verzoek naar <a href="mailto:info@extrashift.nl">info@extrashift.nl</a>. Je kunt ook een klacht indienen bij de Autoriteit Persoonsgegevens (<a href="https://www.autoriteitpersoonsgegevens.nl" rel="noopener">autoriteitpersoonsgegevens.nl</a>).</p>
+    </div>
   </main>
-  <script>
-    const key = 'extrashift_public_lang';
-    let lang = localStorage.getItem(key) === 'nl' ? 'nl' : (localStorage.getItem(key) === 'en' ? 'en' : ((navigator.language || '').toLowerCase().startsWith('nl') ? 'nl' : 'en'));
-    const toggle = document.getElementById('lang-toggle');
-    function apply() {
-      document.documentElement.lang = lang;
-      toggle.textContent = lang === 'nl' ? 'EN' : 'NL';
-      document.querySelectorAll('[data-en]').forEach((node) => {
-        node.textContent = node.getAttribute(lang === 'nl' ? 'data-nl' : 'data-en');
-      });
-    }
-    toggle.addEventListener('click', () => {
-      lang = lang === 'nl' ? 'en' : 'nl';
-      localStorage.setItem(key, lang);
-      apply();
-    });
-    apply();
-  </script>
+
+  <footer>
+    <div class="wrap">
+      <a class="brand" href="index.html"><img src="logo.png" alt="" /> Extra Shift</a>
+      <nav aria-label="Voettekst"><a href="index.html">Home</a><a href="mailto:info@extrashift.nl">Contact</a></nav>
+      <span>© 2026 Extra Shift · Tilburg · KVK-nummer volgt</span>
+    </div>
+  </footer>
 </body>
 </html>
