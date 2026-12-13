@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useNavigation } from '@react-navigation/native';
 import type { ReactNode } from 'react';
 import {
   Animated,
@@ -182,30 +183,53 @@ export function BottomSheet({
 
 /** Shrink-wraps short content so a form sheet can fit it, and scrolls once it passes 92% of the screen. */
 export function FittedSheet({ children }: { children: React.ReactNode }) {
-  const insets = useSafeAreaInsets();
+  const navigation = useNavigation();
   const maxHeight = Math.round(Dimensions.get('window').height * 0.92);
   const [contentHeight, setContentHeight] = useState(0);
+  const lastDetent = useRef(0);
   const tall = contentHeight > maxHeight;
-  return (
-    <ScrollView
-      scrollEnabled={tall}
-      bounces={tall}
-      style={tall ? { maxHeight } : styles.fittedShort}
-      onContentSizeChange={(_, height) => {
-        const next = Math.ceil(height);
-        if (Math.abs(next - contentHeight) > 2) setContentHeight(next);
-      }}
-      contentInsetAdjustmentBehavior="never"
-      automaticallyAdjustsScrollIndicatorInsets={false}
-      contentContainerStyle={{ flexGrow: 0, paddingHorizontal: 20, paddingBottom: insets.bottom + 12 }}
-      showsVerticalScrollIndicator={tall}
-      keyboardShouldPersistTaps="handled"
-    >
+
+  const report = (height: number) => {
+    const next = Math.ceil(height);
+    if (next <= 0 || Math.abs(next - contentHeight) <= 2) return;
+    setContentHeight(next);
+    const fraction = Math.min(0.92, next / Dimensions.get('window').height);
+    const detent = Math.round(fraction * 1000) / 1000;
+    if (Math.abs(detent - lastDetent.current) < 0.005) return;
+    lastDetent.current = detent;
+    navigation.setOptions({ sheetAllowedDetents: [detent] });
+  };
+
+  const body = (
+    <>
       <View style={styles.sheetGrab}>
         <View style={styles.sheetGrabBar} />
       </View>
       {children}
-    </ScrollView>
+      <View style={styles.sheetBottom} />
+    </>
+  );
+
+  if (tall) {
+    return (
+      <View style={{ height: maxHeight }} onLayout={(event) => report(event.nativeEvent.layout.height)}>
+        <ScrollView
+          style={styles.fittedScroll}
+          contentContainerStyle={styles.fittedContent}
+          contentInsetAdjustmentBehavior="never"
+          automaticallyAdjustsScrollIndicatorInsets={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {body}
+        </ScrollView>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.fittedContent} onLayout={(event) => report(event.nativeEvent.layout.height)}>
+      {body}
+    </View>
   );
 }
 
@@ -250,6 +274,9 @@ const styles = StyleSheet.create({
   backMark: { fontSize: 30, lineHeight: 32, color: '#15131F', marginTop: -2, fontFamily: 'Poppins_500Medium' },
   sheetRoot: { flex: 1, justifyContent: 'flex-end' },
   fittedShort: { flexGrow: 0 },
+  fittedScroll: { flex: 1 },
+  fittedContent: { paddingHorizontal: 20 },
+  sheetBottom: { height: 12 },
   sheetGrab: { alignItems: 'center', marginTop: 8, marginBottom: 16 },
   sheetGrabBar: { width: 36, height: 5, borderRadius: 3, backgroundColor: '#C7C7CC' },
   sheetClose: {

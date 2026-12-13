@@ -51,7 +51,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 const formSheetOptions = {
   presentation: 'formSheet' as const,
   headerShown: false,
-  sheetAllowedDetents: 'fitToContents' as const,
+  sheetAllowedDetents: [0.5],
   sheetGrabberVisible: false,
   sheetCornerRadius: 24,
   sheetExpandsWhenScrolledToEdge: false,

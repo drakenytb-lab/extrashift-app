@@ -173,7 +173,7 @@ function PlaceLine({ text }: { text: string }) {
         adjustsFontSizeToFit
         minimumFontScale={0.75}
         ellipsizeMode="clip"
-        style={[styles.placeLine, poppinsTextStyle(size)]}
+        style={[styles.placeLine, { fontSize: size, lineHeight: Math.round(size + 4) }]}
       >
         {text}
       </Tx>
@@ -1534,9 +1534,11 @@ const styles = StyleSheet.create({
   placeText: { flexGrow: 0, flexShrink: 0 },
   placeLine: {
     color: '#fff',
-    fontFamily: 'Poppins_600SemiBold',
+    fontFamily: 'Poppins_700Bold',
     fontSize: 12.5,
     lineHeight: 16,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
     textShadowColor: 'rgba(0,0,0,0.5)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,
