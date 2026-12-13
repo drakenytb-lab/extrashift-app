@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useRef, useState } from 'r
 import type { ReactNode } from 'react';
 import {
   Animated,
+  Dimensions,
   Modal,
   PanResponder,
   Pressable,
@@ -135,12 +136,15 @@ export function BottomSheet({
   onClose,
   children,
   restOffset = 0,
+  fill = false,
 }: {
   visible: boolean;
   onClose: () => void;
   children: React.ReactNode;
   /** Park the sheet this far down, used for the mid-drag simulator shot. */
   restOffset?: number;
+  /** Fixed height so an inner ScrollView with flex:1 can actually overflow. */
+  fill?: boolean;
 }) {
   const [rendered, setRendered] = useState(visible);
   const backdrop = useRef(new Animated.Value(0)).current;
@@ -221,7 +225,7 @@ export function BottomSheet({
     PanResponder.create({
       onStartShouldSetPanResponder: () => false,
       onMoveShouldSetPanResponder: (_, gesture) => gesture.dy > 6 && gesture.dy > Math.abs(gesture.dx),
-      onPanResponderTerminationRequest: () => false,
+      onPanResponderTerminationRequest: () => true,
       onPanResponderGrant: grantDrag,
       onPanResponderMove: moveDrag,
       onPanResponderRelease: releaseDrag,
@@ -249,6 +253,7 @@ export function BottomSheet({
   if (!rendered) return null;
 
   const opacity = backdrop.interpolate({ inputRange: [0, 1], outputRange: [0, 0.45] });
+  const sheetHeight = Math.round(Dimensions.get('window').height * 0.78);
 
   return (
     <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={onClose}>
@@ -256,7 +261,11 @@ export function BottomSheet({
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#15131F', opacity }]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Dismiss" />
         </Animated.View>
-        <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]}>
+        {/* marginTop, not transform: a transformed ancestor swallows ScrollView pans on iOS. */}
+        <Animated.View
+          style={[styles.sheet, fill && { height: sheetHeight }, { marginTop: translateY }]}
+          collapsable={false}
+        >
           <SheetDragContext.Provider value={sheetDrag}>{children}</SheetDragContext.Provider>
         </Animated.View>
       </View>

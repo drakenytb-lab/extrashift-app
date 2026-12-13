@@ -661,7 +661,7 @@ export const HomeMockScreen: React.FC<{
           <Tx style={styles.sheetSaveText}>Show shifts</Tx>
         </Pressable>
       </ChoiceSheet>
-      <BottomSheet visible={joinCard != null} onClose={() => setJoinCard(null)}>
+      <BottomSheet fill visible={joinCard != null} onClose={() => setJoinCard(null)}>
         {joinCard ? (
           <JoinConfirmBody card={joinCard} pay={computeLivePay(joinCard, nowMin, nowSec)} onConfirm={confirmJoin} />
         ) : null}

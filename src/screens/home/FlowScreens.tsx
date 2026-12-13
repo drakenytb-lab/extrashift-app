@@ -474,7 +474,7 @@ export const HomeShiftScreen: React.FC = () => {
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
         <Primary label="Jump in" bolt onPress={() => setConfirmOpen(true)} />
       </View>
-      <BottomSheet visible={confirmOpen} onClose={() => setConfirmOpen(false)}>
+      <BottomSheet fill visible={confirmOpen} onClose={() => setConfirmOpen(false)}>
         <JoinConfirmBody card={card} pay={live} onConfirm={continueJoin} />
       </BottomSheet>
       <PayDetailsSheet card={payOpen ? card : null} visible={payOpen} onClose={() => setPayOpen(false)} />

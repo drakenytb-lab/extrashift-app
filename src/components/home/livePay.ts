@@ -181,7 +181,8 @@ export function computeLivePay(input: LiveCardInput, nowMinutes: number, nowSeco
   let startMin = parseHM(input.teamStart);
   if (startMin > end) startMin -= 1440;
   const totalSec = Math.max(60, (end - startMin) * 60);
-  const progress = Math.max(0, Math.min(1, remainSec / totalSec));
+  const elapsedSec = Math.max(0, totalSec - remainSec);
+  const progress = Math.max(0, Math.min(1, elapsedSec / totalSec));
 
   return {
     rate,
@@ -348,13 +349,13 @@ const DEMO_BASE: LiveCardInput[] = [
 ];
 
 /**
- * Remaining time is fixed at the first clock reading (app launch, or the
- * simulator's pinned clock). PostNL has about 8h left, McDonald's 1h 30m,
- * so the two bars are different lengths and then count down from those ends.
+ * Windows are fixed at the first clock reading. PostNL is 1h into a 9h
+ * shift (short bar). McDonald's is 6h into a 7.5h shift (mostly full bar).
+ * The bar is elapsed/total, so both grow as the countdown drops.
  */
 const DEMO_WINDOWS = [
   { remainMin: 8 * 60, durationMin: 9 * 60 },
-  { remainMin: 90, durationMin: 8 * 60 },
+  { remainMin: 90, durationMin: 7.5 * 60 },
 ];
 let frozenDemo: LiveCardInput[] | null = null;
 

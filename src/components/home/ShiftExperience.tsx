@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
@@ -340,7 +340,7 @@ export function JoinConfirmBody({
 }) {
   const drag = useSheetDrag();
   return (
-    <View>
+    <View style={styles.confirmFill}>
       <View style={styles.grab} hitSlop={{ top: 12, bottom: 12, left: 40, right: 40 }} {...drag?.grab} />
       <View style={styles.confirmHead} {...drag?.header}>
         <CompanyBadge variant={card.variant} company={card.company} size={48} />
@@ -349,6 +349,7 @@ export function JoinConfirmBody({
           <Tx style={styles.confirmSub} numberOfLines={1}>{card.company} · {card.city}</Tx>
         </View>
       </View>
+      <ScrollView style={styles.confirmScroll} contentContainerStyle={styles.confirmScrollContent} keyboardShouldPersistTaps="handled">
       <Tx style={styles.arriveLabel}>Arrive at</Tx>
       <Tx style={styles.arriveBig}>{formatHM(pay.arriveMin)}</Tx>
       <Tx style={styles.confirmWindow}>
@@ -384,7 +385,8 @@ export function JoinConfirmBody({
             <AmberBolt fontSize={16} />
           </View>
         </View>
-      </Pressable>
+        </Pressable>
+      </ScrollView>
     </View>
   );
 }
@@ -561,6 +563,9 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#15131F',
   },
+  confirmFill: { flex: 1 },
+  confirmScroll: { flex: 1 },
+  confirmScrollContent: { paddingBottom: 8 },
   grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: '#E3DEF0', alignSelf: 'center', marginBottom: 14 },
   confirmHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   confirmTitle: { fontFamily: 'Poppins_700Bold', fontSize: 18, color: '#15131F' },

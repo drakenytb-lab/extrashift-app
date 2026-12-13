@@ -65,7 +65,7 @@ export function PayDetailsSheet({
   ];
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} restOffset={getShot()?.screen === 'drag' ? 150 : 0}>
+    <BottomSheet fill visible={visible} onClose={onClose} restOffset={getShot()?.screen === 'drag' ? 150 : 0}>
       <PayDetailsContent data={data} pay={pay} rows={rows} onClose={onClose} />
     </BottomSheet>
   );
@@ -115,7 +115,7 @@ function PayDetailsContent({
             setTimeout(() => node.scrollToEnd({ animated: false }), 400);
           }
         }}
-        style={{ flexShrink: 1, maxHeight: 520 }}
+        style={styles.scroll}
         contentContainerStyle={{ paddingBottom: 12 }}
         showsVerticalScrollIndicator={false}
         scrollEnabled
@@ -150,6 +150,7 @@ function PayDetailsContent({
 
 const styles = StyleSheet.create({
   grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: '#E3DEF0', alignSelf: 'center', marginBottom: 12 },
+  scroll: { flex: 1 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
   logo: {
     width: 38,
