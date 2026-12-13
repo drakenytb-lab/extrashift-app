@@ -23,6 +23,7 @@ import {
   HomeShiftScreen,
   InstantPayHelpScreen,
   JoinOnboardingScreen,
+  NotificationDetailScreen,
   NotificationsScreen,
   SafetyBriefingScreen,
   YoureInScreen,
@@ -31,6 +32,8 @@ import { ShiftsHomeScreen } from '../screens/ShiftsHomeScreen';
 import { ShiftDetailScreen } from '../screens/ShiftDetailScreen';
 import { EarningsScreen } from '../screens/EarningsScreen';
 import { MessagesScreen } from '../screens/MessagesScreen';
+import { SupportChatScreen } from '../screens/SupportChatScreen';
+import { AdminInboxScreen } from '../screens/AdminInboxScreen';
 import { ChatDetailScreen } from '../screens/ChatDetailScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { CompanyDashboardScreen } from '../screens/company/CompanyDashboardScreen';
@@ -213,7 +216,10 @@ export const RootNavigator: React.FC = () => {
         <Stack.Screen name="HomeInbox" component={HomeInboxScreen} />
         <Stack.Screen name="Messages" component={MessagesScreen} />
         <Stack.Screen name="ChatDetail" component={ChatDetailScreen} />
+        <Stack.Screen name="SupportChat" component={SupportChatScreen} />
+        <Stack.Screen name="AdminInbox" component={AdminInboxScreen} />
         <Stack.Screen name="Notifications" component={NotificationsScreen} />
+        <Stack.Screen name="NotificationDetail" component={NotificationDetailScreen} />
         <Stack.Screen name="ContractExplainer" component={ContractExplainerScreen} />
         <Stack.Screen name="InstantPayHelp" component={InstantPayHelpScreen} />
         <Stack.Screen name="Faq" component={FaqScreen} />

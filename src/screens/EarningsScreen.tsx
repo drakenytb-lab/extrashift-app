@@ -15,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { formatEuro, formatShortDate, interpolate } from '../i18n';
 import { useApp } from '../state/AppContext';
 import { CompanyLogo } from '../components/CompanyLogo';
+import { BrandLogo } from '../components/home/BrandLogo';
 import { EmptyState } from '../components/EmptyState';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ShiftTimeline } from '../components/ShiftTimeline';
@@ -38,6 +39,7 @@ function LiveShiftPay({ onOpen }: { onOpen: (shiftId: string) => void }) {
         const pay = computeLivePay(card, clock.minutes, clock.seconds);
         return (
           <Pressable key={card.id} onPress={() => onOpen(card.id)} style={styles.livePayCard}>
+            <BrandLogo name={card.company} size={36} />
             <View style={{ flex: 1 }}>
               <Text style={styles.livePayTitle} numberOfLines={1}>{card.title}</Text>
               <Text style={styles.livePayMeta} numberOfLines={1}>Arrive at {formatHM(pay.arriveMin)} · {card.company}</Text>
@@ -58,6 +60,8 @@ export const EarningsScreen: React.FC = () => {
   const { state, t, requestDirectPay } = useApp();
   const [filter, setFilter] = useState<HistoryFilter>('all');
   const [directPayOpen, setDirectPayOpen] = useState(false);
+  const [showStats, setShowStats] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const shiftById = useMemo(
     () => new Map(state.shifts.map((s) => [s.id, s])),
@@ -147,8 +151,10 @@ export const EarningsScreen: React.FC = () => {
           </View>
 
           <Text style={styles.walletAmount}>{formatEuro(metrics.available)}</Text>
-
-          <View style={styles.statsRow}>
+          <Pressable onPress={() => setShowStats((value) => !value)}>
+            <Text style={styles.statLabel}>{showStats ? 'Hide details' : 'Details'}</Text>
+          </Pressable>
+          {showStats ? <View style={styles.statsRow}>
             <View style={styles.statBox}>
               <Text style={styles.statLabel}>{t.earnings.pendingApproval}</Text>
               <Text style={styles.statValue}>{formatEuro(metrics.pending)}</Text>
@@ -166,7 +172,7 @@ export const EarningsScreen: React.FC = () => {
                 {t.common.hourShort}
               </Text>
             </View>
-          </View>
+          </View> : null}
 
           <Pressable
             onPress={() => {
@@ -280,7 +286,7 @@ export const EarningsScreen: React.FC = () => {
               return (
                 <Pressable
                   key={app.id}
-                  onPress={() => navigation.navigate('ShiftDetail', { shiftId: shift.id })}
+                  onPress={() => setOpenId((current) => (current === app.id ? null : app.id))}
                   style={styles.itemCard}
                 >
                   <View style={styles.itemTop}>
@@ -323,9 +329,9 @@ export const EarningsScreen: React.FC = () => {
                     </View>
                   </View>
 
-                  <ShiftTimeline status={app.status} t={t} variant="compact" />
+                  {openId === app.id ? <ShiftTimeline status={app.status} t={t} variant="compact" /> : null}
 
-                  <View style={styles.itemBreakdown}>
+                  {openId === app.id ? <View style={styles.itemBreakdown}>
                     <Text style={styles.breakText}>
                       {((app.workedMinutes ?? 0) / 60).toFixed(1)}
                       {t.common.hourShort} × {formatEuro(shift.hourlyRate)} ={' '}
@@ -334,9 +340,9 @@ export const EarningsScreen: React.FC = () => {
                     <Text style={styles.breakText}>
                       {t.discover.travelAllowance}: {formatEuro(app.travelCompensation ?? 0)}
                     </Text>
-                  </View>
+                  </View> : null}
 
-                  {typeof app.workerRating === 'number' && (
+                  {openId === app.id && typeof app.workerRating === 'number' && (
                     <View style={styles.ratedRow}>
                       <Ionicons name="star" size={12} color="#F59E0B" />
                       <Text style={styles.ratedText}>

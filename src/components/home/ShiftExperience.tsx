@@ -1,7 +1,7 @@
 import React from 'react';
 import { StackActions, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
@@ -9,7 +9,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton, FittedSheet, SheetCloseButton } from './ScreenChrome';
 import { iconSlotStyle, poppinsTextStyle } from './poppinsAlign';
 import { AmberBolt } from './tabMarks';
-import { appleMapsUrl, shiftFromCard, workerReady } from '../../data/homeCatalog';
+import { shiftFromCard, workerReady } from '../../data/homeCatalog';
+import { open9292, openGoogleMaps } from './placeLinks';
 import { useApp } from '../../state/AppContext';
 import { useLiveQuote } from './useLiveQuote';
 import type { RootStackParamList } from '../../navigation/types';
@@ -54,11 +55,13 @@ export function ShiftHero({
   pay,
   onBack,
   onInfo,
+  onLogo,
 }: {
   card: LiveCardInput;
   pay: LivePay;
   onBack: () => void;
   onInfo: () => void;
+  onLogo?: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const wash = card.variant === 'mcdonalds' ? '#C8000A' : card.variant === 'plain' ? '#4C1D95' : '#3A2218';
@@ -77,9 +80,14 @@ export function ShiftHero({
       <View style={{ position: 'absolute', left: 16, top: Math.max(insets.top, 16) + 6, zIndex: 2 }}>
         <BackButton onPress={onBack} />
       </View>
-      <View style={[styles.heroBadge, { top: Math.max(insets.top, 16) + 6 }]}>
-        <CompanyBadge variant={card.variant} company={card.company} />
-      </View>
+      <Pressable
+        onPress={onLogo}
+        style={[styles.heroBadge, styles.heroBadgeLit, { top: Math.max(insets.top, 16) + 6 }]}
+        accessibilityRole="button"
+        accessibilityLabel={`${card.company} shifts`}
+      >
+        <CompanyBadge variant={card.variant} company={card.company} size={56} />
+      </Pressable>
       <View style={styles.heroCopy}>
         <Tx style={styles.heroKicker} numberOfLines={1}>
           {card.company}{card.via ? ` · via ${card.via}` : ''} · {card.city}
@@ -180,7 +188,9 @@ function IllustratedMap() {
 }
 
 export function MapThumb({ address }: { address: string }) {
-  const open = () => Linking.openURL(appleMapsUrl(address, 'car')).catch(() => {});
+  const open = () => {
+    openGoogleMaps(address, 'car').catch(() => {});
+  };
   const [failed, setFailed] = React.useState(false);
   const [box, setBox] = React.useState({ w: 340, h: 120 });
   const geo = geocode(address);
@@ -270,16 +280,30 @@ export function TravelMark({ mode }: { mode: TravelMode }) {
   );
 }
 
-export function TravelPills({ card, fastest, address }: { card: LiveCardInput; fastest: TravelMode; address: string }) {
+export function TravelPills({
+  card,
+  selected,
+  onSelect,
+  address,
+}: {
+  card: LiveCardInput;
+  selected: TravelMode | 'transit';
+  onSelect: (mode: TravelMode | 'transit') => void;
+  address: string;
+}) {
   const mins = { walk: card.walkMin, bike: card.bikeMin, car: card.carMin };
+  const transitMin = Math.max(8, Math.round(card.distanceKm * 3));
   return (
     <View style={styles.pillRow}>
       {TRAVEL.map((item) => {
-        const on = item.mode === fastest;
+        const on = item.mode === selected;
         return (
           <Pressable
             key={item.mode}
-            onPress={() => Linking.openURL(appleMapsUrl(address, item.mode)).catch(() => {})}
+            onPress={() => {
+              onSelect(item.mode);
+              openGoogleMaps(address, item.mode).catch(() => {});
+            }}
             style={[styles.travelPill, on && styles.travelPillOn]}
             accessibilityRole="button"
           >
@@ -291,6 +315,19 @@ export function TravelPills({ card, fastest, address }: { card: LiveCardInput; f
           </Pressable>
         );
       })}
+      <Pressable
+        onPress={() => {
+          onSelect('transit');
+          open9292(address);
+        }}
+        style={[styles.travelPill, selected === 'transit' && styles.travelPillOn]}
+        accessibilityRole="button"
+      >
+        <View>
+          <Tx style={[styles.travelLabel, selected === 'transit' && styles.travelLabelOn]}>9292</Tx>
+          <Tx style={[styles.travelMins, selected === 'transit' && styles.travelLabelOn]}>{formatDuration(transitMin)}</Tx>
+        </View>
+      </Pressable>
     </View>
   );
 }
@@ -423,7 +460,7 @@ const styles = StyleSheet.create({
     borderColor: '#EFEBF8',
   },
   badgeInitials: { fontFamily: 'Poppins_700Bold', color: '#7C3AED', fontSize: 14 },
-  hero: { height: 268, justifyContent: 'flex-end' },
+  hero: { height: 304, justifyContent: 'flex-end' },
   heroImage: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' },
   heroMark: {
     position: 'absolute',
@@ -448,6 +485,15 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
   },
   heroBadge: { position: 'absolute', right: 16 },
+  heroBadgeLit: {
+    backgroundColor: '#fff',
+    borderRadius: 18,
+    padding: 6,
+    shadowColor: '#fff',
+    shadowOpacity: 0.85,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 0 },
+  },
   heroCopy: { paddingHorizontal: 20, paddingBottom: 18 },
   heroKicker: {
     color: 'rgba(255,255,255,0.86)',

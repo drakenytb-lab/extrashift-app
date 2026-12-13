@@ -363,11 +363,12 @@ export function demoLiveCards(nowMinutes: number): LiveCardInput[] {
   if (!frozenDemo) {
     frozenDemo = DEMO_BASE.map((card, index) => {
       const spec = DEMO_WINDOWS[index] ?? DEMO_WINDOWS[0];
-      const team = nowMinutes - (spec.durationMin - spec.remainMin);
-      const end = nowMinutes + spec.remainMin;
+      const rawStart = nowMinutes - (spec.durationMin - spec.remainMin);
+      const start = Math.round(rawStart / 15) * 15;
+      const end = start + spec.durationMin;
       return {
         ...card,
-        teamStart: formatHM(team),
+        teamStart: formatHM(start),
         end: formatHM(end),
       };
     });

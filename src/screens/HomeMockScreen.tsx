@@ -40,7 +40,10 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { offsetDateISO, toLocalISODate } from '../data/seedShifts';
-import { calculateDistanceKm, DUTCH_CITIES } from '../data/dutchCities';
+import { DUTCH_CITIES } from '../data/dutchCities';
+import { distanceKmBetween } from '../lib/geo';
+import { FilterPanel, LocationFinder, type PlaceHit } from '../components/home/HomeFindSheets';
+import { PRESET_CATEGORIES, categoryMatch, inferCategories } from '../components/home/jobCategories';
 import { FULL_TIME_JOBS, appleMapsUrl, loadNotices, shiftFromCard, workerReady } from '../data/homeCatalog';
 import { pushNotice } from '../data/homeCatalog';
 import { isDemoMode } from '../lib/supabaseClient';
@@ -142,16 +145,27 @@ function secondsNow(): number {
   return amsterdamClock().seconds;
 }
 
+function passesHomeCard(
+  card: { title: string; company: string; city: string; distanceKm: number; rate: number; requirements?: string[]; walkMin: number; bikeMin: number; carMin: number },
+  filters: { origin: PlaceHit; radius: number; minRate: number; categories: string[]; travelMode: 'any' | 'walk' | 'bike' | 'car' | '9292' }
+): boolean {
+  if (card.rate < filters.minRate) return false;
+  const known = DUTCH_CITIES.find((item) => item.name.toLowerCase() === card.city.toLowerCase());
+  const km = known ? distanceKmBetween(filters.origin.lat, filters.origin.lng, known.lat, known.lng) : card.distanceKm;
+  if (km > filters.radius) return false;
+  if (!categoryMatch(inferCategories(card.title, card.requirements, card.company), filters.categories)) return false;
+  if (filters.travelMode === 'walk' || filters.travelMode === 'bike' || filters.travelMode === 'car') {
+    const best = card.walkMin <= card.bikeMin && card.walkMin <= card.carMin ? 'walk' : card.bikeMin <= card.carMin ? 'bike' : 'car';
+    if (best !== filters.travelMode) return false;
+  }
+  return true;
+}
+
 function distanceLabel(km: number): string {
   return `${km.toFixed(1).replace('.', ',')} km`;
 }
 
-const PLACE_FONT = 12.5;
 const PIN_ICON = 14;
-
-function pinLineHeight(fontSize: number): number {
-  return Math.round((fontSize / PLACE_FONT) * PIN_ICON);
-}
 
 /** Cap center vs line-box center. Negative moves the glyphs up. */
 function pinTextShift(fontSize: number, lineHeight: number): number {
@@ -160,40 +174,10 @@ function pinTextShift(fontSize: number, lineHeight: number): number {
   return Number((lineHeight / 2 - capCenterFromTop).toFixed(1));
 }
 
-function fittedPlaceSize(text: string, width: number): number {
-  const available = width > 0 ? width : 160;
-  const natural = text.length * PLACE_FONT * 0.58;
-  if (natural <= available) return PLACE_FONT;
-  const scaled = (available / natural) * PLACE_FONT;
-  return Math.max(PLACE_FONT * 0.62, Math.round(scaled * 10) / 10);
-}
-
 function PlaceLine({ text }: { text: string }) {
-  const [width, setWidth] = React.useState(0);
-  const size = fittedPlaceSize(text, width);
   return (
-    <View
-      style={styles.placeText}
-      onLayout={(event) => {
-        const next = Math.round(event.nativeEvent.layout.width);
-        if (next > 0 && next !== width) setWidth(next);
-      }}
-    >
-      <Tx
-        pointerEvents="none"
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.75}
-        ellipsizeMode="clip"
-        style={[
-          styles.placeLine,
-          {
-            fontSize: size,
-            lineHeight: pinLineHeight(size),
-            transform: [{ translateY: Platform.OS === 'ios' ? pinTextShift(size, pinLineHeight(size)) : 0 }],
-          },
-        ]}
-      >
+    <View style={styles.placeText}>
+      <Tx pointerEvents="none" numberOfLines={1} style={styles.placeLine}>
         {text}
       </Tx>
     </View>
@@ -251,17 +235,17 @@ export const HomeMockScreen: React.FC<{
   const listRef = React.useRef<{ scrollTo: (options: { y: number; animated?: boolean }) => void } | null>(null);
   const [headerHeight, setHeaderHeight] = useState(0);
   const [clock, setClock] = useState(() => Date.now());
-  const [city, setCity] = useState(state.profile.city || 'Tilburg');
-  const [radius, setRadius] = useState(state.filters.maxDistanceKm && state.filters.maxDistanceKm > 0 ? state.filters.maxDistanceKm : 50);
+  const [origin, setOrigin] = useState<PlaceHit>({ name: state.profile.city || 'Tilburg', lat: 51.5606, lng: 5.0919 });
+  const [radius, setRadius] = useState(5);
   const [locOpen, setLocOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [contractCard, setContractCard] = useState<LiveCardInput | null>(null);
   const [contractAgreed, setContractAgreed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [unread, setUnread] = useState(false);
-  const [minRate, setMinRate] = useState(0);
-  const [travelMode, setTravelMode] = useState<'any' | 'walk' | 'bike' | 'car'>('any');
-  const [cert, setCert] = useState('any');
+  const [minRate, setMinRate] = useState(14.99);
+  const [travelMode, setTravelMode] = useState<'any' | 'walk' | 'bike' | 'car' | '9292'>('any');
+  const [categories, setCategories] = useState<string[]>(PRESET_CATEGORIES);
   const [sort, setSort] = useState<'recommended' | 'pay' | 'distance' | 'start'>('recommended');
   const pulse = useMemo(() => new Animated.Value(0), []);
 
@@ -322,13 +306,7 @@ export const HomeMockScreen: React.FC<{
         dateLabel: shift.dateISO === today ? 'Today' : 'Tomorrow',
       }))
       .filter((card) => {
-        if (card.rate < minRate) return false;
-        if (calculateDistanceKm(city, card.city, card.distanceKm) > radius) return false;
-        if (cert !== 'any' && !(card.requirements ?? []).join(' ').toLowerCase().includes(cert.toLowerCase())) return false;
-        if (travelMode !== 'any') {
-          const best = card.walkMin <= card.bikeMin && card.walkMin <= card.carMin ? 'walk' : card.bikeMin <= card.carMin ? 'bike' : 'car';
-          if (best !== travelMode) return false;
-        }
+        if (!passesHomeCard(card, { origin, radius, minRate, categories, travelMode })) return false;
         return true;
       });
     const rank = (card: LiveCardInput) => {
@@ -343,15 +321,23 @@ export const HomeMockScreen: React.FC<{
       if (sort === 'start') return a.teamStart.localeCompare(b.teamStart);
       return rank(a) - rank(b) || b.rate - a.rate;
     });
-  }, [state.shifts, state.language, state.profile.certificates, today, tomorrow, city, radius, minRate, cert, travelMode, sort]);
+  }, [state.shifts, state.language, state.profile.certificates, today, tomorrow, origin, radius, minRate, categories, travelMode, sort]);
 
   const fullJobs = useMemo(
-    () => FULL_TIME_JOBS.filter((job) => calculateDistanceKm(city, job.city, job.distanceKm) <= radius),
-    [city, radius]
+    () => FULL_TIME_JOBS.filter((job) => {
+      const hourly = job.salaryMonth / Math.max(1, job.hoursWeek * 4.3);
+      if (hourly < minRate) return false;
+      if (!passesHomeCard(
+        { title: job.title, company: job.company, city: job.city, distanceKm: job.distanceKm, rate: hourly, requirements: [], walkMin: 1, bikeMin: 1, carMin: 1 },
+        { origin, radius, minRate: 0, categories, travelMode: 'any' }
+      )) return false;
+      return true;
+    }),
+    [origin, radius, minRate, categories]
   );
 
   const heading = tab === 'asap' ? 'Starting soon' : tab === 'full' ? 'Full-time' : 'Live now';
-  const headingCount = tab === 'asap' ? asapCards.length : tab === 'full' ? fullJobs.length : liveCards.length;
+  const headingCount = tab === 'asap' ? asapCards.length : tab === 'full' ? fullJobs.length : liveCards.filter((card) => passesHomeCard(card, { origin, radius, minRate, categories, travelMode })).length;
 
   const openShift = (card: LiveCardInput) => {
     ensureShift(shiftFromCard(card));
@@ -447,14 +433,14 @@ export const HomeMockScreen: React.FC<{
               <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
                 <Path
                   d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"
-                  stroke="#15131F"
+                  fill={unread ? '#7C3AED' : 'none'}
+                  stroke={unread ? '#7C3AED' : '#15131F'}
                   strokeWidth={1.8}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
-                <Path d="M10 21h4" stroke="#15131F" strokeWidth={1.8} strokeLinecap="round" />
+                <Path d="M10 21h4" stroke={unread ? '#7C3AED' : '#15131F'} strokeWidth={1.8} strokeLinecap="round" />
               </Svg>
-              {unread ? <View style={styles.bellDot} /> : null}
             </Pressable>
             <Pressable onPress={() => setFilterOpen(true)} style={styles.bell} accessibilityRole="button" accessibilityLabel="Filter">
               <Svg width={21} height={21} viewBox="0 0 24 24" fill="none">
@@ -507,7 +493,7 @@ export const HomeMockScreen: React.FC<{
                 <Circle cx={12} cy={9.5} r={2.4} stroke="#7C3AED" strokeWidth={2} />
               </Svg>
             </View>
-            <Tx style={styles.locPillText}>{city} · {radius} km</Tx>
+            <Tx style={styles.locPillText}>{origin.name.split(',')[0]} · {radius.toFixed(1).replace('.', ',')} km</Tx>
           </Pressable>
         </View>
       </View>
@@ -553,7 +539,7 @@ export const HomeMockScreen: React.FC<{
         </Svg>
       </Pressable>
 
-      {tab === 'live' && liveCards.map((card) => (
+      {tab === 'live' && liveCards.filter((card) => passesHomeCard(card, { origin, radius, minRate, categories, travelMode })).map((card) => (
         <LiveCardView
           key={card.id}
           card={card}
@@ -599,74 +585,34 @@ export const HomeMockScreen: React.FC<{
 
       <ChoiceSheet
         visible={locOpen}
-        title="City and radius"
+        title="Place and distance"
         onClose={() => setLocOpen(false)}
       >
-        <ScrollView style={{ maxHeight: 280 }} showsVerticalScrollIndicator={false}>
-          <View style={styles.choiceWrap}>
-            {DUTCH_CITIES.map((item) => (
-              <Pressable key={item.name} onPress={() => setCity(item.name)} style={[styles.choice, city === item.name && styles.choiceOn]}>
-                <Tx style={styles.choiceText}>{item.name}</Tx>
-              </Pressable>
-            ))}
-          </View>
-        </ScrollView>
-        <View style={styles.choiceWrap}>
-          {[10, 25, 50, 100].map((km) => (
-            <Pressable key={km} onPress={() => setRadius(km)} style={[styles.choice, radius === km && styles.choiceOn]}>
-              <Tx style={styles.choiceText}>{km} km</Tx>
-            </Pressable>
-          ))}
-        </View>
-        <Pressable
-          onPress={() => {
-            updateProfile({ city });
+        <LocationFinder
+          place={origin}
+          radius={radius}
+          onPlace={setOrigin}
+          onRadius={setRadius}
+          onApply={() => {
+            updateProfile({ city: origin.name.split(',')[0] });
             setFilters({ maxDistanceKm: radius });
             setLocOpen(false);
           }}
-          style={styles.sheetSave}
-        >
-          <Tx style={styles.sheetSaveText}>Apply location</Tx>
-        </Pressable>
+        />
       </ChoiceSheet>
       <ChoiceSheet visible={filterOpen} title="Filters" onClose={() => setFilterOpen(false)}>
-        <Tx style={styles.choiceLabel}>Minimum rate</Tx>
-        <View style={styles.choiceWrap}>
-          {[0, 14.99, 16, 18, 21].map((rate) => (
-            <Pressable key={rate} onPress={() => setMinRate(rate)} style={[styles.choice, minRate === rate && styles.choiceOn]}>
-              <Tx style={styles.choiceText}>{rate === 0 ? 'Any' : `€${String(rate).replace('.', ',')}`}</Tx>
-            </Pressable>
-          ))}
-        </View>
-        <Tx style={styles.choiceLabel}>Travel</Tx>
-        <View style={styles.choiceWrap}>
-          {(['any', 'walk', 'bike', 'car'] as const).map((mode) => (
-            <Pressable key={mode} onPress={() => setTravelMode(mode)} style={[styles.choice, travelMode === mode && styles.choiceOn]}>
-              <Tx style={styles.choiceText}>{mode === 'any' ? 'Any' : mode[0].toUpperCase() + mode.slice(1)}</Tx>
-            </Pressable>
-          ))}
-        </View>
-        <Tx style={styles.choiceLabel}>Certificate</Tx>
-        <View style={styles.choiceWrap}>
-          {['any', 'EPT', 'Forklift', 'VCA', 'HACCP'].map((item) => (
-            <Pressable key={item} onPress={() => setCert(item)} style={[styles.choice, cert === item && styles.choiceOn]}>
-              <Tx style={styles.choiceText}>{item === 'any' ? 'Any' : item}</Tx>
-            </Pressable>
-          ))}
-        </View>
-        <Tx style={styles.choiceLabel}>Sort</Tx>
-        <View style={styles.choiceWrap}>
-          {([
-            ['recommended', 'Skills'],
-            ['pay', 'Pay'],
-            ['distance', 'Closest'],
-            ['start', 'Start'],
-          ] as const).map(([key, label]) => (
-            <Pressable key={key} onPress={() => setSort(key)} style={[styles.choice, sort === key && styles.choiceOn]}>
-              <Tx style={styles.choiceText}>{label}</Tx>
-            </Pressable>
-          ))}
-        </View>
+        <FilterPanel
+          minRate={minRate}
+          maxRate={Math.max(14.99, ...state.shifts.map((shift) => shift.hourlyRate), 21)}
+          onMinRate={setMinRate}
+          travel={travelMode}
+          onTravel={setTravelMode}
+          address={`${origin.name}, Netherlands`}
+          categories={categories}
+          onToggle={(id) => setCategories((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]))}
+          sort={sort}
+          onSort={setSort}
+        />
         <Pressable onPress={() => setFilterOpen(false)} style={styles.sheetSave}>
           <Tx style={styles.sheetSaveText}>Show shifts</Tx>
         </Pressable>
@@ -1563,7 +1509,7 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontFamily: 'Poppins_700Bold',
     fontSize: 12.5,
-    lineHeight: PIN_ICON,
+    lineHeight: 16,
     includeFontPadding: false,
     textAlignVertical: 'center',
     textShadowColor: 'rgba(0,0,0,0.5)',

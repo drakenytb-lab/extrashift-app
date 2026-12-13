@@ -22,6 +22,7 @@ import {
   TravelPills,
 } from '../../components/home/ShiftExperience';
 import { useAmsterdamClock, useLiveQuote } from '../../components/home/useLiveQuote';
+import { open9292 } from '../../components/home/placeLinks';
 import { iconSlotStyle, poppinsTextStyle } from '../../components/home/poppinsAlign';
 import { AmberBolt } from '../../components/home/tabMarks';
 import * as Location from 'expo-location';
@@ -187,7 +188,22 @@ function cardFromShift(shift: Shift, language: 'en' | 'nl' | 'ro' | 'hu' | 'pl')
   };
 }
 
+function noticeIcon(kind: HomeNotice['kind']): keyof typeof Ionicons.glyphMap {
+  return kind === 'pay' ? 'cash' : kind === 'contract' ? 'document-text' : 'flash';
+}
+
+function noticeDetail(item: HomeNotice): string {
+  if (item.kind === 'pay') {
+    return `${item.body} The employer set the money aside before the shift. 90% is the wage advance on your IBAN. The rest stays on the payslip and is paid with payroll. The amount in the app is an estimate until the payslip is final.`;
+  }
+  if (item.kind === 'contract') {
+    return `${item.body} Extra Shift is the platform, not your employer. The employer of record is the agency or the company named on the contract. Each new shift still needs its own short contract before you join.`;
+  }
+  return `${item.body} Open a live card for the current pay, the arrive time and the contract. Rates start at €14,99.`;
+}
+
 export const NotificationsScreen: React.FC = () => {
+  const navigation = useNavigation<Nav>();
   const [items, setItems] = useState<HomeNotice[]>([]);
   useEffect(() => {
     loadNotices().then(setItems).catch(() => {});
@@ -198,20 +214,17 @@ export const NotificationsScreen: React.FC = () => {
     saveNotices(next).catch(() => {});
   };
 
-  const icon = (kind: HomeNotice['kind']): keyof typeof Ionicons.glyphMap =>
-    kind === 'pay' ? 'cash-outline' : kind === 'contract' ? 'document-text-outline' : 'flash-outline';
-
   return (
     <Shell
       title="Notifications"
       headerRight={
         <Pressable onPress={() => update(items.map((item) => ({ ...item, read: true })))} hitSlop={8}>
-          <Tx style={styles.headerAction}>Mark all read</Tx>
+          <Tx style={styles.headerAction}>Mark read</Tx>
         </Pressable>
       }
     >
       {items.length === 0 ? (
-        <View style={styles.card}>
+        <View style={styles.noticeEmpty}>
           <Tx style={styles.cardTitle}>You're up to date</Tx>
           <Tx style={styles.body}>New shifts, contracts and pay land here.</Tx>
         </View>
@@ -219,19 +232,48 @@ export const NotificationsScreen: React.FC = () => {
       {items.map((item) => (
         <Pressable
           key={item.id}
-          onPress={() => update(items.map((row) => (row.id === item.id ? { ...row, read: true } : row)))}
-          style={[styles.card, styles.rowCard, !item.read && styles.cardUnread]}
+          onPress={() => navigation.navigate('NotificationDetail', { noticeId: item.id })}
+          style={[styles.noticeCard, !item.read && styles.noticeUnread]}
         >
-          <View style={styles.iconTile}>
-            <Ionicons name={icon(item.kind)} size={18} color="#7C3AED" />
+          <View style={styles.noticeIcon}>
+            <Ionicons name={noticeIcon(item.kind)} size={18} color="#7C3AED" />
           </View>
           <View style={{ flex: 1 }}>
             <Tx style={styles.cardTitle}>{item.title}</Tx>
-            <Tx style={styles.body}>{item.body}</Tx>
-            <Tx style={styles.meta}>{item.read ? 'Read' : 'New'}</Tx>
+            <Tx style={styles.noticePreview} numberOfLines={2}>{item.body}</Tx>
           </View>
+          {!item.read ? <View style={styles.noticeDot} /> : null}
         </Pressable>
       ))}
+    </Shell>
+  );
+};
+
+export const NotificationDetailScreen: React.FC = () => {
+  const navigation = useNavigation<Nav>();
+  const route = useRoute<RouteProp<RootStackParamList, 'NotificationDetail'>>();
+  const [item, setItem] = useState<HomeNotice | null>(null);
+  useEffect(() => {
+    loadNotices().then((items) => {
+      const found = items.find((row) => row.id === route.params.noticeId) || null;
+      setItem(found);
+      if (found && !found.read) {
+        saveNotices(items.map((row) => (row.id === found.id ? { ...row, read: true } : row))).catch(() => {});
+      }
+    }).catch(() => {});
+  }, [route.params.noticeId]);
+  return (
+    <Shell title="Notification">
+      <View style={styles.noticeHero}>
+        <View style={styles.noticeIcon}>
+          <Ionicons name={item ? noticeIcon(item.kind) : 'notifications'} size={22} color="#7C3AED" />
+        </View>
+        <Tx style={styles.salary}>{item?.title || 'Notification'}</Tx>
+        <Tx style={styles.body}>{item ? noticeDetail(item) : 'This notification is no longer here.'}</Tx>
+        <Pressable onPress={() => navigation.goBack()} style={styles.noticeMark}>
+          <Tx style={styles.noticeMarkText}>Mark read</Tx>
+        </Pressable>
+      </View>
     </Shell>
   );
 };
@@ -266,10 +308,15 @@ const EXPLAINER: Array<{ icon: keyof typeof Ionicons.glyphMap; title: string; bo
 
 export const ContractExplainerScreen: React.FC = () => (
   <Shell title="Contracts and pay">
-    {EXPLAINER.map((item) => (
-      <View key={item.title} style={[styles.card, styles.rowCard]}>
-        <View style={styles.iconTile}>
-          <Ionicons name={item.icon} size={18} color="#7C3AED" />
+    <View style={styles.explainHero}>
+      <Tx style={styles.explainKicker}>Every shift</Tx>
+      <Tx style={styles.explainTitle}>A contract before you start</Tx>
+      <Tx style={styles.explainBody}>You see the employer, the hours and the pay before you join. Extra Shift never employs you.</Tx>
+    </View>
+    {EXPLAINER.map((item, index) => (
+      <View key={item.title} style={styles.explainStep}>
+        <View style={styles.explainIndex}>
+          <Tx style={styles.explainIndexText}>{index + 1}</Tx>
         </View>
         <View style={{ flex: 1 }}>
           <Tx style={styles.cardTitle}>{item.title}</Tx>
@@ -390,7 +437,14 @@ export const FullTimeDetailScreen: React.FC = () => {
         <Tx style={styles.cardTitle}>{job.contractType}</Tx>
         <Tx style={styles.body}>Via {job.agency}. {job.summary}</Tx>
       </View>
+      <Tx style={styles.jobBlurb}>{job.summary}</Tx>
       <MapThumb address={job.address} />
+      <Pressable onPress={() => open9292(job.address)} style={styles.linkRow}>
+        <Tx style={styles.linkText}>9292 public transport</Tx>
+      </Pressable>
+      <Pressable onPress={() => navigation.navigate('CompanyPublic', { companyName: job.company })} style={styles.linkRow}>
+        <Tx style={styles.linkText}>More from {job.company}</Tx>
+      </Pressable>
       <Pressable onPress={() => navigation.navigate('ContractExplainer')} style={styles.linkRow}>
         <Ionicons name="document-text-outline" size={18} color="#7C3AED" />
         <Tx style={styles.linkText}>How this contract works</Tx>
@@ -422,6 +476,7 @@ export const HomeShiftScreen: React.FC = () => {
     [shift, state.language, Math.floor(clock / 30)]
   );
   const live = useLiveQuote(card);
+  const [trip, setTrip] = useState<'walk' | 'bike' | 'car' | 'transit' | null>(null);
   if (!shift || !card || !live) {
     return (
       <Shell title="Shift">
@@ -433,20 +488,33 @@ export const HomeShiftScreen: React.FC = () => {
     );
   }
   const address = card.address || shift.address;
+  const mode = trip ?? live.mode;
+  const travelMin = mode === 'walk' ? card.walkMin : mode === 'bike' ? card.bikeMin : mode === 'car' ? card.carMin : Math.max(8, Math.round(card.distanceKm * 3));
+  const arriveAt = Math.ceil((clock + travelMin) / 15) * 15;
+  const quarter = (value: string) => formatHM(Math.round(parseHM(value) / 15) * 15);
   return (
     <View style={styles.screen}>
       <AppBackground />
       <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 28 }}>
-        <ShiftHero card={card} pay={live} onBack={() => navigation.goBack()} onInfo={() => navigation.navigate('PaySheet', { card })} />
+        <ShiftHero
+          card={card}
+          pay={live}
+          onBack={() => navigation.goBack()}
+          onInfo={() => navigation.navigate('PaySheet', { card })}
+          onLogo={() => navigation.navigate('CompanyPublic', { companyName: card.company })}
+        />
         <View style={styles.detailBody}>
+          <Tx style={styles.jobBlurb}>
+            {card.title} at {card.company} in {card.city}. You are employed by {card.eor}. Extra Shift is only the platform. The unpaid break is {card.breakMin} minutes, set by the company. After the shift you receive 90% of the estimated net as a wage advance.
+          </Tx>
           <View style={styles.card}>
-            <InfoRow icon="time-outline" label="Shift time" value={`${card.teamStart} – ${card.end}`} />
+            <InfoRow icon="time-outline" label="Shift time" value={`${quarter(card.teamStart)} – ${quarter(card.end)}`} />
             <InfoRow icon="cafe-outline" label="Break" value={`${card.breakMin} min, set by ${card.company}`} />
-            <InfoRow icon="navigate-outline" label="Arrive" value={`${formatHM(live.arriveMin)} · fastest way`} />
+            <InfoRow icon="navigate-outline" label="Arrive" value={`${formatHM(arriveAt)} · ${mode === 'transit' ? '9292' : mode}`} />
           </View>
           <MapThumb address={address} />
           <SectionLabel>How to get there</SectionLabel>
-          <TravelPills card={card} fastest={live.mode} address={address} />
+          <TravelPills card={card} selected={mode} onSelect={setTrip} address={address} />
           <SectionLabel>What you need</SectionLabel>
           <RequirementChips
             items={card.requirements ?? ['18+ Years']}
@@ -555,7 +623,11 @@ export const JoinOnboardingScreen: React.FC = () => {
         <Field label="Full name" value={name} onChangeText={setName} />
         <Field label="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
         <Field label="IBAN" value={iban} onChangeText={setIban} autoCapitalize="characters" />
-        <Field label="BSN" value={bsn} onChangeText={setBsn} keyboardType="number-pad" placeholder={state.profile.bsnLast4 ? `On file ••••${state.profile.bsnLast4}` : '9 digits'} />
+        <View style={styles.bsnCard}>
+          <Tx style={styles.cardTitle}>BSN</Tx>
+          <Tx style={styles.body}>Your citizen service number is only used to sign the contract. We keep the last 4 digits, never the full number.</Tx>
+          <Field label="9 digits" value={bsn} onChangeText={setBsn} keyboardType="number-pad" placeholder={state.profile.bsnLast4 ? `On file ••••${state.profile.bsnLast4}` : '123456789'} />
+        </View>
       </View>
       <Pressable
         onPress={async () => {
@@ -1016,4 +1088,35 @@ const styles = StyleSheet.create({
   dots: { flexDirection: 'row', gap: 6, marginTop: 4 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#E4D8FF' },
   dotOn: { width: 22, backgroundColor: '#7C3AED' },
+  noticeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#fff',
+    borderRadius: 20,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#EFEBF8',
+    shadowColor: '#15131F',
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+  },
+  noticeUnread: { borderColor: '#D8C7FF', backgroundColor: '#FCFAFF' },
+  noticeIcon: { width: 40, height: 40, borderRadius: 14, backgroundColor: '#F4F0FE', alignItems: 'center', justifyContent: 'center' },
+  noticePreview: { marginTop: 2, fontFamily: 'Poppins_400Regular', fontSize: 13, lineHeight: 18, color: '#6B6880' },
+  noticeDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#7C3AED' },
+  noticeEmpty: { backgroundColor: '#fff', borderRadius: 20, padding: 18 },
+  noticeHero: { backgroundColor: '#fff', borderRadius: 24, padding: 20, gap: 8 },
+  noticeMark: { marginTop: 8, alignSelf: 'flex-start', backgroundColor: '#F4F0FE', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10 },
+  noticeMarkText: { fontFamily: 'Poppins_700Bold', color: '#7C3AED' },
+  explainHero: { backgroundColor: '#15131F', borderRadius: 24, padding: 20, marginBottom: 8 },
+  explainKicker: { fontFamily: 'Poppins_600SemiBold', color: '#C4B5FD', fontSize: 12, letterSpacing: 0.4 },
+  explainTitle: { marginTop: 6, fontFamily: 'Poppins_700Bold', fontSize: 26, lineHeight: 32, color: '#fff' },
+  explainBody: { marginTop: 8, fontFamily: 'Poppins_400Regular', fontSize: 14, lineHeight: 21, color: 'rgba(255,255,255,0.82)' },
+  explainStep: { flexDirection: 'row', gap: 12, backgroundColor: '#fff', borderRadius: 20, padding: 14, borderWidth: 1, borderColor: '#EFEBF8' },
+  explainIndex: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#7C3AED', alignItems: 'center', justifyContent: 'center' },
+  explainIndexText: { color: '#fff', fontFamily: 'Poppins_700Bold' },
+  bsnCard: { backgroundColor: '#F4F0FE', borderRadius: 18, padding: 14, marginTop: 12 },
+  jobBlurb: { fontFamily: 'Poppins_400Regular', fontSize: 14, lineHeight: 21, color: '#3A3748' },
 });

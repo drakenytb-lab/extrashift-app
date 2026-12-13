@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
+import { FULL_TIME_JOBS } from '../data/homeCatalog';
 import { formatEuro, formatShortDate } from '../i18n';
 import { isDemoMode } from '../lib/supabaseClient';
 import { shiftsForWorkerBrowse } from '../lib/ownership';
@@ -52,7 +53,10 @@ export const CompanyPublicScreen: React.FC = () => {
         <Text style={styles.about}>
           {sample?.summary[state.language] || t.market.companyAbout}
         </Text>
-        <Text style={styles.section}>{t.market.companyAbout}</Text>
+        <Text style={styles.section}>Open now</Text>
+        {shifts.length === 0 && FULL_TIME_JOBS.every((job) => job.company !== name) ? (
+          <Text style={styles.about}>Nothing else open right now.</Text>
+        ) : null}
         {shifts.map((shift) => (
           <Pressable
             key={shift.id}
@@ -68,6 +72,15 @@ export const CompanyPublicScreen: React.FC = () => {
               </Text>
             </View>
             <Text style={styles.rowPay}>{formatEuro(shift.hourlyRate)}</Text>
+          </Pressable>
+        ))}
+        {FULL_TIME_JOBS.filter((job) => job.company === name).map((job) => (
+          <Pressable key={job.id} onPress={() => navigation.navigate('FullTimeDetail', { jobId: job.id })} style={styles.row}>
+            <View style={styles.rowText}>
+              <Text style={styles.rowTitle}>{job.title}</Text>
+              <Text style={styles.rowMeta}>Full-time · {job.city}</Text>
+            </View>
+            <Text style={styles.rowPay}>{formatEuro(job.salaryMonth)}</Text>
           </Pressable>
         ))}
       </ScrollView>

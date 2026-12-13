@@ -210,7 +210,7 @@ export function FittedSheet({ children }: { children: React.ReactNode }) {
   const [measured, setMeasured] = useState(0);
   const windowHeight = Dimensions.get('window').height;
   const tall = measured > windowHeight - SHEET_GRABBER;
-  const bottomPad = insets.bottom + 12;
+  const bottomPad = insets.bottom + 8;
 
   const dismiss = useCallback(() => {
     if (closing.current) return;
@@ -248,7 +248,7 @@ export function FittedSheet({ children }: { children: React.ReactNode }) {
       >
         {tall ? (
           <BottomSheetScrollView
-            contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: bottomPad }}
+            contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: bottomPad }}
             contentInsetAdjustmentBehavior="never"
             automaticallyAdjustsScrollIndicatorInsets={false}
             keyboardShouldPersistTaps="handled"
@@ -257,7 +257,7 @@ export function FittedSheet({ children }: { children: React.ReactNode }) {
           </BottomSheetScrollView>
         ) : (
           <BottomSheetView
-            style={{ paddingHorizontal: 20, paddingBottom: bottomPad }}
+            style={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: bottomPad }}
             onLayout={(event) => {
               const next = Math.ceil(event.nativeEvent.layout.height);
               if (next > 0 && Math.abs(next - measured) > 2) setMeasured(next);

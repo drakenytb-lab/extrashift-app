@@ -23,6 +23,7 @@ import { PrimaryButton } from '../components/PrimaryButton';
 import { WorkerAvatar } from '../components/WorkerAvatar';
 import type { RootStackParamList } from '../navigation/types';
 import { AppBackground } from '../components/home/ScreenChrome';
+import { SupportMark } from '../components/home/SupportMark';
 import { theme } from '../theme/tokens';
 import { showConfirm } from '../utils/alerts';
 import { hapticSuccess } from '../utils/haptics';
@@ -44,6 +45,7 @@ export const ProfileScreen: React.FC = () => {
 
   const [langModalOpen, setLangModalOpen] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   const [fullName, setFullName] = useState(state.profile.fullName);
   const [city, setCity] = useState(state.profile.city);
@@ -210,6 +212,11 @@ export const ProfileScreen: React.FC = () => {
           <Ionicons name="chevron-forward" size={18} color={theme.colors.inkMuted} />
         </Pressable>
 
+        <Pressable onPress={() => setDetailsOpen((value) => !value)} style={styles.card}>
+          <Text style={styles.cardTitle}>{detailsOpen ? 'Hide details' : 'Details'}</Text>
+        </Pressable>
+        {detailsOpen ? (
+        <>
         {/* Verification & Progressive Profile Status */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>{t.profile.verificationSection}</Text>
@@ -437,6 +444,8 @@ export const ProfileScreen: React.FC = () => {
             <Text style={styles.supportText}>Help and FAQ</Text>
           </Pressable>
         </View>
+        </>
+        ) : null}
 
         {/* Support */}
         <View style={styles.card}>
@@ -464,13 +473,11 @@ export const ProfileScreen: React.FC = () => {
             </Pressable>
 
             <Pressable
-              onPress={() => Linking.openURL(brandConfig.supportWhatsAppUrl).catch(() => {})}
-              style={[styles.supportRow, styles.waRow]}
+              onPress={() => navigation.navigate('Messages')}
+              style={styles.supportRow}
             >
-              <Ionicons name="logo-whatsapp" size={18} color={theme.colors.success} />
-              <Text style={[styles.supportText, styles.waText]}>
-                {t.profile.whatsappSupport}
-              </Text>
+              <SupportMark size={22} />
+              <Text style={styles.supportText}>Extra Shift Support</Text>
             </Pressable>
           </View>
         </View>

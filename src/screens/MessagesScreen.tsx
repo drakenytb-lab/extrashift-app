@@ -1,224 +1,153 @@
-import React from 'react';
-import {
-  FlatList,
-  Linking,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Ionicons } from '@expo/vector-icons';
-import { brandConfig } from '../config/brand';
-import { formatTimestampTime } from '../i18n';
-import { useApp } from '../state/AppContext';
-import { CompanyLogo } from '../components/CompanyLogo';
-import { EmptyState } from '../components/EmptyState';
-import type { RootStackParamList } from '../navigation/types';
 import { AppBackground, BackButton } from '../components/home/ScreenChrome';
-import { theme } from '../theme/tokens';
+import { BrandLogo } from '../components/home/BrandLogo';
+import { SupportMark } from '../components/home/SupportMark';
+import type { RootStackParamList } from '../navigation/types';
+import {
+  isOwnerEmail,
+  loadMyConversations,
+  type SupportConversation,
+  type SupportLang,
+} from '../support/supportApi';
+import { useApp } from '../state/AppContext';
+
+function companyOf(title: string): { company: string; rep: string } {
+  if (/thuisbezorgd/i.test(title)) return { company: 'Thuisbezorgd.nl', rep: 'Sanne de Vries' };
+  if (/postnl/i.test(title)) return { company: 'PostNL', rep: 'Mark Janssen' };
+  if (/mcdonald/i.test(title)) return { company: "McDonald's", rep: 'Lisa Bakker' };
+  return { company: title, rep: 'Company desk' };
+}
 
 export const MessagesScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { state, t, markThreadRead } = useApp();
-  const showBack = navigation.canGoBack();
+  const { state, markThreadRead } = useApp();
+  const [language, setLanguage] = useState<SupportLang>('en');
+  const [conversations, setConversations] = useState<SupportConversation[]>([]);
+  const email = state.sessionEmail || state.profile.email;
+  const owner = isOwnerEmail(email);
 
-  const handleWhatsApp = () => {
-    Linking.openURL(brandConfig.supportWhatsAppUrl).catch(() => {});
-  };
+  const refresh = useCallback(() => {
+    loadMyConversations(email)
+      .then(setConversations)
+      .catch(() => {});
+  }, [email]);
+
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+    }, [refresh])
+  );
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  const companies = state.threads.filter((thread) => !thread.isSupport);
 
   return (
     <View style={styles.root}>
       <AppBackground />
       <SafeAreaView edges={['top']} style={styles.header}>
         <View style={styles.headerRow}>
-          {showBack ? <BackButton onPress={() => navigation.goBack()} /> : null}
-          <View style={styles.headerLeft}>
-            <Text style={styles.screenTitle}>{t.messages.title}</Text>
-            <Text style={styles.subtitle}>{t.messages.supportSubtitle}</Text>
+          {navigation.canGoBack() ? <BackButton onPress={() => navigation.goBack()} /> : null}
+          <SupportMark size={44} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.title}>Extra Shift Support</Text>
+            <Text style={styles.sub}>Shifts, pay, contracts and your queue</Text>
           </View>
         </View>
-
-        <Pressable onPress={handleWhatsApp} hitSlop={8} style={styles.waLink}>
-          <Text style={styles.waLinkText}>WhatsApp support</Text>
+        <View style={styles.langRow}>
+          {(['en', 'nl'] as const).map((code) => (
+            <Pressable key={code} onPress={() => setLanguage(code)} style={[styles.lang, language === code && styles.langOn]}>
+              <Text style={[styles.langText, language === code && styles.langTextOn]}>{code === 'en' ? 'English' : 'Nederlands'}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <Pressable
+          onPress={() => navigation.navigate('SupportChat', { conversationId: 'new', language })}
+          style={styles.newBtn}
+        >
+          <Text style={styles.newBtnText}>New conversation</Text>
         </Pressable>
+        {owner ? (
+          <Pressable onPress={() => navigation.navigate('AdminInbox')} style={styles.adminBtn}>
+            <Text style={styles.adminText}>Admin inbox</Text>
+          </Pressable>
+        ) : null}
       </SafeAreaView>
-
       <FlatList
-        data={state.threads}
+        data={conversations}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={styles.list}
+        ListFooterComponent={
+          <View>
+            {companies.length ? <Text style={styles.section}>Companies</Text> : null}
+            {companies.map((thread) => {
+              const meta = companyOf(thread.title);
+              const last = thread.messages[thread.messages.length - 1];
+              return (
+                <Pressable
+                  key={thread.id}
+                  onPress={() => {
+                    markThreadRead(thread.id);
+                    navigation.navigate('ChatDetail', { threadId: thread.id });
+                  }}
+                  style={styles.card}
+                >
+                  <BrandLogo name={meta.company} size={46} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.cardTitle} numberOfLines={1}>{meta.rep}</Text>
+                    <Text style={styles.cardSub} numberOfLines={1}>{meta.company}</Text>
+                    {last ? <Text style={styles.preview} numberOfLines={1}>{last.localizedText?.en || last.text}</Text> : null}
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        }
         renderItem={({ item }) => {
-          const lastMsg = item.messages[item.messages.length - 1];
+          const last = item.messages[item.messages.length - 1];
           return (
-            <Pressable
-              onPress={() => {
-                markThreadRead(item.id);
-                navigation.navigate('ChatDetail', { threadId: item.id });
-              }}
-              style={({ pressed }) => [
-                styles.threadCard,
-                item.isSupport && styles.supportCard,
-                pressed && styles.threadPressed,
-              ]}
-            >
-              <CompanyLogo
-                name={item.title}
-                initials={item.initials}
-                color={item.accentColor}
-                size={46}
-                borderRadius={14}
-                borderWidth={1}
-                borderColor={theme.colors.border}
-              />
-              <View style={styles.threadBody}>
-                <View style={styles.threadTop}>
-                  <Text style={styles.threadTitle} numberOfLines={1}>
-                    {item.title}
-                  </Text>
-                  {lastMsg && (
-                    <Text style={styles.timeText}>
-                      {formatTimestampTime(lastMsg.timestamp, state.language)}
-                    </Text>
-                  )}
-                </View>
-                <Text style={styles.threadSub} numberOfLines={1}>
-                  {item.subtitle[state.language]}
-                </Text>
-                {lastMsg && (
-                  <Text style={styles.lastMsg} numberOfLines={1}>
-                    {lastMsg.localizedText ? lastMsg.localizedText[state.language] : lastMsg.text}
-                  </Text>
-                )}
+            <Pressable onPress={() => navigation.navigate('SupportChat', { conversationId: item.id, language: item.language })} style={styles.card}>
+              <SupportMark size={46} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.cardTitle}>{item.kind === 'ai' ? 'AI Assistant' : 'Live Agent'}</Text>
+                <Text style={styles.cardSub}>{item.language === 'nl' ? 'Nederlands' : 'English'}</Text>
+                {last ? <Text style={styles.preview} numberOfLines={1}>{last.body}</Text> : <Text style={styles.preview}>No messages yet</Text>}
               </View>
-              {item.unreadCount > 0 && (
-                <View style={styles.unreadBadge}>
-                  <Text style={styles.unreadText}>{item.unreadCount}</Text>
-                </View>
-              )}
             </Pressable>
           );
         }}
-        ListEmptyComponent={
-          <EmptyState
-            icon="chatbubbles-outline"
-            title={t.messages.noMessages}
-            body={t.messages.onlineNow}
-          />
-        }
+        ListEmptyComponent={companies.length ? <View /> : <Text style={styles.empty}>Start a new conversation with the AI assistant or a live agent.</Text>}
       />
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: 'transparent',
-  },
-  header: {
-    backgroundColor: 'transparent',
-    paddingHorizontal: 22,
-    paddingTop: 10,
-    paddingBottom: 14,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 12,
-  },
-  backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerLeft: {
-    flex: 1,
-  },
-  screenTitle: {
-    fontSize: 24,
-    fontFamily: 'Poppins_700Bold',
-    color: theme.colors.ink,
-    letterSpacing: -0.6,
-  },
-  subtitle: {
-    fontSize: 12,
-    color: theme.colors.inkSecondary,
-    marginTop: 2,
-  },
-  waLink: { alignSelf: 'flex-start', marginTop: 8 },
-  waLinkText: { fontSize: 13, fontFamily: 'Poppins_600SemiBold', color: theme.colors.primary },
-  listContent: {
-    padding: theme.spacing.lg,
-    gap: 12,
-  },
-  threadCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.card,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    padding: 15,
-    ...theme.shadow.card,
-  },
-  supportCard: {
-    borderColor: theme.colors.primaryBorder,
-    backgroundColor: theme.colors.surface,
-  },
-  threadPressed: {
-    opacity: 0.92,
-  },
-  threadBody: {
-    flex: 1,
-  },
-  threadTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 8,
-  },
-  threadTitle: {
-    flex: 1,
-    fontSize: 15,
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    color: theme.colors.ink,
-  },
-  timeText: {
-    fontSize: 11,
-    fontFamily: 'PlusJakartaSans_600SemiBold',
-    color: theme.colors.inkMuted,
-  },
-  threadSub: {
-    fontSize: 12,
-    fontFamily: 'PlusJakartaSans_700Bold',
-    color: theme.colors.primary,
-    marginTop: 2,
-  },
-  lastMsg: {
-    fontSize: 13,
-    color: theme.colors.inkSecondary,
-    marginTop: 3,
-  },
-  unreadBadge: {
-    minWidth: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: theme.colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 6,
-  },
-  unreadText: {
-    color: theme.colors.white,
-    fontSize: 11,
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-  },
+  root: { flex: 1 },
+  header: { paddingHorizontal: 20, paddingBottom: 8, gap: 12 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  title: { fontFamily: 'Poppins_700Bold', fontSize: 20, color: '#15131F' },
+  sub: { fontFamily: 'Poppins_500Medium', fontSize: 12, color: '#8A8799' },
+  langRow: { flexDirection: 'row', gap: 8 },
+  lang: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 16, backgroundColor: '#F4F0FE' },
+  langOn: { backgroundColor: '#7C3AED' },
+  langText: { fontFamily: 'Poppins_600SemiBold', fontSize: 13, color: '#5B21B6' },
+  langTextOn: { color: '#fff' },
+  newBtn: { backgroundColor: '#7C3AED', borderRadius: 16, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  newBtnText: { color: '#fff', fontFamily: 'Poppins_700Bold', fontSize: 15 },
+  adminBtn: { alignSelf: 'flex-start' },
+  adminText: { color: '#7C3AED', fontFamily: 'Poppins_600SemiBold', fontSize: 13 },
+  list: { paddingHorizontal: 20, paddingBottom: 40, gap: 10 },
+  section: { marginTop: 8, fontFamily: 'Poppins_700Bold', fontSize: 13, color: '#8A8799' },
+  card: { flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: '#fff', borderRadius: 18, padding: 12, borderWidth: 1, borderColor: '#EFEBF8' },
+  cardTitle: { fontFamily: 'Poppins_700Bold', fontSize: 15, color: '#15131F' },
+  cardSub: { fontFamily: 'Poppins_500Medium', fontSize: 12, color: '#8A8799' },
+  preview: { fontFamily: 'Poppins_400Regular', fontSize: 13, color: '#3A3748', marginTop: 2 },
+  empty: { marginTop: 24, textAlign: 'center', color: '#8A8799', fontFamily: 'Poppins_500Medium' },
 });

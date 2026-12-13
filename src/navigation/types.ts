@@ -26,7 +26,10 @@ export type RootStackParamList = {
   HomeInbox: undefined;
   Messages: undefined;
   ChatDetail: { threadId: string };
+  SupportChat: { conversationId: string; language?: 'en' | 'nl' };
+  AdminInbox: undefined;
   Notifications: undefined;
+  NotificationDetail: { noticeId: string };
   ContractExplainer: undefined;
   InstantPayHelp: undefined;
   Faq: undefined;
