@@ -47,6 +47,16 @@ import type {
 } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
+
+const formSheetOptions = {
+  presentation: 'formSheet' as const,
+  headerShown: false,
+  sheetAllowedDetents: 'fitToContents' as const,
+  sheetGrabberVisible: false,
+  sheetCornerRadius: 24,
+  sheetExpandsWhenScrolledToEdge: false,
+  contentStyle: { backgroundColor: '#ffffff' },
+};
 const WorkerTab = createBottomTabNavigator<MainTabParamList>();
 const CompanyTab = createBottomTabNavigator<CompanyTabParamList>();
 
@@ -219,32 +229,8 @@ export const RootNavigator: React.FC = () => {
         <Stack.Screen name="ActiveShift" component={ActiveShiftScreen} />
         <Stack.Screen name="CertificateGuide" component={CertificateGuideScreen} />
         <Stack.Screen name="FullTimeDetail" component={FullTimeDetailScreen} />
-        <Stack.Screen
-          name="PaySheet"
-          component={PaySheetScreen}
-          options={{
-            presentation: 'formSheet',
-            headerShown: false,
-            sheetAllowedDetents: 'fitToContents',
-            sheetGrabberVisible: true,
-            sheetCornerRadius: 24,
-            sheetExpandsWhenScrolledToEdge: false,
-            contentStyle: { backgroundColor: '#ffffff' },
-          }}
-        />
-        <Stack.Screen
-          name="JumpIn"
-          component={JumpInSheetScreen}
-          options={{
-            presentation: 'formSheet',
-            headerShown: false,
-            sheetAllowedDetents: 'fitToContents',
-            sheetGrabberVisible: true,
-            sheetCornerRadius: 24,
-            sheetExpandsWhenScrolledToEdge: false,
-            contentStyle: { backgroundColor: '#ffffff' },
-          }}
-        />
+        <Stack.Screen name="PaySheet" component={PaySheetScreen} options={formSheetOptions} />
+        <Stack.Screen name="JumpIn" component={JumpInSheetScreen} options={formSheetOptions} />
       </Stack.Navigator>
     </NavigationContainer>
   );

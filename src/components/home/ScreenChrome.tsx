@@ -195,10 +195,13 @@ export function FittedSheet({ children }: { children: React.ReactNode }) {
         const next = Math.ceil(height);
         if (Math.abs(next - contentHeight) > 2) setContentHeight(next);
       }}
-      contentContainerStyle={{ paddingTop: 8, paddingHorizontal: 20, paddingBottom: insets.bottom + 16 }}
+      contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 16 }}
       showsVerticalScrollIndicator={tall}
       keyboardShouldPersistTaps="handled"
     >
+      <View style={styles.sheetGrab}>
+        <View style={styles.sheetGrabBar} />
+      </View>
       {children}
     </ScrollView>
   );
@@ -245,6 +248,8 @@ const styles = StyleSheet.create({
   backMark: { fontSize: 30, lineHeight: 32, color: '#15131F', marginTop: -2, fontFamily: 'Poppins_500Medium' },
   sheetRoot: { flex: 1, justifyContent: 'flex-end' },
   fittedShort: { flexGrow: 0 },
+  sheetGrab: { alignItems: 'center', marginTop: 8, marginBottom: 16 },
+  sheetGrabBar: { width: 36, height: 5, borderRadius: 3, backgroundColor: '#C7C7CC' },
   sheetClose: {
     width: 32,
     height: 32,
