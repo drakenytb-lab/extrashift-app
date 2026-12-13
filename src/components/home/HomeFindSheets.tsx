@@ -51,12 +51,13 @@ function FullSlider({
   );
 }
 
-function Section({ icon, title, children }: { icon: keyof typeof Ionicons.glyphMap; title: string; children: React.ReactNode }) {
+function Section({ icon, title, extra, children }: { icon: keyof typeof Ionicons.glyphMap; title: string; extra?: React.ReactNode; children: React.ReactNode }) {
   return (
     <View style={styles.section}>
       <View style={styles.sectionHead}>
         <Ionicons name={icon} size={16} color="#7C3AED" />
         <Text style={styles.sectionTitle}>{title}</Text>
+        {extra}
       </View>
       {children}
     </View>
@@ -225,7 +226,11 @@ export function FilterPanel({
           />
         </View>
       </Section>
-      <Section icon="grid-outline" title="Categories">
+      <Section icon="grid-outline" title="Categories" extra={!searching && !showAll ? (
+        <Pressable onPress={() => setShowAll(true)} style={styles.moreChip}>
+          <Text style={styles.moreChipText}>{`+${hidden}`}</Text>
+        </Pressable>
+      ) : null}>
         <TextInput
           value={query}
           onChangeText={setQuery}
@@ -237,9 +242,6 @@ export function FilterPanel({
           {shown.map((item) => (
             <Chip key={item.id} label={item.label} on={categories.includes(item.id)} onPress={() => onToggle(item.id)} />
           ))}
-          {!searching && !showAll ? (
-            <Chip label={`+${hidden}`} on={false} onPress={() => setShowAll(true)} />
-          ) : null}
         </View>
       </Section>
       <Section icon="swap-vertical-outline" title="Sort">
@@ -281,7 +283,9 @@ const styles = StyleSheet.create({
   endLabel: { fontFamily: 'Poppins_500Medium', fontSize: 12, color: '#8A8799' },
   section: { backgroundColor: '#fff', borderRadius: 18, padding: 14, borderWidth: 1, borderColor: '#EFEBF8' },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
-  sectionTitle: { fontFamily: 'Poppins_700Bold', fontSize: 15, color: '#15131F' },
+  sectionTitle: { flex: 1, fontFamily: 'Poppins_700Bold', fontSize: 15, color: '#15131F' },
+  moreChip: { backgroundColor: '#F4F0FE', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  moreChipText: { fontFamily: 'Poppins_700Bold', fontSize: 13, color: '#5B21B6' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 14 },
   chipOn: { backgroundColor: '#7C3AED' },

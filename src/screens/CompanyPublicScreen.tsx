@@ -7,8 +7,6 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { FULL_TIME_JOBS } from '../data/homeCatalog';
 import { formatEuro, formatShortDate } from '../i18n';
-import { isDemoMode } from '../lib/supabaseClient';
-import { shiftsForWorkerBrowse } from '../lib/ownership';
 import { useApp } from '../state/AppContext';
 import { BrandLogo } from '../components/home/BrandLogo';
 import type { RootStackParamList } from '../navigation/types';
@@ -50,15 +48,19 @@ export const CompanyPublicScreen: React.FC = () => {
   const name = route.params.companyName;
   const nl = state.language === 'nl';
 
-  const shifts = useMemo(
-    () =>
-      shiftsForWorkerBrowse(state.shifts, isDemoMode)
-        .filter((shift) => shift.companyName.toLowerCase().includes(name.toLowerCase().slice(0, 6)) || shift.companyName === name)
-        .slice()
-        .sort((a, b) => a.dateISO.localeCompare(b.dateISO) || a.startTime.localeCompare(b.startTime)),
+  const matching = useMemo(
+    () => state.shifts.filter((shift) => {
+      const company = shift.companyName.toLowerCase();
+      const wanted = name.toLowerCase();
+      return company === wanted || company.includes(wanted.slice(0, 6)) || wanted.includes(company.slice(0, 6));
+    }),
     [state.shifts, name]
   );
-  const sample = shifts[0];
+  const shifts = useMemo(
+    () => matching.slice().sort((a, b) => a.dateISO.localeCompare(b.dateISO) || a.startTime.localeCompare(b.startTime)).slice(0, 6),
+    [matching]
+  );
+  const sample = matching[0];
   const jobs = FULL_TIME_JOBS.filter((job) => job.company.toLowerCase().includes(name.toLowerCase().slice(0, 6)) || job.company === name);
 
   return (
@@ -79,7 +81,7 @@ export const CompanyPublicScreen: React.FC = () => {
           <View style={styles.factRow}>
             <View style={styles.fact}>
               <Ionicons name="star" size={14} color="#F5C400" />
-              <Text style={styles.factText}>{sample ? `${sample.companyRating.toFixed(1)} ★` : nl ? 'Nieuw' : 'New'}</Text>
+              <Text style={styles.factText}>{sample && sample.companyRating > 0 ? `${sample.companyRating.toFixed(1)} ★` : nl ? 'Nieuw' : 'New'}</Text>
             </View>
             <View style={styles.fact}>
               <Ionicons name="location" size={14} color="#7C3AED" />

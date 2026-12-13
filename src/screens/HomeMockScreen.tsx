@@ -154,7 +154,7 @@ function passesHomeCard(
   if (card.rate < filters.minRate) return false;
   const known = DUTCH_CITIES.find((item) => item.name.toLowerCase() === card.city.toLowerCase());
   const km = known ? distanceKmBetween(filters.origin.lat, filters.origin.lng, known.lat, known.lng) : card.distanceKm;
-  if (Math.max(km, card.distanceKm) > filters.radius) return false;
+  if (km > filters.radius) return false;
   if (!categoryMatch(inferCategories(card.title, card.requirements, card.company), filters.categories)) return false;
   if (filters.travelMode === 'walk' || filters.travelMode === 'bike' || filters.travelMode === 'car') {
     const best = card.walkMin <= card.bikeMin && card.walkMin <= card.carMin ? 'walk' : card.bikeMin <= card.carMin ? 'bike' : 'car';
