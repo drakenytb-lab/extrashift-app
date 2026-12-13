@@ -43,6 +43,8 @@ export type LivePay = {
   endMin: number;
   arriveMin: number;
   remainMin: number;
+  /** Whole seconds left until the shift end. */
+  remainSec: number;
   mode: TravelMode;
   emoji: string;
   progress: number;
@@ -134,10 +136,15 @@ export function formatPaidHours(hours: number): string {
   return `${h}h ${String(m).padStart(2, '0')}m`;
 }
 
-/** Countdown label, minutes rounded down. */
-export function endsInLabel(remainMin: number): string {
-  const rem = Math.max(0, Math.floor(remainMin));
-  return `ends in ${Math.floor(rem / 60)}h ${String(rem % 60).padStart(2, '0')}m`;
+/** Countdown that ticks every second. Under an hour the hours drop off. */
+export function endsInLabel(remainSec: number): string {
+  const rem = Math.max(0, Math.floor(remainSec));
+  const h = Math.floor(rem / 3600);
+  const m = Math.floor((rem % 3600) / 60);
+  const s = rem % 60;
+  const ss = String(s).padStart(2, '0');
+  if (h > 0) return `ends in ${h}h ${String(m).padStart(2, '0')}m ${ss}s`;
+  return `ends in ${m}m ${ss}s`;
 }
 
 /** Clock span minus the company break, never over 12 h. Break is unpaid. */
@@ -167,15 +174,14 @@ export function computeLivePay(input: LiveCardInput, nowMinutes: number, nowSeco
   const net = Math.round(gross * input.netRatio);
   const instant = Math.round(net * 0.9);
   const remainMin = Math.max(0, end - slot);
-
-  let progress = 0;
-  if (nowSeconds != null && end > paidStart) {
-    let cursor = nowSeconds;
-    const startSec = paidStart * 60;
-    const endSec = end * 60;
-    if (end > 1440 && cursor < startSec) cursor += 86400;
-    progress = Math.max(0, Math.min(1, (cursor - startSec) / (endSec - startSec)));
-  }
+  const second = nowSeconds != null ? ((nowSeconds % 60) + 60) % 60 : 0;
+  let cursor = slot * 60 + second;
+  if (end > 1440 && cursor < (end - 1440) * 60) cursor += 86400;
+  const remainSec = Math.max(0, end * 60 - cursor);
+  let startMin = parseHM(input.teamStart);
+  if (startMin > end) startMin -= 1440;
+  const totalSec = Math.max(60, (end - startMin) * 60);
+  const progress = Math.max(0, Math.min(1, remainSec / totalSec));
 
   return {
     rate,
@@ -190,6 +196,7 @@ export function computeLivePay(input: LiveCardInput, nowMinutes: number, nowSeco
     endMin: end,
     arriveMin: paidStart,
     remainMin,
+    remainSec,
     mode: best.mode,
     emoji: best.emoji,
     progress,
@@ -340,23 +347,29 @@ const DEMO_BASE: LiveCardInput[] = [
   },
 ];
 
-/** Demo shifts stay live. Starts snap down to :00 or :30 so pills read 13:00 – 22:00. */
+/**
+ * Remaining time is fixed at the first clock reading (app launch, or the
+ * simulator's pinned clock). PostNL has about 8h left, McDonald's 1h 30m,
+ * so the two bars are different lengths and then count down from those ends.
+ */
+const DEMO_WINDOWS = [
+  { remainMin: 8 * 60, durationMin: 9 * 60 },
+  { remainMin: 90, durationMin: 8 * 60 },
+];
+let frozenDemo: LiveCardInput[] | null = null;
+
 export function demoLiveCards(nowMinutes: number): LiveCardInput[] {
-  const shifts = [
-    { startAgo: 40, duration: 9 * 60 },
-    { startAgo: 120, duration: 9 * 60 + 45 },
-  ];
-  return DEMO_BASE.map((card, index) => {
-    const spec = shifts[index];
-    const team = floorToHalfHour(nowMinutes - spec.startAgo);
-    let end = team + spec.duration;
-    const endClock = ((Math.floor(end) % 1440) + 1440) % 1440;
-    const remainder = endClock % 30;
-    if (remainder !== 0) end += 30 - remainder;
-    return {
-      ...card,
-      teamStart: formatHM(team),
-      end: formatHM(end),
-    };
-  });
+  if (!frozenDemo) {
+    frozenDemo = DEMO_BASE.map((card, index) => {
+      const spec = DEMO_WINDOWS[index] ?? DEMO_WINDOWS[0];
+      const team = nowMinutes - (spec.durationMin - spec.remainMin);
+      const end = nowMinutes + spec.remainMin;
+      return {
+        ...card,
+        teamStart: formatHM(team),
+        end: formatHM(end),
+      };
+    });
+  }
+  return frozenDemo;
 }

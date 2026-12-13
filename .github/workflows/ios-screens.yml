@@ -119,12 +119,7 @@ jobs:
             xcrun simctl io "$UDID" screenshot "ios-screens/${name}.png"
           }
           shoot live-home "tab=live&screen=home&clock=2026-12-12T18:00:00%2B01:00"
-          shoot live-scrolled "tab=live&screen=scrolled&clock=2026-12-12T18:00:00%2B01:00"
           shoot pay-details "tab=live&screen=pay&clock=2026-12-12T18:00:00%2B01:00"
-          shoot pay-drag "tab=live&screen=drag&clock=2026-12-12T18:00:00%2B01:00"
-          shoot asap-home "tab=asap&screen=home&clock=2026-12-12T18:00:00%2B01:00"
-          shoot fulltime-home "tab=full&screen=home&clock=2026-12-12T18:00:00%2B01:00"
-          shoot shift-detail "tab=live&screen=detail&clock=2026-12-12T18:00:00%2B01:00"
           ls -lh ios-screens
           ditto -c -k --keepParent ios-screens ios-screens.zip
 

@@ -156,7 +156,7 @@ export function BottomSheet({
         damping: 20,
         stiffness: 220,
         mass: 0.85,
-        useNativeDriver: true,
+        useNativeDriver: false,
       }),
     ]).start();
   };
@@ -164,7 +164,7 @@ export function BottomSheet({
   const close = () => {
     Animated.parallel([
       Animated.timing(backdrop, { toValue: 0, duration: 250, useNativeDriver: true }),
-      Animated.timing(translateY, { toValue: HIDDEN_Y, duration: 250, useNativeDriver: true }),
+      Animated.timing(translateY, { toValue: HIDDEN_Y, duration: 250, useNativeDriver: false }),
     ]).start(({ finished }) => {
       if (finished) setRendered(false);
     });
@@ -191,7 +191,7 @@ export function BottomSheet({
       damping: 20,
       stiffness: 220,
       mass: 0.85,
-      useNativeDriver: true,
+      useNativeDriver: false,
     }).start();
   };
 

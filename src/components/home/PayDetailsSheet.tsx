@@ -109,7 +109,18 @@ function PayDetailsContent({
           <Tx style={styles.closeText}>×</Tx>
         </Pressable>
       </View>
-      <ScrollView style={{ maxHeight: 460 }} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        ref={(node) => {
+          if (getShot()?.screen === 'pay' && node) {
+            setTimeout(() => node.scrollToEnd({ animated: false }), 400);
+          }
+        }}
+        style={{ flexShrink: 1, maxHeight: 520 }}
+        contentContainerStyle={{ paddingBottom: 12 }}
+        showsVerticalScrollIndicator={false}
+        scrollEnabled
+        nestedScrollEnabled
+      >
         <View style={styles.rows}>
           {rows.map((row, index) => (
             <View key={row.label} style={[styles.row, index === rows.length - 1 && { borderBottomWidth: 0 }]}>

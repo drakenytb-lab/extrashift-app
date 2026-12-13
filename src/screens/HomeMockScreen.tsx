@@ -791,7 +791,7 @@ const LiveCardView: React.FC<{
           <View style={styles.liveDot} />
         </View>
         <Tx style={[styles.liveBadgeText, poppinsTextStyle(12.5)]} numberOfLines={1}>
-          {netText ? 'JOB' : 'LIVE'} · {netText ? card.city : endsInLabel(pay.remainMin)} 🤑
+          {netText ? 'JOB' : 'LIVE'} · {netText ? card.city : endsInLabel(pay.remainSec)} 🤑
         </Tx>
       </View>
       )}
