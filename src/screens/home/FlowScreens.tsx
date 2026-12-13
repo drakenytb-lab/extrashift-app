@@ -49,6 +49,7 @@ import {
   type LiveCardInput,
 } from '../../components/home/livePay';
 import type { RootStackParamList } from '../../navigation/types';
+import { getShot } from '../../shot/iosShot';
 import { useApp } from '../../state/AppContext';
 import type { Shift } from '../../types';
 import { pickLibraryImage } from '../../utils/pickImage';
@@ -524,7 +525,16 @@ export const HomeShiftScreen: React.FC = () => {
   return (
     <View style={styles.screen}>
       <AppBackground />
-      <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 28 }}>
+      <ScrollView
+        style={{ flex: 1 }}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 12) + 96 }}
+        ref={(node) => {
+          if (getShot()?.screen === 'travel') {
+            setTimeout(() => node?.scrollTo({ y: 640, animated: false }), 700);
+          }
+        }}
+      >
         <ShiftHero
           card={card}
           pay={live}

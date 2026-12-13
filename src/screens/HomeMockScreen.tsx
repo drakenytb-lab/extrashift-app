@@ -368,7 +368,7 @@ export const HomeMockScreen: React.FC<{
         const card = demoLiveCards(amsterdamClock().minutes)[0];
         if (card) navigation.navigate('PaySheet', { card });
       }
-      if (shot.screen !== 'detail' || shotDetailOpened.current) return;
+      if ((shot.screen !== 'detail' && shot.screen !== 'travel') || shotDetailOpened.current) return;
       const card = demoLiveCards(amsterdamClock().minutes).find((item) => item.id === 'demo-postnl');
       if (!card) return;
       shotDetailOpened.current = true;
@@ -940,10 +940,10 @@ function ChoiceSheet({
           <Tx style={styles.sheetCloseText}>×</Tx>
         </Pressable>
       </View>
-      <ScrollView style={{ maxHeight: 460 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
+      <ScrollView style={{ maxHeight: 430 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 36 }}>
         {children}
       </ScrollView>
-      {footer}
+      {footer ? <View style={{ marginTop: 12 }}>{footer}</View> : null}
     </BottomSheet>
   );
 }

@@ -122,7 +122,7 @@ export const ProfileScreen: React.FC = () => {
         <Text style={styles.screenTitle}>{t.market.accountTitle}</Text>
       </SafeAreaView>
 
-      <ScrollView showsVerticalScrollIndicator={false} style={{ marginBottom: 108 }} contentContainerStyle={styles.scroll}>
+      <ScrollView showsVerticalScrollIndicator={false} style={{ marginBottom: 128 }} contentContainerStyle={styles.scroll}>
         {/* Inset 24px Rounded ExtraShift Gradient Profile Card */}
         <LinearGradient
           colors={['#FFFFFF', '#FFFFFF']}

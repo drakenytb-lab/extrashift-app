@@ -161,6 +161,7 @@ jobs:
             shoot notes "tab=live&screen=notes&$clock"
             shoot note "tab=live&screen=note&$clock"
             shoot detail "tab=live&screen=detail&$clock"
+            shoot travel "tab=live&screen=travel&$clock"
             shoot profile "tab=live&screen=profile&$clock"
             xcrun simctl shutdown "$UDID" || true
           }
