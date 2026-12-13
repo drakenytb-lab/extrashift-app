@@ -7,7 +7,7 @@ jobs:
   ios-screens:
     name: Simulator screenshots
     runs-on: macos-latest
-    timeout-minutes: 40
+    timeout-minutes: 70
 
     steps:
       - name: Checkout repository
@@ -64,59 +64,84 @@ jobs:
       - name: Boot a Dynamic Island iPhone and capture screens
         run: |
           set -euo pipefail
-          UDID="$(python3 - << 'PY'
-          import json, subprocess, sys
+          python3 - << 'PY'
+          import json, subprocess
           raw = subprocess.check_output(['xcrun', 'simctl', 'list', 'devices', 'available', '-j'])
           data = json.loads(raw)
-          prefer = ['iPhone 16', 'iPhone 16 Pro', 'iPhone 15', 'iPhone 15 Pro', 'iPhone 17', 'iPhone 17 Pro']
           found = []
           for runtime, devices in data.get('devices', {}).items():
               if 'iOS' not in runtime:
                   continue
               for device in devices:
                   if device.get('isAvailable'):
-                      found.append(device)
-          chosen = None
-          for name in prefer:
-              chosen = next((d for d in found if d['name'] == name), None)
-              if chosen:
-                  break
-          if chosen is None:
-              chosen = next((d for d in found if str(d['name']).startswith('iPhone')), None)
-          if chosen is None:
-              raise SystemExit('No iPhone simulator is available')
-          print(chosen['name'], file=sys.stderr)
-          print(chosen['udid'])
+                      found.append(device['name'])
+          print('AVAILABLE')
+          for name in sorted(set(found)):
+              print(name)
           PY
-          )"
-          echo "Using simulator $UDID"
-          xcrun simctl boot "$UDID" || true
-          ( xcrun simctl bootstatus "$UDID" -b &
-            pid=$!
-            for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
-              kill -0 "$pid" 2>/dev/null || exit 0
-              sleep 4
-            done
-            kill "$pid" 2>/dev/null || true
-            wait "$pid" 2>/dev/null || true
-          )
+          pick() {
+            python3 - "$1" << 'PY'
+          import json, subprocess, sys
+          want = sys.argv[1]
+          raw = subprocess.check_output(['xcrun', 'simctl', 'list', 'devices', 'available', '-j'])
+          data = json.loads(raw)
+          for runtime, devices in data.get('devices', {}).items():
+              if 'iOS' not in runtime:
+                  continue
+              for device in devices:
+                  if device.get('isAvailable') and device.get('name') == want:
+                      print(device['udid'])
+                      raise SystemExit(0)
+          raise SystemExit(1)
+          PY
+          }
           APP_PATH="$(find ios/build-sim/Build/Products -name '*.app' -path '*iphonesimulator*' -print -quit)"
           test -n "$APP_PATH"
-          echo "Installing $APP_PATH"
-          xcrun simctl install "$UDID" "$APP_PATH"
           BUNDLE_ID="nl.extrashift.app"
-          xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
           mkdir -p ios-screens
-          shoot() {
-            local name="$1"
-            local query="$2"
-            xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
-            SIMCTL_CHILD_EXTRASHIFT_SHOT="$query" xcrun simctl launch "$UDID" "$BUNDLE_ID" --EXTRASHIFT_SHOT "$query"
-            sleep 12
-            xcrun simctl io "$UDID" screenshot "ios-screens/${name}.png"
+          capture_device() {
+            local label="$1"
+            local name="$2"
+            local UDID
+            UDID="$(pick "$name" || true)"
+            if [ -z "$UDID" ]; then
+              echo "Missing simulator $name"
+              return 0
+            fi
+            echo "Using $name $UDID"
+            xcrun simctl boot "$UDID" || true
+            ( xcrun simctl bootstatus "$UDID" -b &
+              pid=$!
+              for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+                kill -0 "$pid" 2>/dev/null || exit 0
+                sleep 4
+              done
+              kill "$pid" 2>/dev/null || true
+              wait "$pid" 2>/dev/null || true
+            ) || true
+            xcrun simctl install "$UDID" "$APP_PATH"
+            shoot() {
+              local shot="$1"
+              local query="$2"
+              xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
+              SIMCTL_CHILD_EXTRASHIFT_SHOT="$query" xcrun simctl launch "$UDID" "$BUNDLE_ID" --EXTRASHIFT_SHOT "$query"
+              sleep 14
+              xcrun simctl io "$UDID" screenshot "ios-screens/${label}-${shot}.png"
+            }
+            local clock="clock=2026-12-12T18:00:00%2B01:00"
+            shoot home "tab=live&screen=home&$clock"
+            shoot mcd "tab=live&screen=mcd&$clock"
+            shoot pay "tab=live&screen=pay&$clock"
+            shoot filters "tab=live&screen=filters&$clock"
+            shoot location "tab=live&screen=location&$clock"
+            shoot notes "tab=live&screen=notes&$clock"
+            shoot note "tab=live&screen=note&$clock"
+            shoot detail "tab=live&screen=detail&$clock"
+            shoot profile "tab=live&screen=profile&$clock"
+            xcrun simctl shutdown "$UDID" || true
           }
-          shoot live-home "tab=live&screen=home&clock=2026-12-12T18:00:00%2B01:00"
-          shoot pay-details "tab=live&screen=pay&clock=2026-12-12T18:00:00%2B01:00"
+          capture_device iphone16 "iPhone 16"
+          capture_device iphone16-promax "iPhone 16 Pro Max"
           ls -lh ios-screens
           ditto -c -k --keepParent ios-screens ios-screens.zip
 

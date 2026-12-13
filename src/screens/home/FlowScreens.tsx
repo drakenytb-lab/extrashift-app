@@ -24,6 +24,7 @@ import {
 import { useAmsterdamClock, useLiveQuote } from '../../components/home/useLiveQuote';
 import { open9292 } from '../../components/home/placeLinks';
 import { iconSlotStyle, poppinsTextStyle } from '../../components/home/poppinsAlign';
+import { BrandLogo } from '../../components/home/BrandLogo';
 import { AmberBolt } from '../../components/home/tabMarks';
 import * as Location from 'expo-location';
 import {
@@ -38,6 +39,7 @@ import {
 } from '../../data/homeCatalog';
 import {
   amsterdamClock,
+  computeLivePay,
   demoLiveCards,
   formatEuro,
   formatEuroGroup,
@@ -188,8 +190,15 @@ function cardFromShift(shift: Shift, language: 'en' | 'nl' | 'ro' | 'hu' | 'pl')
   };
 }
 
-function noticeIcon(kind: HomeNotice['kind']): keyof typeof Ionicons.glyphMap {
-  return kind === 'pay' ? 'cash' : kind === 'contract' ? 'document-text' : 'flash';
+function noticeWhen(iso: string): string {
+  const date = new Date(iso);
+  return date.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
+function noticeCompany(kind: HomeNotice['kind']): string {
+  if (kind === 'pay') return "McDonald's";
+  if (kind === 'contract') return 'PostNL';
+  return 'PostNL';
 }
 
 function noticeDetail(item: HomeNotice): string {
@@ -235,14 +244,15 @@ export const NotificationsScreen: React.FC = () => {
           onPress={() => navigation.navigate('NotificationDetail', { noticeId: item.id })}
           style={[styles.noticeCard, !item.read && styles.noticeUnread]}
         >
-          <View style={styles.noticeIcon}>
-            <Ionicons name={noticeIcon(item.kind)} size={18} color="#7C3AED" />
-          </View>
+          <BrandLogo name={noticeCompany(item.kind)} size={44} />
           <View style={{ flex: 1 }}>
-            <Tx style={styles.cardTitle}>{item.title}</Tx>
-            <Tx style={styles.noticePreview} numberOfLines={2}>{item.body}</Tx>
+            <Tx style={styles.cardTitle} numberOfLines={1}>{item.title}</Tx>
+            <Tx style={styles.noticePreview} numberOfLines={1}>{item.body}</Tx>
           </View>
-          {!item.read ? <View style={styles.noticeDot} /> : null}
+          <View style={styles.noticeMeta}>
+            <Tx style={styles.noticeTime}>{noticeWhen(item.at)}</Tx>
+            {!item.read ? <View style={styles.noticeDot} /> : null}
+          </View>
         </Pressable>
       ))}
     </Shell>
@@ -262,18 +272,37 @@ export const NotificationDetailScreen: React.FC = () => {
       }
     }).catch(() => {});
   }, [route.params.noticeId]);
+  const company = noticeCompany(item?.kind || 'live');
+  const card = demoLiveCards(amsterdamClock().minutes).find((row) => row.company === company) || demoLiveCards(amsterdamClock().minutes)[0];
+  const pay = card ? computeLivePay(card, amsterdamClock().minutes) : null;
+  const openShift = () => {
+    if (!card) return;
+    navigation.navigate('HomeShift', { shiftId: card.shiftId || card.id });
+  };
   return (
-    <Shell title="Notification">
+    <Shell
+      title="Notification"
+      footer={<Primary label="View shift" onPress={openShift} />}
+    >
       <View style={styles.noticeHero}>
-        <View style={styles.noticeIcon}>
-          <Ionicons name={item ? noticeIcon(item.kind) : 'notifications'} size={22} color="#7C3AED" />
-        </View>
-        <Tx style={styles.salary}>{item?.title || 'Notification'}</Tx>
-        <Tx style={styles.body}>{item ? noticeDetail(item) : 'This notification is no longer here.'}</Tx>
-        <Pressable onPress={() => navigation.goBack()} style={styles.noticeMark}>
-          <Tx style={styles.noticeMarkText}>Mark read</Tx>
-        </Pressable>
+        <BrandLogo name={company} size={72} />
+        <Tx style={styles.noticeTitle}>{item?.title || 'Notification'}</Tx>
+        <Tx style={styles.noticeTime}>{item ? noticeWhen(item.at) : ''}</Tx>
       </View>
+      <View style={styles.card}>
+        <Tx style={styles.body}>{item ? noticeDetail(item) : 'This notification is no longer here.'}</Tx>
+      </View>
+      {card && pay ? (
+        <Pressable onPress={openShift} style={styles.noticeShift}>
+          <BrandLogo name={card.company} size={40} />
+          <View style={{ flex: 1 }}>
+            <Tx style={styles.cardTitle}>{card.title}</Tx>
+            <Tx style={styles.noticePreview}>€{pay.net} net · {formatHM(parseHM(card.teamStart))}–{formatHM(parseHM(card.end))}</Tx>
+            <Tx style={styles.noticePreview}>{card.company} · {card.city}</Tx>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#7C3AED" />
+        </Pressable>
+      ) : null}
     </Shell>
   );
 };
@@ -504,9 +533,12 @@ export const HomeShiftScreen: React.FC = () => {
           onLogo={() => navigation.navigate('CompanyPublic', { companyName: card.company })}
         />
         <View style={styles.detailBody}>
-          <Tx style={styles.jobBlurb}>
-            {card.title} at {card.company} in {card.city}. You are employed by {card.eor}. Extra Shift is only the platform. The unpaid break is {card.breakMin} minutes, set by the company. After the shift you receive 90% of the estimated net as a wage advance.
-          </Tx>
+          <View style={styles.card}>
+            <Tx style={styles.cardTitle}>About this shift</Tx>
+            <Tx style={styles.jobBlurb}>
+              {card.title} at {card.company} in {card.city}. You are employed by {card.eor}. Extra Shift is only the platform. The unpaid break is {card.breakMin} minutes, set by the company. After the shift you receive 90% of the estimated net as a wage advance.
+            </Tx>
+          </View>
           <View style={styles.card}>
             <InfoRow icon="time-outline" label="Shift time" value={`${quarter(card.teamStart)} – ${quarter(card.end)}`} />
             <InfoRow icon="cafe-outline" label="Break" value={`${card.breakMin} min, set by ${card.company}`} />
@@ -515,6 +547,11 @@ export const HomeShiftScreen: React.FC = () => {
           <MapThumb address={address} />
           <SectionLabel>How to get there</SectionLabel>
           <TravelPills card={card} selected={mode} onSelect={setTrip} address={address} />
+          <Pressable onPress={() => navigation.navigate('CompanyPublic', { companyName: card.company })} style={styles.linkRow}>
+            <BrandLogo name={card.company} size={28} />
+            <Tx style={styles.linkText}>More from {card.company}</Tx>
+            <Ionicons name="chevron-forward" size={16} color="#8A8799" />
+          </Pressable>
           <SectionLabel>What you need</SectionLabel>
           <RequirementChips
             items={card.requirements ?? ['18+ Years']}
@@ -1107,7 +1144,11 @@ const styles = StyleSheet.create({
   noticePreview: { marginTop: 2, fontFamily: 'Poppins_400Regular', fontSize: 13, lineHeight: 18, color: '#6B6880' },
   noticeDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#7C3AED' },
   noticeEmpty: { backgroundColor: '#fff', borderRadius: 20, padding: 18 },
-  noticeHero: { backgroundColor: '#fff', borderRadius: 24, padding: 20, gap: 8 },
+  noticeHero: { backgroundColor: '#fff', borderRadius: 24, padding: 24, alignItems: 'center' },
+  noticeTitle: { marginTop: 12, fontFamily: 'Poppins_700Bold', fontSize: 26, letterSpacing: -0.4, color: '#15131F', textAlign: 'center' },
+  noticeMeta: { alignItems: 'flex-end', gap: 6 },
+  noticeTime: { fontFamily: 'Poppins_500Medium', fontSize: 12, color: '#8A8799' },
+  noticeShift: { marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderRadius: 18, padding: 14, borderWidth: 1, borderColor: '#EFEBF8' },
   noticeMark: { marginTop: 8, alignSelf: 'flex-start', backgroundColor: '#F4F0FE', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10 },
   noticeMarkText: { fontFamily: 'Poppins_700Bold', color: '#7C3AED' },
   explainHero: { backgroundColor: '#15131F', borderRadius: 24, padding: 20, marginBottom: 8 },

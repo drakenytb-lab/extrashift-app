@@ -3,7 +3,6 @@ import { useNavigation } from '@react-navigation/native';
 import type { ReactNode } from 'react';
 import GorhomBottomSheet, {
   BottomSheetBackdrop,
-  BottomSheetScrollView,
   BottomSheetView,
   type BottomSheetBackdropProps,
 } from '@gorhom/bottom-sheet';
@@ -207,10 +206,10 @@ export function FittedSheet({ children }: { children: React.ReactNode }) {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const closing = useRef(false);
-  const [measured, setMeasured] = useState(0);
+  const [contentH, setContentH] = useState(0);
   const windowHeight = Dimensions.get('window').height;
-  const tall = measured > windowHeight - SHEET_GRABBER;
   const bottomPad = insets.bottom + 8;
+  const sheetH = Math.min(windowHeight - 12, (contentH || 420) + bottomPad + SHEET_GRABBER);
 
   const dismiss = useCallback(() => {
     if (closing.current) return;
@@ -234,8 +233,9 @@ export function FittedSheet({ children }: { children: React.ReactNode }) {
   return (
     <GestureHandlerRootView style={styles.sheetHost}>
       <GorhomBottomSheet
-        enableDynamicSizing
-        maxDynamicContentSize={windowHeight}
+        snapPoints={[sheetH]}
+        enableDynamicSizing={false}
+        enableOverDrag={false}
         enablePanDownToClose
         enableContentPanningGesture
         enableHandlePanningGesture
@@ -246,26 +246,17 @@ export function FittedSheet({ children }: { children: React.ReactNode }) {
         backdropComponent={renderBackdrop}
         onClose={dismiss}
       >
-        {tall ? (
-          <BottomSheetScrollView
-            contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: bottomPad }}
-            contentInsetAdjustmentBehavior="never"
-            automaticallyAdjustsScrollIndicatorInsets={false}
-            keyboardShouldPersistTaps="handled"
-          >
-            {children}
-          </BottomSheetScrollView>
-        ) : (
-          <BottomSheetView
-            style={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: bottomPad }}
+        <BottomSheetView style={{ paddingHorizontal: 20, paddingTop: 4 }}>
+          <View
             onLayout={(event) => {
               const next = Math.ceil(event.nativeEvent.layout.height);
-              if (next > 0 && Math.abs(next - measured) > 2) setMeasured(next);
+              if (next > 40 && Math.abs(next - contentH) > 2) setContentH(next);
             }}
           >
             {children}
-          </BottomSheetView>
-        )}
+          </View>
+          <View style={{ height: bottomPad }} />
+        </BottomSheetView>
       </GorhomBottomSheet>
     </GestureHandlerRootView>
   );

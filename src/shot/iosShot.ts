@@ -1,6 +1,6 @@
 export type ShotTab = 'live' | 'asap' | 'full';
 
-export type ShotScreen = 'home' | 'detail' | 'scrolled' | 'pay' | 'drag';
+export type ShotScreen = 'home' | 'detail' | 'scrolled' | 'pay' | 'drag' | 'filters' | 'location' | 'notes' | 'note' | 'profile' | 'mcd';
 
 export type IosShot = {
   tab: ShotTab;
@@ -18,7 +18,20 @@ function isTab(value: string | null): value is ShotTab {
 }
 
 function screenOf(value: string | null): ShotScreen {
-  if (value === 'detail' || value === 'scrolled' || value === 'pay' || value === 'drag') return value;
+  if (
+    value === 'detail' ||
+    value === 'scrolled' ||
+    value === 'pay' ||
+    value === 'drag' ||
+    value === 'filters' ||
+    value === 'location' ||
+    value === 'notes' ||
+    value === 'note' ||
+    value === 'profile' ||
+    value === 'mcd'
+  ) {
+    return value;
+  }
   return 'home';
 }
 

@@ -17,7 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { AppBackground, BackButton, BottomSheet } from '../components/home/ScreenChrome';
 import { FrostedGlass } from '../components/home/FrostedGlass';
 import { getShot, subscribeShot } from '../shot/iosShot';
-import { iconSlotStyle, poppinsLineHeight, poppinsTextStyle } from '../components/home/poppinsAlign';
+import { iconSlotStyle, iosPoppinsTranslateY, poppinsLineHeight, poppinsTextStyle } from '../components/home/poppinsAlign';
 import { AmberBolt, BuildingMark } from '../components/home/tabMarks';
 import { TravelMark } from '../components/home/ShiftExperience';
 import MaskedViewBase from '@react-native-masked-view/masked-view';
@@ -177,7 +177,14 @@ function pinTextShift(fontSize: number, lineHeight: number): number {
 function PlaceLine({ text }: { text: string }) {
   return (
     <View style={styles.placeText}>
-      <Tx pointerEvents="none" numberOfLines={1} style={styles.placeLine}>
+      <Tx
+        pointerEvents="none"
+        numberOfLines={1}
+        style={[
+          styles.placeLine,
+          Platform.OS === 'ios' ? { transform: [{ translateY: iosPoppinsTranslateY(12.5) }] } : null,
+        ]}
+      >
         {text}
       </Tx>
     </View>
@@ -349,9 +356,14 @@ export const HomeMockScreen: React.FC<{
       const shot = getShot();
       if (!shot) return;
       setTab(shot.tab);
-      if (shot.screen === 'scrolled') {
-        setTimeout(() => listRef.current?.scrollTo({ y: 520, animated: false }), 400);
+      if (shot.screen === 'scrolled' || shot.screen === 'mcd') {
+        setTimeout(() => listRef.current?.scrollTo({ y: shot.screen === 'mcd' ? 340 : 520, animated: false }), 500);
       }
+      if (shot.screen === 'filters') setFilterOpen(true);
+      if (shot.screen === 'location') setLocOpen(true);
+      if (shot.screen === 'notes') navigation.navigate('Notifications');
+      if (shot.screen === 'note') navigation.navigate('NotificationDetail', { noticeId: 'n-live' });
+      if (shot.screen === 'profile') navigation.navigate('MainTabs', { screen: 'Profile' });
       if (shot.screen === 'pay' || shot.screen === 'drag') {
         const card = demoLiveCards(amsterdamClock().minutes)[0];
         if (card) navigation.navigate('PaySheet', { card });
@@ -600,7 +612,22 @@ export const HomeMockScreen: React.FC<{
           }}
         />
       </ChoiceSheet>
-      <ChoiceSheet visible={filterOpen} title="Filters" onClose={() => setFilterOpen(false)}>
+      <ChoiceSheet
+        visible={filterOpen}
+        title="Filters"
+        onClose={() => setFilterOpen(false)}
+        onReset={() => {
+          setMinRate(14.99);
+          setTravelMode('any');
+          setCategories(PRESET_CATEGORIES);
+          setSort('recommended');
+        }}
+        footer={
+          <Pressable onPress={() => setFilterOpen(false)} style={styles.sheetSave}>
+            <Tx style={styles.sheetSaveText}>Show shifts ({headingCount})</Tx>
+          </Pressable>
+        }
+      >
         <FilterPanel
           minRate={minRate}
           maxRate={Math.max(14.99, ...state.shifts.map((shift) => shift.hourlyRate), 21)}
@@ -613,9 +640,6 @@ export const HomeMockScreen: React.FC<{
           sort={sort}
           onSort={setSort}
         />
-        <Pressable onPress={() => setFilterOpen(false)} style={styles.sheetSave}>
-          <Tx style={styles.sheetSaveText}>Show shifts</Tx>
-        </Pressable>
       </ChoiceSheet>
       <BottomSheet
         visible={contractCard != null}
@@ -891,11 +915,15 @@ function ChoiceSheet({
   visible,
   title,
   onClose,
+  onReset,
+  footer,
   children,
 }: {
   visible: boolean;
   title: string;
   onClose: () => void;
+  onReset?: () => void;
+  footer?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -903,11 +931,19 @@ function ChoiceSheet({
       <View style={styles.grab} />
       <View style={styles.sheetHead}>
         <Tx style={styles.sheetTitle}>{title}</Tx>
+        {onReset ? (
+          <Pressable onPress={onReset} hitSlop={8}>
+            <Tx style={styles.resetText}>Reset</Tx>
+          </Pressable>
+        ) : null}
         <Pressable onPress={onClose} style={styles.sheetClose}>
           <Tx style={styles.sheetCloseText}>×</Tx>
         </Pressable>
       </View>
-      {children}
+      <ScrollView style={{ maxHeight: 460 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
+        {children}
+      </ScrollView>
+      {footer}
     </BottomSheet>
   );
 }
@@ -1492,7 +1528,9 @@ const styles = StyleSheet.create({
   place: {
     alignSelf: 'flex-start',
     flexGrow: 0,
-    flexShrink: 0,
+    flexShrink: 1,
+    minWidth: 0,
+    maxWidth: '72%',
     height: 32,
     borderRadius: 16,
     borderWidth: 1,
@@ -1504,7 +1542,7 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 14,
   },
-  placeText: { flexGrow: 0, flexShrink: 0 },
+  placeText: { flexGrow: 0, flexShrink: 1, minWidth: 0 },
   placeLine: {
     color: '#fff',
     fontFamily: 'Poppins_700Bold',
@@ -1652,6 +1690,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sheetCloseText: { fontFamily: 'Poppins_500Medium', fontSize: 18, color: '#5B21B6' },
+  resetText: { fontFamily: 'Poppins_600SemiBold', fontSize: 14, color: '#7C3AED' },
   rows: { borderRadius: 18, backgroundColor: '#FAF8FF', borderWidth: 1, borderColor: '#EFEBF8', paddingHorizontal: 14 },
   row: {
     flexDirection: 'row',
