@@ -38,17 +38,27 @@ jobs:
       - name: Install CocoaPods dependencies
         run: |
           cd ios
-          ok=0
-          for attempt in 1 2 3; do
-            if pod install; then
-              ok=1
-              break
-            fi
-            echo "pod install failed (attempt $attempt)"
-            rm -rf "$HOME/.cocoapods/repos/trunk" || true
-            sleep 8
-          done
-          test "$ok" = 1
+          pod --version
+          python3 - << 'PY'
+          from pathlib import Path
+          path = Path('Podfile')
+          lines = path.read_text().splitlines(True)
+          kept = [line for line in lines if 'cdn.cocoapods.org' not in line]
+          path.write_text(''.join(kept))
+          print(''.join(kept[:20]))
+          PY
+          pod repo add-cdn trunk https://cdn.cocoapods.org/ || true
+          if ! pod install; then
+            echo "CDN trunk install failed, falling back to the GitHub specs repo"
+            python3 - << 'PY'
+          from pathlib import Path
+          path = Path('Podfile')
+          text = path.read_text()
+          if "github.com/CocoaPods/Specs" not in text:
+              path.write_text("source 'https://github.com/CocoaPods/Specs.git'\n" + text)
+          PY
+            pod install
+          fi
 
       - name: Build unsigned Release app bundle
         run: |
