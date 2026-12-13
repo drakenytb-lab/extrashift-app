@@ -132,7 +132,9 @@ export const ProfileScreen: React.FC = () => {
       window.location.assign(path);
       return;
     }
-    Linking.openURL(`https://extrashifts.nl${path}`).catch(() => {});
+    Linking.openURL(
+      path === '/privacy' ? 'https://extrashift.nl/privacy.html' : 'https://extrashift.nl/'
+    ).catch(() => {});
   };
 
   const handlePickAvatar = async () => {
