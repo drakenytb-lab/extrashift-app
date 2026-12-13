@@ -2,12 +2,14 @@ import React, { useRef } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AmberBolt } from './tabMarks';
 import Svg, { Path } from 'react-native-svg';
-import { BottomSheet } from './ScreenChrome';
+import { BottomSheet, useSheetDrag } from './ScreenChrome';
+import { getShot } from '../../shot/iosShot';
 import {
   formatEuro,
   formatHM,
   formatHoursLabel,
   type LiveCardInput,
+  type LivePay,
 } from './livePay';
 import { useLiveQuote } from './useLiveQuote';
 
@@ -63,9 +65,28 @@ export function PayDetailsSheet({
   ];
 
   return (
-    <BottomSheet visible={visible} onClose={onClose}>
-      <View style={styles.grab} />
-      <View style={styles.head}>
+    <BottomSheet visible={visible} onClose={onClose} restOffset={getShot()?.screen === 'drag' ? 150 : 0}>
+      <PayDetailsContent data={data} pay={pay} rows={rows} onClose={onClose} />
+    </BottomSheet>
+  );
+}
+
+function PayDetailsContent({
+  data,
+  pay,
+  rows,
+  onClose,
+}: {
+  data: LiveCardInput;
+  pay: LivePay;
+  rows: Array<{ label: string; sub?: string; value: string; kind?: 'net' | 'instant' }>;
+  onClose: () => void;
+}) {
+  const drag = useSheetDrag();
+  return (
+    <>
+      <View style={styles.grab} hitSlop={{ top: 12, bottom: 12, left: 40, right: 40 }} {...drag?.grab} />
+      <View style={styles.head} {...drag?.header}>
         <View style={styles.logo}>
           {data.variant === 'postnl' ? (
             <Image source={POSTNL_LOGO} style={styles.logoImg} resizeMode="contain" />
@@ -112,7 +133,7 @@ export function PayDetailsSheet({
         </Tx>
         <Tx style={styles.disclaimer}>Estimate. The final amount is on your payslip.</Tx>
       </ScrollView>
-    </BottomSheet>
+    </>
   );
 }
 
@@ -164,6 +185,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     color: '#15131F',
+    textAlign: 'center',
   },
   disclaimer: { marginTop: 8, marginBottom: 8, textAlign: 'center', fontFamily: 'Poppins_400Regular', fontSize: 11, color: '#9A97A8' },
 });

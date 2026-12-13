@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   Animated,
@@ -114,16 +114,33 @@ export function Screen({
 }
 
 const HIDDEN_Y = 720;
+const DISMISS_DY = 90;
+const DISMISS_VY = 0.9;
+
+type SheetDragHandlers = {
+  grab: ReturnType<typeof PanResponder.create>['panHandlers'];
+  header: ReturnType<typeof PanResponder.create>['panHandlers'];
+};
+
+const SheetDragContext = createContext<SheetDragHandlers | null>(null);
+
+/** Pan handlers for a sheet grabber (captures immediately) and its header (drag only). */
+export function useSheetDrag(): SheetDragHandlers | null {
+  return useContext(SheetDragContext);
+}
 
 /** Backdrop fades 0→0.45 in 250ms. The sheet springs up (damping 20). */
 export function BottomSheet({
   visible,
   onClose,
   children,
+  restOffset = 0,
 }: {
   visible: boolean;
   onClose: () => void;
   children: React.ReactNode;
+  /** Park the sheet this far down, used for the mid-drag simulator shot. */
+  restOffset?: number;
 }) {
   const [rendered, setRendered] = useState(visible);
   const backdrop = useRef(new Animated.Value(0)).current;
@@ -135,7 +152,7 @@ export function BottomSheet({
     Animated.parallel([
       Animated.timing(backdrop, { toValue: 1, duration: 250, useNativeDriver: true }),
       Animated.spring(translateY, {
-        toValue: 0,
+        toValue: restOffset,
         damping: 20,
         stiffness: 220,
         mass: 0.85,
@@ -163,28 +180,71 @@ export function BottomSheet({
     else close();
     // open/close are stable enough for this mount cycle
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, rendered]);
+  }, [visible, rendered, restOffset]);
 
-  const pan = useRef(
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  const springBack = () => {
+    Animated.spring(translateY, {
+      toValue: 0,
+      damping: 20,
+      stiffness: 220,
+      mass: 0.85,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const grantDrag = () => {
+    translateY.stopAnimation((value) => {
+      translateY.setOffset(value);
+      translateY.setValue(0);
+    });
+  };
+
+  const moveDrag = (_: unknown, gesture: { dy: number }) => {
+    translateY.setValue(Math.max(0, gesture.dy));
+  };
+
+  const releaseDrag = (_: unknown, gesture: { dy: number; vy: number }) => {
+    translateY.flattenOffset();
+    if (gesture.dy > DISMISS_DY || gesture.vy > DISMISS_VY) onCloseRef.current();
+    else springBack();
+  };
+
+  const endDrag = () => {
+    translateY.flattenOffset();
+    springBack();
+  };
+
+  const drag = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponder: (_, gesture) => gesture.dy > 8 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
-      onPanResponderMove: (_, gesture) => {
-        if (gesture.dy > 0) translateY.setValue(gesture.dy);
-      },
-      onPanResponderRelease: (_, gesture) => {
-        if (gesture.dy > 90 || gesture.vy > 0.85) onClose();
-        else {
-          Animated.spring(translateY, {
-            toValue: 0,
-            damping: 20,
-            stiffness: 220,
-            mass: 0.85,
-            useNativeDriver: true,
-          }).start();
-        }
-      },
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponder: (_, gesture) => gesture.dy > 6 && gesture.dy > Math.abs(gesture.dx),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: grantDrag,
+      onPanResponderMove: moveDrag,
+      onPanResponderRelease: releaseDrag,
+      onPanResponderTerminate: endDrag,
     })
   ).current;
+
+  const grab = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, gesture) => gesture.dy > 2,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: grantDrag,
+      onPanResponderMove: moveDrag,
+      onPanResponderRelease: releaseDrag,
+      onPanResponderTerminate: endDrag,
+    })
+  ).current;
+
+  const sheetDrag = useRef<SheetDragHandlers>({
+    grab: grab.panHandlers,
+    header: drag.panHandlers,
+  }).current;
 
   if (!rendered) return null;
 
@@ -196,8 +256,8 @@ export function BottomSheet({
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#15131F', opacity }]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Dismiss" />
         </Animated.View>
-        <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]} {...pan.panHandlers}>
-          {children}
+        <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]}>
+          <SheetDragContext.Provider value={sheetDrag}>{children}</SheetDragContext.Provider>
         </Animated.View>
       </View>
     </Modal>

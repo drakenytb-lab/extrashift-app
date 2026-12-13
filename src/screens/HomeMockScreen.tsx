@@ -229,6 +229,7 @@ export const HomeMockScreen: React.FC<{
   const { state, refreshRemote, updateProfile, setFilters, ensureShift, joinShiftNow } = useApp();
   const [tab, setTab] = useState<BoardTab>(getShot()?.tab ?? 'live');
   const shotDetailOpened = React.useRef(false);
+  const listRef = React.useRef<{ scrollTo: (options: { y: number; animated?: boolean }) => void } | null>(null);
   const [sheet, setSheet] = useState<LiveCardInput | null>(null);
   const [clock, setClock] = useState(() => Date.now());
   const [city, setCity] = useState(state.profile.city || 'Tilburg');
@@ -343,6 +344,13 @@ export const HomeMockScreen: React.FC<{
       const shot = getShot();
       if (!shot) return;
       setTab(shot.tab);
+      if (shot.screen === 'scrolled') {
+        setTimeout(() => listRef.current?.scrollTo({ y: 520, animated: false }), 400);
+      }
+      if (shot.screen === 'pay' || shot.screen === 'drag') {
+        const card = demoLiveCards(amsterdamClock().minutes)[0];
+        if (card) setSheet(card);
+      }
       if (shot.screen !== 'detail' || shotDetailOpened.current) return;
       const card = demoLiveCards(amsterdamClock().minutes).find((item) => item.id === 'demo-postnl');
       if (!card) return;
@@ -392,26 +400,6 @@ export const HomeMockScreen: React.FC<{
       <AppBackground />
 
       <View style={[styles.header, { paddingTop: topInset }]}>
-        <View style={styles.toggle}>
-          <Pressable style={[styles.seg, tab === 'live' && styles.segOn]} onPress={() => setTab('live')}>
-            <View style={styles.segLabel}>
-              <View style={iconSlotStyle(14)}><View style={styles.segDot} /></View>
-              <Tx style={[tab === 'live' ? styles.segOnText : styles.segText, poppinsTextStyle(14)]}>LIVE</Tx>
-            </View>
-          </Pressable>
-          <Pressable style={[styles.seg, tab === 'asap' && styles.segOn]} onPress={() => setTab('asap')}>
-            <View style={styles.segLabel}>
-              <View style={iconSlotStyle(14)}><AmberBolt fontSize={14} /></View>
-              <Tx style={[tab === 'asap' ? styles.segOnText : styles.segText, poppinsTextStyle(14)]}>ASAP</Tx>
-            </View>
-          </Pressable>
-          <Pressable style={[styles.seg, tab === 'full' && styles.segOn]} onPress={() => setTab('full')}>
-            <View style={styles.segLabel}>
-              <View style={iconSlotStyle(14)}><BuildingMark fontSize={14} /></View>
-              <Tx style={[tab === 'full' ? styles.segOnText : styles.segText, poppinsTextStyle(14)]}>Full-Time</Tx>
-            </View>
-          </Pressable>
-        </View>
         <View style={styles.logoLine}>
           <View style={styles.logoRow}>
             <Image source={ES_LOGO} style={styles.logoImg} resizeMode="contain" />
@@ -471,6 +459,26 @@ export const HomeMockScreen: React.FC<{
             </Pressable>
           </View>
         </View>
+        <View style={styles.toggle}>
+          <Pressable style={[styles.seg, tab === 'live' && styles.segOn]} onPress={() => setTab('live')}>
+            <View style={styles.segLabel}>
+              <View style={iconSlotStyle(14)}><View style={styles.segDot} /></View>
+              <Tx style={[tab === 'live' ? styles.segOnText : styles.segText, poppinsTextStyle(14)]}>LIVE</Tx>
+            </View>
+          </Pressable>
+          <Pressable style={[styles.seg, tab === 'asap' && styles.segOn]} onPress={() => setTab('asap')}>
+            <View style={styles.segLabel}>
+              <View style={iconSlotStyle(14)}><AmberBolt fontSize={14} /></View>
+              <Tx style={[tab === 'asap' ? styles.segOnText : styles.segText, poppinsTextStyle(14)]}>ASAP</Tx>
+            </View>
+          </Pressable>
+          <Pressable style={[styles.seg, tab === 'full' && styles.segOn]} onPress={() => setTab('full')}>
+            <View style={styles.segLabel}>
+              <View style={iconSlotStyle(14)}><BuildingMark fontSize={14} /></View>
+              <Tx style={[tab === 'full' ? styles.segOnText : styles.segText, poppinsTextStyle(14)]}>Full-Time</Tx>
+            </View>
+          </Pressable>
+        </View>
         <View style={styles.liveRow}>
           <View style={styles.liveTitleRow}>
             <Tx style={styles.liveTitle}>{heading}</Tx>
@@ -493,6 +501,9 @@ export const HomeMockScreen: React.FC<{
       </View>
 
       <ScrollView
+        ref={(node) => {
+          listRef.current = node as { scrollTo: (options: { y: number; animated?: boolean }) => void } | null;
+        }}
         style={styles.list}
         showsVerticalScrollIndicator={false}
         bounces={false}
@@ -1094,18 +1105,18 @@ const styles = StyleSheet.create({
     zIndex: 5,
     paddingHorizontal: 20,
     paddingBottom: 10,
-    backgroundColor: 'transparent',
+    backgroundColor: '#fff',
   },
   list: { flex: 1 },
   logoLine: {
-    marginTop: 12,
+    marginTop: 4,
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: 12,
   },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', flexShrink: 0, gap: 10 },
   logoRow: {
     flex: 1,
     minWidth: 0,
@@ -1120,6 +1131,7 @@ const styles = StyleSheet.create({
   bell: {
     width: 44,
     height: 44,
+    flexShrink: 0,
     borderRadius: 22,
     backgroundColor: '#fff',
     alignItems: 'center',
@@ -1142,7 +1154,7 @@ const styles = StyleSheet.create({
     borderColor: '#fff',
   },
   toggle: {
-    marginTop: 8,
+    marginTop: 12,
     height: 46,
     borderRadius: 23,
     backgroundColor: '#fff',

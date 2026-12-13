@@ -1,8 +1,10 @@
 export type ShotTab = 'live' | 'asap' | 'full';
 
+export type ShotScreen = 'home' | 'detail' | 'scrolled' | 'pay' | 'drag';
+
 export type IosShot = {
   tab: ShotTab;
-  screen: 'home' | 'detail';
+  screen: ShotScreen;
   clock: Date | null;
 };
 
@@ -13,6 +15,11 @@ const listeners = new Set<Listener>();
 
 function isTab(value: string | null): value is ShotTab {
   return value === 'live' || value === 'asap' || value === 'full';
+}
+
+function screenOf(value: string | null): ShotScreen {
+  if (value === 'detail' || value === 'scrolled' || value === 'pay' || value === 'drag') return value;
+  return 'home';
 }
 
 export function parseShotUrl(url: string): IosShot | null {
@@ -28,7 +35,7 @@ export function parseShotUrl(url: string): IosShot | null {
   const clock = clockRaw ? new Date(clockRaw) : null;
   return {
     tab: isTab(tab) ? tab : 'live',
-    screen: params.get('screen') === 'detail' ? 'detail' : 'home',
+    screen: screenOf(params.get('screen')),
     clock: clock && !Number.isNaN(clock.getTime()) ? clock : null,
   };
 }
