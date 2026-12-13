@@ -46,6 +46,7 @@ export const ProfileScreen: React.FC = () => {
   const [langModalOpen, setLangModalOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [versionTaps, setVersionTaps] = useState(0);
 
   const [fullName, setFullName] = useState(state.profile.fullName);
   const [city, setCity] = useState(state.profile.city);
@@ -498,14 +499,18 @@ export const ProfileScreen: React.FC = () => {
           onPress={logout}
         />
 
-        <PrimaryButton
-          label={t.profile.resetDemo}
-          variant="danger"
-          icon="refresh-outline"
-          onPress={handleResetDemo}
-        />
+        {versionTaps >= 7 ? (
+          <PrimaryButton
+            label={t.profile.resetDemo}
+            variant="danger"
+            icon="refresh-outline"
+            onPress={handleResetDemo}
+          />
+        ) : null}
 
-        <Text style={styles.versionNote}>{t.profile.versionNote}</Text>
+        <Pressable onPress={() => setVersionTaps((count) => count + 1)}>
+          <Text style={styles.versionNote}>{versionTaps >= 7 ? t.profile.versionNote : 'Version 1.0.0'}</Text>
+        </Pressable>
       </ScrollView>
 
       <LanguagePickerModal

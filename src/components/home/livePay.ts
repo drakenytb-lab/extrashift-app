@@ -154,6 +154,14 @@ export function paidHoursBetween(startMin: number, endMin: number, breakMin: num
   return Math.min(12, Math.max(0, span - unpaid) / 60);
 }
 
+/** Arrive before the shift starts, by the travel time, on a quarter hour. Never at or after the start. */
+export function plannedArrival(startMin: number, travelMin: number): number {
+  const travel = Math.max(1, Math.round(travelMin));
+  let snapped = Math.floor((startMin - travel) / 15) * 15;
+  if (snapped >= startMin) snapped = startMin - 15;
+  return snapped;
+}
+
 /**
  * Paid window starts at the earliest arrival, rounded UP to the next 15 minutes,
  * and runs until the shift end. The company break is unpaid.
@@ -195,7 +203,7 @@ export function computeLivePay(input: LiveCardInput, nowMinutes: number, nowSeco
     hours,
     paidStartMin: paidStart,
     endMin: end,
-    arriveMin: paidStart,
+    arriveMin: plannedArrival(parseHM(input.teamStart), travel),
     remainMin,
     remainSec,
     mode: best.mode,
@@ -256,7 +264,7 @@ export function computeScheduledPay(input: LiveCardInput, nowMinutes: number, no
     hours,
     paidStartMin: start,
     endMin: end,
-    arriveMin: start,
+    arriveMin: plannedArrival(start, Math.min(input.walkMin, input.bikeMin, input.carMin)),
     progress: 0,
   };
 }

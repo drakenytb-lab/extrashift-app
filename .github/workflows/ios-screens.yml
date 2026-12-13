@@ -2,6 +2,9 @@ name: iOS Simulator screenshots
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - cursor/home-v30-5a87
 
 jobs:
   ios-screens:
@@ -151,15 +154,15 @@ jobs:
             }
             local clock="clock=2026-12-12T18:00:00%2B01:00"
             shoot home "tab=live&screen=home&$clock"
-            shoot mcd "tab=live&screen=mcd&$clock"
-            shoot pay "tab=live&screen=pay&$clock"
-            shoot filters "tab=live&screen=filters&$clock"
-            shoot location "tab=live&screen=location&$clock"
-            shoot notes "tab=live&screen=notes&$clock"
-            shoot note "tab=live&screen=note&$clock"
-            shoot detail "tab=live&screen=detail&$clock"
-            shoot travel "tab=live&screen=travel&$clock"
-            shoot profile "tab=live&screen=profile&$clock"
+            if [ "$label" = "iphone16" ]; then
+              shoot mcd "tab=live&screen=mcd&$clock"
+              shoot filters "tab=live&screen=filters&$clock"
+              shoot messages "tab=live&screen=messages&$clock"
+              shoot detail "tab=live&screen=detail&$clock"
+              shoot money "tab=live&screen=money&$clock"
+              shoot profile "tab=live&screen=profile&$clock"
+              shoot empty "tab=live&screen=empty&$clock"
+            fi
             xcrun simctl shutdown "$UDID" || true
           }
           capture_device iphone16 "iPhone 16" "iPhone 17"

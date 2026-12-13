@@ -18,7 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { AppBackground, BackButton, BottomSheet } from '../components/home/ScreenChrome';
 import { FrostedGlass } from '../components/home/FrostedGlass';
 import { getShot, subscribeShot } from '../shot/iosShot';
-import { iconSlotStyle, iosPoppinsTranslateY, poppinsLineHeight, poppinsTextStyle } from '../components/home/poppinsAlign';
+import { iconSlotStyle, poppinsLineHeight, poppinsTextStyle } from '../components/home/poppinsAlign';
 import { AmberBolt, BuildingMark } from '../components/home/tabMarks';
 import { TravelMark } from '../components/home/ShiftExperience';
 import MaskedViewBase from '@react-native-masked-view/masked-view';
@@ -175,18 +175,15 @@ function pinTextShift(fontSize: number, lineHeight: number): number {
   return Number((lineHeight / 2 - capCenterFromTop).toFixed(1));
 }
 
-function PlaceLine({ text }: { text: string }) {
+function PlaceLine({ company, city, distance }: { company: string; city: string; distance: string }) {
+  const nudge = Platform.OS === 'ios' ? { transform: [{ translateY: 2 }] } : null;
   return (
     <View style={styles.placeText}>
-      <Tx
-        pointerEvents="none"
-        numberOfLines={1}
-        style={[
-          styles.placeLine,
-          Platform.OS === 'ios' ? { transform: [{ translateY: iosPoppinsTranslateY(12.5) }] } : null,
-        ]}
-      >
-        {text}
+      <Tx pointerEvents="none" numberOfLines={1} style={[styles.placeLine, styles.placeName, nudge]}>
+        {company} · {city}
+      </Tx>
+      <Tx pointerEvents="none" style={[styles.placeLine, styles.placeKm, nudge]}>
+        {` · ${distance}`}
       </Tx>
     </View>
   );
@@ -360,7 +357,10 @@ export const HomeMockScreen: React.FC<{
       if (shot.screen === 'scrolled' || shot.screen === 'mcd') {
         setTimeout(() => listRef.current?.scrollTo({ y: shot.screen === 'mcd' ? 340 : 520, animated: false }), 500);
       }
+      if (shot.screen === 'empty') setMinRate(999);
       if (shot.screen === 'filters') setFilterOpen(true);
+      if (shot.screen === 'messages') navigation.navigate('Messages');
+      if (shot.screen === 'money') navigation.navigate('MainTabs', { screen: 'Money' });
       if (shot.screen === 'location') setLocOpen(true);
       if (shot.screen === 'notes') navigation.navigate('Notifications');
       if (shot.screen === 'note') navigation.navigate('NotificationDetail', { noticeId: 'n-live' });
@@ -552,6 +552,14 @@ export const HomeMockScreen: React.FC<{
         </Svg>
       </Pressable>
 
+      {tab === 'live' && liveCards.filter((card) => passesHomeCard(card, { origin, radius, minRate, categories, travelMode })).length === 0 ? (
+        <EmptyBoard
+          title="No live shifts right now"
+          body="New shifts appear here the moment a company posts them. Turn on notifications or widen your distance."
+          onWiden={() => setRadius(25)}
+          onAlerts={() => setUnread(true)}
+        />
+      ) : null}
       {tab === 'live' && liveCards.filter((card) => passesHomeCard(card, { origin, radius, minRate, categories, travelMode })).map((card) => (
         <LiveCardView
           key={card.id}
@@ -564,7 +572,14 @@ export const HomeMockScreen: React.FC<{
           onJump={() => startJoin(card)}
         />
       ))}
-      {tab === 'asap' && asapCards.length === 0 ? <EmptyBoard onWiden={() => setRadius(100)} /> : null}
+      {tab === 'asap' && asapCards.length === 0 ? (
+        <EmptyBoard
+          title="No shifts starting soon"
+          body="ASAP shifts show up here as soon as a company needs someone today or tomorrow. Widen your distance or turn on alerts."
+          onWiden={() => setRadius(25)}
+          onAlerts={() => setUnread(true)}
+        />
+      ) : null}
       {tab === 'asap' && asapCards.map((card) => (
         <LiveCardView
           key={card.id}
@@ -578,7 +593,14 @@ export const HomeMockScreen: React.FC<{
           onJump={() => startJoin(card)}
         />
       ))}
-      {tab === 'full' && fullJobs.length === 0 ? <EmptyBoard onWiden={() => setRadius(100)} /> : null}
+      {tab === 'full' && fullJobs.length === 0 ? (
+        <EmptyBoard
+          title="No full-time jobs right now"
+          body="Full-time roles appear here when a company is hiring. Widen your distance or turn on alerts."
+          onWiden={() => setRadius(50)}
+          onAlerts={() => setUnread(true)}
+        />
+      ) : null}
       {tab === 'full' && fullJobs.map((job) => (
         <FullTimeCard
           key={job.id}
@@ -624,8 +646,10 @@ export const HomeMockScreen: React.FC<{
           setSort('recommended');
         }}
         footer={
-          <Pressable onPress={() => setFilterOpen(false)} style={styles.sheetSave}>
-            <Tx style={styles.sheetSaveText}>Show shifts ({headingCount})</Tx>
+          <Pressable onPress={() => setFilterOpen(false)}>
+            <LinearGradient colors={['#7C3AED', '#A78BFA']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.sheetSave}>
+              <Tx style={styles.sheetSaveText}>Show shifts ({headingCount})</Tx>
+            </LinearGradient>
           </Pressable>
         }
       >
@@ -839,7 +863,7 @@ const LiveCardView: React.FC<{
               <>Starts at <Tx style={styles.arriveTime}>{formatHM(parseHM(card.teamStart))}</Tx></>
             ) : (
               <>
-                Arrive at <Tx style={styles.arriveTime}>{formatHM(pay.paidStartMin)}</Tx>
+                Arrive at <Tx style={styles.arriveTime}>{formatHM(pay.arriveMin)}</Tx>
                 {` · ${formatDuration(travelMins)}`}
               </>
             )}
@@ -854,7 +878,7 @@ const LiveCardView: React.FC<{
               <Circle cx="12" cy="8.8" r="2.3" fill="#7C3AED" />
             </Svg>
           </View>
-          <PlaceLine text={`${card.company} · ${card.city} · ${distanceLabel(card.distanceKm)}`} />
+          <PlaceLine company={card.company} city={card.city} distance={distanceLabel(card.distanceKm)} />
         </View>
         <Pressable onPress={onJump} hitSlop={8} style={styles.jump} accessibilityRole="button">
           <Tx style={[styles.jumpText, poppinsTextStyle(13)]}>Jump in</Tx>
@@ -901,7 +925,7 @@ function FullTimeCard({
                 <Circle cx="12" cy="8.8" r="2.3" fill="#7C3AED" />
               </Svg>
             </View>
-            <PlaceLine text={`${job.company} · ${job.city} · ${distanceLabel(job.distanceKm)}`} />
+            <PlaceLine company={job.company} city={job.city} distance={distanceLabel(job.distanceKm)} />
           </View>
           <Pressable onPress={onOpen} hitSlop={8} style={styles.jump} accessibilityRole="button">
             <Tx style={[styles.jumpText, poppinsTextStyle(13)]}>Apply</Tx>
@@ -957,13 +981,29 @@ function ChoiceSheet({
   );
 }
 
-function EmptyBoard({ onWiden }: { onWiden: () => void }) {
+function EmptyBoard({
+  title,
+  body,
+  onWiden,
+  onAlerts,
+}: {
+  title: string;
+  body: string;
+  onWiden: () => void;
+  onAlerts: () => void;
+}) {
   return (
     <View style={styles.empty}>
-      <Tx style={styles.emptyTitle}>No shifts in this list</Tx>
-      <Tx style={styles.emptyBody}>Try another city or a wider distance.</Tx>
+      <View style={styles.emptyIcon}>
+        <Ionicons name="calendar-outline" size={28} color="#7C3AED" />
+      </View>
+      <Tx style={styles.emptyTitle}>{title}</Tx>
+      <Tx style={styles.emptyBody}>{body}</Tx>
       <Pressable onPress={onWiden} style={styles.emptyBtn}>
-        <Tx style={styles.emptyBtnText}>Show 100 km</Tx>
+        <Tx style={styles.emptyBtnText}>Widen distance</Tx>
+      </Pressable>
+      <Pressable onPress={onAlerts} style={styles.emptyBtnGhost}>
+        <Tx style={styles.emptyBtnGhostText}>Turn on alerts</Tx>
       </Pressable>
     </View>
   );
@@ -1215,7 +1255,7 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
     textAlignVertical: 'center',
     color: '#5B21B6',
-    transform: [{ translateY: Platform.OS === 'ios' ? pinTextShift(12.5, PIN_ICON) : 0 }],
+    transform: [{ translateY: Platform.OS === 'ios' ? 1 : 0 }],
   },
   inlineIcon: { width: 14, height: 14, alignItems: 'center', justifyContent: 'center' },
   filterBtn: {
@@ -1478,7 +1518,7 @@ const styles = StyleSheet.create({
     textShadowRadius: 3,
   },
   cardFoot: { marginTop: 8, paddingHorizontal: 16, paddingBottom: 16 },
-  arriveWrap: { alignItems: 'flex-end' },
+  arriveWrap: { alignItems: 'flex-start' },
   travelSlot: { width: 18, height: 16, alignItems: 'center', justifyContent: 'center' },
   pinSlot: { width: 16, height: 16, alignItems: 'center', justifyContent: 'center' },
   arrive: {
@@ -1539,7 +1579,6 @@ const styles = StyleSheet.create({
     flexGrow: 0,
     flexShrink: 1,
     minWidth: 0,
-    maxWidth: '72%',
     height: 32,
     borderRadius: 16,
     borderWidth: 1,
@@ -1551,7 +1590,9 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 14,
   },
-  placeText: { flexGrow: 0, flexShrink: 1, minWidth: 0 },
+  placeText: { flexGrow: 1, flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center' },
+  placeName: { flexShrink: 1 },
+  placeKm: { flexShrink: 0 },
   placeLine: {
     color: '#fff',
     fontFamily: 'Poppins_700Bold',
@@ -1730,8 +1771,11 @@ const styles = StyleSheet.create({
   empty: { marginHorizontal: 20, marginTop: 24, padding: 18, borderRadius: 18, backgroundColor: '#fff' },
   emptyTitle: { fontFamily: 'Poppins_700Bold', fontSize: 16, color: '#15131F' },
   emptyBody: { fontFamily: 'Poppins_400Regular', fontSize: 13, color: '#8A8799', marginTop: 4 },
+  emptyIcon: { width: 52, height: 52, borderRadius: 18, backgroundColor: '#F4F0FE', alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
   emptyBtn: { marginTop: 12, alignSelf: 'flex-start', backgroundColor: '#7A2CF5', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 },
   emptyBtnText: { color: '#fff', fontFamily: 'Poppins_700Bold', fontSize: 13 },
+  emptyBtnGhost: { marginTop: 8, alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 8 },
+  emptyBtnGhostText: { color: '#7C3AED', fontFamily: 'Poppins_700Bold', fontSize: 13 },
   choiceWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
   choice: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, backgroundColor: '#F4F0FE' },
   choiceOn: { backgroundColor: '#E9D8FF', borderWidth: 1, borderColor: '#7A2CF5' },

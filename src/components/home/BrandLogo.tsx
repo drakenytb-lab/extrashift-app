@@ -12,6 +12,7 @@ export type BrandKey =
   | 'tempo'
   | 'thuis'
   | 'dhl'
+  | 'starbucks'
   | 'other';
 
 export function brandKey(name: string): BrandKey {
@@ -23,6 +24,7 @@ export function brandKey(name: string): BrandKey {
   if (text.includes('tempo')) return 'tempo';
   if (text.includes('thuisbezorgd')) return 'thuis';
   if (text.includes('dhl')) return 'dhl';
+  if (text.includes('starbucks')) return 'starbucks';
   return 'other';
 }
 
@@ -46,6 +48,7 @@ export function BrandLogo({ name, size = 36, light = false }: { name: string; si
       {key === 'tempo' ? <TempoMark light={light} /> : null}
       {key === 'thuis' ? <ThuisMark light={light} /> : null}
       {key === 'dhl' ? <DhlMark light={light} /> : null}
+      {key === 'starbucks' ? <StarbucksMark light={light} /> : null}
       {key === 'other' ? <OtherMark name={name} light={light} /> : null}
     </Svg>
   );
@@ -57,6 +60,15 @@ export function BrandWatermark({ name }: { name: string }) {
     <View pointerEvents="none" style={styles.watermark}>
       <BrandLogo name={name} size={168} light />
     </View>
+  );
+}
+
+function StarbucksMark({ light }: { light?: boolean }) {
+  return (
+    <>
+      <Circle cx={32} cy={32} r={28} fill={light ? '#FFFFFF' : '#00704A'} />
+      <Circle cx={32} cy={32} r={10} fill="none" stroke={light ? '#00704A' : '#FFFFFF'} strokeWidth={3} />
+    </>
   );
 }
 
