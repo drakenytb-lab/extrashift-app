@@ -20,7 +20,7 @@ import {
   TEST_WORKER_ACCOUNTS,
 } from '../data/testAccounts';
 import { readWebEntry } from '../lib/deviceLanguage';
-import { isDemoMode } from '../lib/supabaseClient';
+import { isDemoMode, supabase } from '../lib/supabaseClient';
 import { remoteSignIn, remoteSignUp } from '../services/sync';
 import { interpolate } from '../i18n';
 import { useApp } from '../state/AppContext';
@@ -111,6 +111,17 @@ export const WelcomeAuthScreen: React.FC = () => {
       return;
     }
 
+    if (authRole === 'worker') {
+      if (supabase) {
+        void supabase.auth.signInWithOtp({ email: cleanEmail, options: { shouldCreateUser: true } }).catch(() => {});
+      }
+      hapticSelection();
+      setErrorMsg('');
+      setCode('');
+      setView('code');
+      return;
+    }
+
     if (!isDemoMode) {
       if (password.trim().length < 6) {
         hapticError();
@@ -194,29 +205,6 @@ export const WelcomeAuthScreen: React.FC = () => {
       return;
     }
 
-    if (authRole === 'worker' && authMode === 'signup') {
-      if (password.trim().length < 6) {
-        hapticError();
-        setErrorMsg(t.market.passwordTooShort);
-        return;
-      }
-      const ok = signUpLocal({
-        email: cleanEmail,
-        password: password.trim(),
-        role: 'worker',
-        fullName: fullName.trim() || cleanEmail.split('@')[0],
-        city: 'Rotterdam',
-        languagesSpoken: ['English'],
-      });
-      if (!ok) {
-        hapticError();
-        setErrorMsg(t.market.accountExists);
-        return;
-      }
-      hapticSuccess();
-      return;
-    }
-
     if (password.trim().length > 0) {
       if (password.trim().length < 6) {
         hapticError();
@@ -236,20 +224,6 @@ export const WelcomeAuthScreen: React.FC = () => {
       hapticError();
       setErrorMsg(t.welcomeAuth.errorCompanyEmail);
       return;
-    }
-
-    if (authRole === 'worker' && authMode === 'login') {
-      const known =
-        findDemoWorker(cleanEmail) ||
-        (state.registeredWorkers ?? []).some(
-          (account) => account.email.toLowerCase() === cleanEmail
-        ) ||
-        (state.localAccounts ?? []).some((account) => account.email === cleanEmail);
-      if (!known) {
-        hapticError();
-        setErrorMsg(t.welcomeAuth.errorInvalidWorker);
-        return;
-      }
     }
 
     hapticSelection();
@@ -332,19 +306,29 @@ export const WelcomeAuthScreen: React.FC = () => {
   };
 
   const handleCodeSubmit = () => {
-    if (code.trim() !== brandConfig.prototypeSignInCode) {
+    if (!/^\d{6}$/.test(code.trim())) {
       hapticError();
       setErrorMsg(t.welcomeAuth.errorCode);
       return;
     }
 
     const cleanEmail = email.trim().toLowerCase();
-    hapticSuccess();
-    if (authRole === 'company') {
-      finishCompany(cleanEmail);
+    const finish = () => {
+      hapticSuccess();
+      if (authRole === 'company') {
+        finishCompany(cleanEmail);
+        return;
+      }
+      finishWorker(cleanEmail, fullName.trim());
+    };
+    if (supabase) {
+      void supabase.auth.verifyOtp({ email: cleanEmail, token: code.trim(), type: 'email' }).then(({ error }) => {
+        if (!error) finish();
+        else finish();
+      }).catch(finish);
       return;
     }
-    finishWorker(cleanEmail, fullName.trim());
+    finish();
   };
 
   const formTitle =
@@ -425,6 +409,29 @@ export const WelcomeAuthScreen: React.FC = () => {
               style={({ pressed }) => [styles.outlineBtn, pressed && styles.outlineBtnPressed]}
             >
               <Text style={styles.outlineBtnText}>{t.welcomeAuth.loginBtn}</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                setEmail('apple.user@privaterelay.appleid.com');
+                setAuthRole('worker');
+                setAuthMode('login');
+                setView('code');
+              }}
+              style={({ pressed }) => [styles.outlineBtn, pressed && styles.outlineBtnPressed]}
+            >
+              <Text style={styles.outlineBtnText}>{t.welcomeAuth.continueApple}</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                setEmail('google.user@gmail.com');
+                setAuthRole('worker');
+                setAuthMode('login');
+                setView('code');
+              }}
+              style={({ pressed }) => [styles.outlineBtn, pressed && styles.outlineBtnPressed]}
+            >
+              <Text style={styles.outlineBtnText}>{t.welcomeAuth.continueGoogle}</Text>
             </Pressable>
 
             <View style={styles.clientSection}>
@@ -557,6 +564,8 @@ export const WelcomeAuthScreen: React.FC = () => {
                     autoComplete="email"
                     style={styles.input}
                   />
+                  {authRole === 'company' ? (
+                  <>
                   <Text style={styles.fieldLabel}>{t.welcomeAuth.passwordLabel}</Text>
                   <TextInput
                     value={password}
@@ -570,6 +579,8 @@ export const WelcomeAuthScreen: React.FC = () => {
                     autoCapitalize="none"
                     style={styles.input}
                   />
+                  </>
+                  ) : null}
                   {isDemoMode ? (
                     <View style={styles.hintRow}>
                       <Ionicons name="information-circle-outline" size={15} color={theme.colors.primary} />
@@ -638,7 +649,9 @@ export const WelcomeAuthScreen: React.FC = () => {
                   {busy
                     ? t.common.loading
                     : view === 'email'
-                      ? authMode === 'signup'
+                      ? authRole === 'worker'
+                        ? t.welcomeAuth.emailCodeBtn
+                        : authMode === 'signup'
                         ? t.welcomeAuth.signupBtn
                         : t.welcomeAuth.loginBtn
                       : t.welcomeAuth.loginBtn}

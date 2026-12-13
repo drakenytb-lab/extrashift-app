@@ -1,8 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   FlatList,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -18,6 +16,7 @@ import { useApp } from '../state/AppContext';
 import { BrandLogo } from '../components/home/BrandLogo';
 import type { RootStackParamList } from '../navigation/types';
 import { AppBackground, BackButton } from '../components/home/ScreenChrome';
+import { useKeyboardInset } from '../utils/useKeyboardInset';
 import { theme } from '../theme/tokens';
 
 export const ChatDetailScreen: React.FC = () => {
@@ -52,6 +51,7 @@ export const ChatDetailScreen: React.FC = () => {
           ? 'Starbucks'
           : thread.title;
   const openCompany = () => navigation.navigate('CompanyPublic', { companyName });
+  const keyboard = useKeyboardInset();
 
   const handleSend = () => {
     if (!draft.trim()) return;
@@ -80,10 +80,7 @@ export const ChatDetailScreen: React.FC = () => {
         </View>
       </SafeAreaView>
 
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <View style={[styles.flex, { marginBottom: keyboard }]}>
         <FlatList
           ref={listRef}
           data={thread.messages}
@@ -147,7 +144,7 @@ export const ChatDetailScreen: React.FC = () => {
             </Pressable>
           </View>
         </SafeAreaView>
-      </KeyboardAvoidingView>
+      </View>
     </View>
   );
 };

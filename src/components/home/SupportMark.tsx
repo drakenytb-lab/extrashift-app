@@ -1,5 +1,5 @@
 import React from 'react';
-import Svg, { Circle, Defs, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
 
 /** Brand-purple Extra Shift mark with a headset, used only for support. */
 export function SupportMark({ size = 46 }: { size?: number }) {
@@ -28,15 +28,18 @@ export function AiAssistantMark({ size = 46 }: { size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 64 64">
       <Defs>
-        <LinearGradient id="ai" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor="#7C3AED" />
-          <Stop offset="1" stopColor="#38BDF8" />
+        <LinearGradient id="aiFace" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor="#8B5CF6" />
+          <Stop offset="1" stopColor="#5B21B6" />
         </LinearGradient>
       </Defs>
-      <Circle cx={32} cy={32} r={32} fill="url(#ai)" />
-      <Path d="M32 14l2.2 8.2L42 24l-7.8 1.8L32 34l-2.2-8.2L22 24l7.8-1.8z" fill="#fff" />
-      <Path d="M46 36l1.2 4.2L51 41.4l-3.8.8L46 46.4l-1.2-4.2-3.8-.8 3.8-.8z" fill="#E0F2FE" />
-      <Circle cx={24} cy={42} r={3} fill="#fff" />
+      <Circle cx={32} cy={32} r={32} fill="url(#aiFace)" />
+      <Circle cx={32} cy={34} r={16} fill="#F5F3FF" />
+      <Circle cx={26} cy={32} r={2.2} fill="#5B21B6" />
+      <Circle cx={38} cy={32} r={2.2} fill="#5B21B6" />
+      <Path d="M26 39c2.2 2.4 9.8 2.4 12 0" stroke="#7C3AED" strokeWidth={2} fill="none" strokeLinecap="round" />
+      <Path d="M32 10l1.6 4.6L38 16.2 33.6 17.8 32 22.4 30.4 17.8 26 16.2l4.4-1.6z" fill="#FDE68A" />
+      <Path d="M46 18l1 2.8 2.8 1-2.8 1L46 25.6l-1-2.8-2.8-1 2.8-1z" fill="#fff" />
     </Svg>
   );
 }
@@ -45,15 +48,18 @@ export function LiveAgentMark({ size = 46 }: { size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 64 64">
       <Defs>
-        <LinearGradient id="agent" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor="#F59E0B" />
-          <Stop offset="1" stopColor="#F97316" />
+        <LinearGradient id="agentFace" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor="#7C3AED" />
+          <Stop offset="1" stopColor="#4C1D95" />
         </LinearGradient>
       </Defs>
-      <Circle cx={32} cy={32} r={32} fill="url(#agent)" />
-      <Circle cx={32} cy={26} r={7} fill="#fff" />
-      <Path d="M18 46c2.2-8 8-12 14-12s11.8 4 14 12" fill="#fff" />
-      <Path d="M16 30h6v8a3 3 0 0 1-3 3h-1a2 2 0 0 1-2-2zM48 30h-6v8a3 3 0 0 0 3 3h1a2 2 0 0 0 2-2z" fill="#7C2D12" />
+      <Circle cx={32} cy={32} r={32} fill="url(#agentFace)" />
+      <Circle cx={32} cy={26} r={8} fill="#F5F3FF" />
+      <Path d="M18 48c2.4-9 8.2-13 14-13s11.6 4 14 13" fill="#F5F3FF" />
+      <Path d="M16 28c2-8 8-12 16-12s14 4 16 12" stroke="#FDE68A" strokeWidth={2.4} fill="none" />
+      <Rect x={14} y={27} width={6} height={10} rx={3} fill="#FDE68A" />
+      <Rect x={44} y={27} width={6} height={10} rx={3} fill="#FDE68A" />
+      <Path d="M20 37v2a2 2 0 0 0 2 2h2" stroke="#FDE68A" strokeWidth={2} fill="none" strokeLinecap="round" />
     </Svg>
   );
 }

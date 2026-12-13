@@ -249,6 +249,7 @@ export interface WorkerProfile {
   travelMode?: 'walk' | 'bike' | 'car';
   availabilityNote?: string;
   notifyShifts?: boolean;
+  coverUri?: string;
   rating: number;
   reliabilityScore: number;
   completedShiftsCount: number;

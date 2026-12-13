@@ -137,14 +137,29 @@ export function formatPaidHours(hours: number): string {
 }
 
 /** Countdown that ticks every second. Under an hour the hours drop off. */
-export function endsInLabel(remainSec: number): string {
+export function endsInLabel(remainSec: number, language = 'en'): string {
   const rem = Math.max(0, Math.floor(remainSec));
   const h = Math.floor(rem / 3600);
   const m = Math.floor((rem % 3600) / 60);
   const s = rem % 60;
   const ss = String(s).padStart(2, '0');
-  if (h > 0) return `ends in ${h}h ${String(m).padStart(2, '0')}m ${ss}s`;
-  return `ends in ${m}m ${ss}s`;
+  const head = language === 'nl' ? 'eindigt over' : language === 'ro' ? 'se termină în' : language === 'hu' ? 'vége' : language === 'pl' ? 'koniec za' : 'ends in';
+  if (h > 0) return `${head} ${h}h ${String(m).padStart(2, '0')}m ${ss}s`;
+  return `${head} ${m}m ${ss}s`;
+}
+
+/** Full shift pay from the posted start to the end. The live bar still uses elapsed time. */
+export function fullShiftMoney(input: LiveCardInput): { rate: number; hours: number; gross: number; net: number; instant: number } {
+  let start = parseHM(input.teamStart);
+  let end = parseHM(input.end);
+  if (end <= start) end += 1440;
+  const hours = paidHoursBetween(start, end, input.breakMin);
+  const rate = Math.max(MIN_HOURLY_EUR, input.rate);
+  const gross = Math.round(rate * hours * 100) / 100;
+  const ratio = input.netRatio > 0 ? input.netRatio : 0.85;
+  const net = Math.round(gross * ratio);
+  const instant = Math.round(net * 0.9);
+  return { rate, hours, gross, net, instant };
 }
 
 /** Clock span minus the company break, never over 12 h. Break is unpaid. */
@@ -322,7 +337,7 @@ const DEMO_BASE: LiveCardInput[] = [
     city: 'Tilburg',
     via: 'Tempo-Team',
     distanceKm: 8.4,
-    rate: 15.5,
+    rate: 18.5,
     netRatio: 80 / 93.87,
     teamStart: '13:30',
     end: '22:30',
@@ -343,7 +358,7 @@ const DEMO_BASE: LiveCardInput[] = [
     address: "McDonald's Tilburg Centrum, Heuvelring 118, Tilburg",
     requirements: ['18+ Years', 'Food Hygiene / HACCP'],
     distanceKm: 3.2,
-    rate: 17.84,
+    rate: 16.75,
     netRatio: 110 / 129.34,
     teamStart: '12:00',
     end: '21:45',

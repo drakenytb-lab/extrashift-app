@@ -192,7 +192,7 @@ function buildInitialState(): AppState {
   return {
     language: 'en',
     languageSelected: true,
-    onboardingComplete: Boolean(shot),
+    onboardingComplete: Boolean(shot) && shot?.screen !== 'login',
     activeRole: 'worker',
     sessionEmail: '',
     localAccounts: [],
@@ -233,7 +233,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             sessionEmail: parsed.sessionEmail ?? '',
             localAccounts: Array.isArray(parsed.localAccounts) ? parsed.localAccounts : [],
             language: entry.portal === 'employer' ? entryLanguage : (parsed.language ?? prev.language),
-            ...(getShot() ? { onboardingComplete: true, activeRole: 'worker' as const, languageSelected: true } : {}),
+            ...(getShot() && getShot()?.screen !== 'login' ? { onboardingComplete: true, activeRole: 'worker' as const, languageSelected: true } : {}),
             // Refresh shifts list if empty while preserving user applications & settings
             shifts:
               Array.isArray(parsed.shifts) && parsed.shifts.length > 0
@@ -271,7 +271,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!url || !applyShotUrl(url)) return;
       setState((prev) => ({
         ...prev,
-        onboardingComplete: true,
+        onboardingComplete: getShot()?.screen === 'login' ? false : true,
         activeRole: 'worker',
         languageSelected: true,
       }));

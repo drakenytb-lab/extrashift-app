@@ -259,7 +259,7 @@ export const NotificationsScreen: React.FC = () => {
         <Pressable
           key={item.id}
           onPress={() => navigation.navigate('NotificationDetail', { noticeId: item.id })}
-          style={[styles.noticeCard, !item.read && styles.noticeUnread]}
+          style={[styles.noticeCard, !item.read && styles.noticeUnread, { marginBottom: 12 }]}
         >
           <BrandLogo name={noticeCompany(item.kind)} size={44} />
           <View style={{ flex: 1 }}>
@@ -594,6 +594,8 @@ export const HomeShiftScreen: React.FC = () => {
         <ShiftHero
           card={card}
           pay={live}
+          when={`${slot.dateLabel} · ${slot.start}–${slot.end}`}
+          spots={`${slot.spots} spots left`}
           onBack={() => navigation.goBack()}
           onInfo={() => navigation.navigate('PaySheet', { card })}
           onLogo={() => navigation.navigate('CompanyPublic', { companyName: card.company })}
@@ -1039,7 +1041,8 @@ const styles = StyleSheet.create({
   detailBody: {
     marginTop: -18,
     paddingHorizontal: 16,
-    paddingTop: 16,
+    paddingTop: 20,
+    gap: 8,
     backgroundColor: '#fff',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
@@ -1237,7 +1240,7 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
   },
-  noticeUnread: { borderColor: '#D8C7FF', backgroundColor: '#FCFAFF' },
+  noticeUnread: { borderColor: '#C4B5FD', backgroundColor: '#F6F1FF', borderLeftWidth: 4, borderLeftColor: '#7C3AED' },
   noticeIcon: { width: 40, height: 40, borderRadius: 14, backgroundColor: '#F4F0FE', alignItems: 'center', justifyContent: 'center' },
   noticePreview: { marginTop: 2, fontFamily: 'Poppins_400Regular', fontSize: 13, lineHeight: 18, color: '#6B6880' },
   noticeDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#7C3AED' },

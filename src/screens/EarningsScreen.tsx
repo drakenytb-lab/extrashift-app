@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  Modal,
+  Animated,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -21,10 +21,7 @@ import { PrimaryButton } from '../components/PrimaryButton';
 import { ShiftTimeline } from '../components/ShiftTimeline';
 import type { RootStackParamList } from '../navigation/types';
 import { AppBackground } from '../components/home/ScreenChrome';
-import { computeLivePay, demoLiveCards, formatHM } from '../components/home/livePay';
-import { useAmsterdamClock } from '../components/home/useLiveQuote';
 import { theme } from '../theme/tokens';
-import { showAlert } from '../utils/alerts';
 import { hapticSuccess } from '../utils/haptics';
 
 type HistoryFilter = 'all' | 'paid' | 'pending';
@@ -40,37 +37,13 @@ function InstantPayIcon() {
   );
 }
 
-function LiveShiftPay({ onOpen }: { onOpen: (shiftId: string) => void }) {
-  const clock = useAmsterdamClock();
-  const cards = useMemo(() => demoLiveCards(clock.minutes), [Math.floor(clock.minutes / 30)]);
-  return (
-    <View style={{ gap: 10 }}>
-      <Text style={styles.sectionTitle}>Live shifts</Text>
-      {cards.map((card) => {
-        const pay = computeLivePay(card, clock.minutes, clock.seconds);
-        return (
-          <Pressable key={card.id} onPress={() => onOpen(card.id)} style={styles.livePayCard}>
-            <BrandLogo name={card.company} size={36} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.livePayTitle} numberOfLines={1}>{card.title}</Text>
-              <Text style={styles.livePayMeta} numberOfLines={1}>Arrive at {formatHM(pay.arriveMin)} · {card.company}</Text>
-            </View>
-            <View style={{ alignItems: 'flex-end' }}>
-              <Text style={styles.livePayNet}>€{pay.net}</Text>
-              <Text style={styles.livePayInstant}>€{pay.instant} after</Text>
-            </View>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
 export const EarningsScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { state, t, requestDirectPay } = useApp();
   const [filter, setFilter] = useState<HistoryFilter>('all');
   const [directPayOpen, setDirectPayOpen] = useState(false);
+  const [sentAmount, setSentAmount] = useState<number | null>(null);
+  const sentScale = useRef(new Animated.Value(0.6)).current;
   const [showStats, setShowStats] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const scrollRef = useRef<{ scrollTo: (options: { y: number; animated?: boolean }) => void } | null>(null);
@@ -129,10 +102,9 @@ export const EarningsScreen: React.FC = () => {
     setDirectPayOpen(false);
     if (!payout) return;
     hapticSuccess();
-    showAlert(
-      t.earnings.payoutSuccessTitle,
-      `${t.earnings.payoutSuccessBody}\n\n${formatEuro(payout.netAmount)} → ${payout.ibanMasked}`
-    );
+    setSentAmount(payout.netAmount);
+    sentScale.setValue(0.6);
+    Animated.spring(sentScale, { toValue: 1, useNativeDriver: true, friction: 6 }).start();
   };
 
   return (
@@ -152,7 +124,7 @@ export const EarningsScreen: React.FC = () => {
       >
         {/* Inset 24px ExtraShift Brand Gradient Wallet Card */}
         <LinearGradient
-          colors={theme.gradients.brand}
+          colors={['#FFFFFF', '#F4F0FE']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.walletCard}
@@ -201,7 +173,7 @@ export const EarningsScreen: React.FC = () => {
               pressed && metrics.available > 0 && styles.dpWhiteBtnPressed,
             ]}
           >
-            <Ionicons name="arrow-forward-circle-outline" size={18} color={theme.colors.primary} />
+            <Ionicons name="arrow-forward-circle-outline" size={18} color="#FFFFFF" />
             <Text style={styles.dpWhiteBtnText}>{t.earnings.requestDirectPay}</Text>
           </Pressable>
 
@@ -209,9 +181,6 @@ export const EarningsScreen: React.FC = () => {
             <Text style={styles.noBalanceHint}>{t.earnings.noBalanceHint}</Text>
           )}
         </LinearGradient>
-
-        {/* DirectPay Payout Flow Strip */}
-        <LiveShiftPay onOpen={(shiftId) => navigation.navigate('HomeShift', { shiftId })} />
 
         <View
           style={{ gap: 16 }}
@@ -239,12 +208,9 @@ export const EarningsScreen: React.FC = () => {
               <View key={payout.id} style={styles.payoutCard}>
                 <InstantPayIcon />
                 <View style={styles.payoutInfo}>
-                  <Text style={styles.payoutTitle}>
-                    {t.earnings.directPayTag} → {payout.ibanMasked}
-                  </Text>
+                  <Text style={styles.payoutTitle}>{t.earnings.directPayTag}</Text>
                   <Text style={styles.payoutMeta}>
-                    {formatShortDate(payout.createdAt.slice(0, 10), state.language)} •{' '}
-                    {t.earnings.feeLabel}: {formatEuro(payout.feeAmount)}
+                    {formatShortDate(payout.createdAt.slice(0, 10), state.language)} • {t.earnings.destinationIban}
                   </Text>
                 </View>
                 <Text style={styles.payoutNet}>{formatEuro(payout.netAmount)}</Text>
@@ -373,20 +339,13 @@ export const EarningsScreen: React.FC = () => {
         </View>
       </ScrollView>
 
-      {/* DirectPay Modal */}
-      <Modal
-        visible={directPayOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setDirectPayOpen(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setDirectPayOpen(false)} />
+      {directPayOpen ? (
+        <View style={styles.sheetLayer}>
+          <Pressable style={styles.sheetDim} onPress={() => setDirectPayOpen(false)} />
           <View style={styles.modalSheet}>
             <View style={styles.handle} />
             <Text style={styles.modalTitle}>{t.earnings.directPayModalTitle}</Text>
             <Text style={styles.modalBody}>{t.earnings.directPayModalBody}</Text>
-
             <View style={styles.dpCard}>
               <View style={styles.dpRow}>
                 <Text style={styles.dpLabel}>{t.earnings.availableAmount}</Text>
@@ -402,12 +361,9 @@ export const EarningsScreen: React.FC = () => {
                 <Text style={styles.dpNetValue}>{formatEuro(netDirectPay)}</Text>
               </View>
             </View>
-
             <View style={styles.ibanBox}>
-              <Text style={styles.ibanLabel}>{t.earnings.destinationIban}</Text>
-              <Text style={styles.ibanValue}>{state.profile.iban || '—'}</Text>
+              <Text style={styles.ibanValue}>{t.earnings.destinationIban}</Text>
             </View>
-
             <View style={styles.modalFooter}>
               <PrimaryButton
                 label={t.common.cancel}
@@ -424,7 +380,22 @@ export const EarningsScreen: React.FC = () => {
             </View>
           </View>
         </View>
-      </Modal>
+      ) : null}
+
+      {sentAmount != null ? (
+        <View style={styles.successLayer}>
+          <View style={styles.successCard}>
+            <Animated.View style={[styles.successBadge, { transform: [{ scale: sentScale }] }]}>
+              <Ionicons name="checkmark" size={36} color="#fff" />
+            </Animated.View>
+            <Text style={styles.successTitle}>{t.earnings.payoutSuccessTitle}</Text>
+            <Text style={styles.successAmount}>{formatEuro(sentAmount)}</Text>
+            <Text style={styles.successBody}>{t.earnings.payoutSuccessBody}</Text>
+            <Text style={styles.successBank}>{t.earnings.destinationIban}</Text>
+            <PrimaryButton label={t.common.done || 'Done'} onPress={() => setSentAmount(null)} />
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 };
@@ -455,26 +426,32 @@ const styles = StyleSheet.create({
   walletCard: {
     borderRadius: 24,
     padding: 20,
+    borderWidth: 1,
+    borderColor: '#E7D9FF',
     ...theme.shadow.floating,
   },
   walletTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 16,
   },
   walletLabel: {
+    flex: 1,
     fontSize: 13,
+    lineHeight: 18,
     fontFamily: 'PlusJakartaSans_700Bold',
-    color: theme.colors.onDarkSubtle,
+    color: '#3A3748',
+    marginRight: 8,
   },
   instantPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: theme.colors.white,
+    backgroundColor: '#F4F0FE',
     borderRadius: theme.radius.pill,
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 5,
   },
   instantPillText: {
     fontSize: 11,
@@ -484,7 +461,7 @@ const styles = StyleSheet.create({
   walletAmount: {
     fontSize: 38,
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    color: theme.colors.white,
+    color: '#5B21B6',
     letterSpacing: -1.1,
     marginTop: 6,
     marginBottom: 16,
@@ -492,7 +469,7 @@ const styles = StyleSheet.create({
   statsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    backgroundColor: '#F4F0FE',
     borderRadius: 16,
     paddingVertical: 11,
     marginBottom: 16,
@@ -504,17 +481,17 @@ const styles = StyleSheet.create({
   statDivider: {
     width: 1,
     height: 28,
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    backgroundColor: '#E4D8FF',
   },
   statLabel: {
     fontSize: 10,
     fontFamily: 'PlusJakartaSans_700Bold',
-    color: theme.colors.onDarkSubtle,
+    color: '#6B6880',
   },
   statValue: {
     fontSize: 14,
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    color: theme.colors.white,
+    color: '#15131F',
     marginTop: 2,
   },
   dpWhiteBtn: {
@@ -524,7 +501,7 @@ const styles = StyleSheet.create({
     gap: 8,
     height: 48,
     borderRadius: 15,
-    backgroundColor: theme.colors.white,
+    backgroundColor: '#7C3AED',
   },
   dpWhiteBtnDisabled: {
     opacity: 0.5,
@@ -535,12 +512,12 @@ const styles = StyleSheet.create({
   dpWhiteBtnText: {
     fontSize: 15,
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    color: theme.colors.primaryDark,
+    color: '#FFFFFF',
   },
   noBalanceHint: {
     marginTop: 10,
     fontSize: 12,
-    color: theme.colors.onDarkSubtle,
+    color: '#6B6880',
     textAlign: 'center',
   },
   flowCard: {
@@ -752,6 +729,63 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: theme.colors.warning,
+  },
+  sheetLayer: {
+    ...StyleSheet.absoluteFill,
+    justifyContent: 'flex-end',
+    zIndex: 20,
+  },
+  sheetDim: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(21, 19, 31, 0.28)',
+  },
+  successLayer: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(21, 19, 31, 0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+    zIndex: 30,
+  },
+  successCard: {
+    width: '100%',
+    backgroundColor: '#fff',
+    borderRadius: 28,
+    padding: 24,
+    alignItems: 'center',
+    gap: 8,
+  },
+  successBadge: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: '#7C3AED',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+  },
+  successTitle: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 24,
+    color: '#15131F',
+  },
+  successAmount: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 36,
+    color: '#5B21B6',
+  },
+  successBody: {
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 15,
+    lineHeight: 21,
+    color: '#3A3748',
+    textAlign: 'center',
+  },
+  successBank: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 14,
+    color: '#7C3AED',
+    marginBottom: 8,
   },
   modalBackdrop: {
     flex: 1,

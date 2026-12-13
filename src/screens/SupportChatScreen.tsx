@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useKeyboardInset } from '../utils/useKeyboardInset';
+import { getShot } from '../shot/iosShot';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { AppBackground, BackButton, ScreenHeader } from '../components/home/ScreenChrome';
@@ -28,7 +30,8 @@ export const SupportChatScreen: React.FC = () => {
   const [draft, setDraft] = useState('');
   const [position, setPosition] = useState(0);
   const [busy, setBusy] = useState(false);
-  const language: SupportLang = route.params.language === 'nl' ? 'nl' : 'en';
+  const language: SupportLang = state.language === 'nl' ? 'nl' : 'en';
+  const keyboard = useKeyboardInset();
 
   const refresh = async (id: string) => {
     const list = await loadMyConversations(email);
@@ -41,7 +44,7 @@ export const SupportChatScreen: React.FC = () => {
   };
 
   useEffect(() => {
-    if (route.params.conversationId === 'new') return;
+    if (route.params.conversationId === 'new' || route.params.conversationId === 'shot') return;
     refresh(route.params.conversationId).catch(() => {});
     return subscribeSupport(() => {
       refresh(route.params.conversationId).catch(() => {});
@@ -79,6 +82,33 @@ export const SupportChatScreen: React.FC = () => {
       setBusy(false);
     }
   };
+
+  if (route.params.conversationId === 'shot') {
+    return (
+      <View style={styles.root}>
+        <AppBackground />
+        <ScreenHeader title={language === 'nl' ? 'AI-assistent' : 'AI Assistant'} onBack={() => navigation.goBack()} />
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.thread}>
+          <View style={[styles.bubble, styles.theirs]}>
+            <Text style={styles.bubbleText}>{language === 'nl' ? 'Waar kan ik je mee helpen?' : 'How can I help with your shift?'}</Text>
+          </View>
+        </ScrollView>
+        <View style={[styles.composer, { marginBottom: keyboard }]}>
+          <TextInput
+            value={draft}
+            onChangeText={setDraft}
+            placeholder={language === 'nl' ? 'Schrijf een bericht' : 'Write a message'}
+            placeholderTextColor="#8A8799"
+            style={styles.input}
+            autoFocus
+          />
+          <Pressable onPress={() => setDraft('')} style={styles.send}>
+            <Text style={styles.sendText}>{language === 'nl' ? 'Stuur' : 'Send'}</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
 
   if (route.params.conversationId === 'new') {
     return (
@@ -126,23 +156,24 @@ export const SupportChatScreen: React.FC = () => {
           <Text style={styles.queueText}>You are #{position} in the queue</Text>
         </View>
       ) : null}
-      <ScrollView contentContainerStyle={styles.thread}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.thread} keyboardShouldPersistTaps="handled">
         {conversation.messages.map((message) => (
           <View key={message.id} style={[styles.bubble, message.sender === 'user' ? styles.mine : styles.theirs]}>
             <Text style={[styles.bubbleText, message.sender === 'user' && styles.mineText]}>{message.body}</Text>
           </View>
         ))}
       </ScrollView>
-      <View style={styles.composer}>
+      <View style={[styles.composer, { marginBottom: keyboard }]}>
         <TextInput
           value={draft}
           onChangeText={setDraft}
           placeholder={language === 'nl' ? 'Schrijf een bericht' : 'Write a message'}
           placeholderTextColor="#8A8799"
           style={styles.input}
+          autoFocus={getShot()?.screen === 'chat'}
         />
         <Pressable onPress={send} style={styles.send}>
-          <Text style={styles.sendText}>Send</Text>
+          <Text style={styles.sendText}>{language === 'nl' ? 'Stuur' : 'Send'}</Text>
         </Pressable>
       </View>
     </View>

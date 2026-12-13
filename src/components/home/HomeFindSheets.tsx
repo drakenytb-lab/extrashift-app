@@ -197,7 +197,12 @@ export function FilterPanel({
 }) {
   const ceiling = Math.max(minRate + 0.5, maxRate);
   const [query, setQuery] = useState('');
-  const shown = JOB_CATEGORIES.filter((item) => item.label.toLowerCase().includes(query.trim().toLowerCase()));
+  const [showAll, setShowAll] = useState(false);
+  const popular = ['unskilled', 'logistics', 'hospitality', 'retail', 'cleaning', 'driving', 'kitchen', 'construction'];
+  const searching = query.trim().length > 0;
+  const shown = JOB_CATEGORIES.filter((item) => item.label.toLowerCase().includes(query.trim().toLowerCase()))
+    .filter((item) => searching || showAll || popular.includes(item.id) || categories.includes(item.id));
+  const hidden = JOB_CATEGORIES.length - JOB_CATEGORIES.filter((item) => popular.includes(item.id)).length;
   return (
     <View style={{ gap: 12, paddingBottom: 12 }}>
       <Section icon="cash-outline" title="Minimum rate">
@@ -232,6 +237,9 @@ export function FilterPanel({
           {shown.map((item) => (
             <Chip key={item.id} label={item.label} on={categories.includes(item.id)} onPress={() => onToggle(item.id)} />
           ))}
+          {!searching && !showAll ? (
+            <Chip label={`+${hidden}`} on={false} onPress={() => setShowAll(true)} />
+          ) : null}
         </View>
       </Section>
       <Section icon="swap-vertical-outline" title="Sort">

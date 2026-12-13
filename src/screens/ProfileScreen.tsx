@@ -79,8 +79,6 @@ export const ProfileScreen: React.FC = () => {
 
   const [langModalOpen, setLangModalOpen] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [panel, setPanel] = useState<ProfilePanel | null>(null);
-  const togglePanel = (key: ProfilePanel) => setPanel((current) => (current === key ? null : key));
   const [versionTaps, setVersionTaps] = useState(0);
 
   const [fullName, setFullName] = useState(state.profile.fullName);
@@ -195,7 +193,9 @@ export const ProfileScreen: React.FC = () => {
                 <Text style={styles.name} numberOfLines={1}>
                   {state.profile.fullName.trim() || state.profile.email}
                 </Text>
-                <Text style={styles.ratingInline}>{state.profile.rating.toFixed(1)} ★</Text>
+                <Text style={styles.ratingInline}>
+                  {state.profile.completedShiftsCount > 0 ? `${state.profile.rating.toFixed(1)} ★` : t.profile.noRating}
+                </Text>
               </View>
               <Text style={styles.cityLine}>
                 {state.profile.city ? `${state.profile.city} • ` : ''}
@@ -248,79 +248,34 @@ export const ProfileScreen: React.FC = () => {
               icon="person-outline"
               label="Personal details"
               value={state.profile.city || undefined}
-              onPress={() => togglePanel('personal')}
+              onPress={() => navigation.navigate('ProfilePage', { page: 'personal' })}
             />
             <SettingRow
               icon="language-outline"
               label={t.profile.languageSection}
               value={activeLang.nativeName}
-              onPress={() => setLangModalOpen(true)}
+              onPress={() => navigation.navigate('ProfilePage', { page: 'language' })}
+            />
+            <SettingRow
+              icon="image-outline"
+              label={t.profile.coverPhoto}
+              onPress={async () => {
+                const uri = await pickLibraryImage([16, 9], 0.8, t.profile.photoPermissionTitle, t.profile.photoPermissionBody);
+                if (uri) updateProfile({ coverUri: uri });
+              }}
+            />
+            <SettingRow
+              icon="eye-outline"
+              label={t.profile.previewCompany}
+              onPress={() => navigation.navigate('ProfilePage', { page: 'preview' })}
             />
             <SettingRow
               icon="briefcase-outline"
               label={t.profile.workModeSection}
               value={state.profile.workMode === 'direct' ? t.onboarding.directModeTitle : t.onboarding.flexModeTitle}
-              onPress={() => togglePanel('personal')}
+              onPress={() => navigation.navigate('ProfilePage', { page: 'work' })}
               last
             />
-            {panel === 'personal' ? (
-              <View style={styles.panel}>
-                <View style={styles.cardHeaderRow}>
-                  <Text style={styles.cardTitleNoMargin}>{t.profile.personalSection}</Text>
-                  {!editing ? (
-                    <Pressable onPress={startEditing}>
-                      <Text style={styles.editLink}>{t.profile.editProfile}</Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-                {editing ? (
-                  <View style={styles.editForm}>
-                    <Text style={styles.fieldLabel}>{t.profile.name}</Text>
-                    <TextInput value={fullName} onChangeText={setFullName} style={styles.input} />
-                    <Text style={styles.fieldLabel}>{t.profile.city}</Text>
-                    <TextInput value={city} onChangeText={setCity} style={styles.input} />
-                    <Text style={styles.fieldLabel}>{t.profile.phone}</Text>
-                    <TextInput value={phone} onChangeText={setPhone} style={styles.input} />
-                    <Text style={styles.fieldLabel}>{t.profile.email}</Text>
-                    <TextInput value={email} onChangeText={setEmail} style={styles.input} />
-                    <View style={styles.editActions}>
-                      <PrimaryButton label={t.common.cancel} variant="outline" compact onPress={() => setEditing(false)} style={styles.flex1} />
-                      <PrimaryButton label={t.profile.saveChanges} compact onPress={handleSave} style={styles.flex2} />
-                    </View>
-                  </View>
-                ) : (
-                  <View style={styles.infoGrid}>
-                    {[
-                      { label: t.profile.phone, value: state.profile.phone || '—' },
-                      { label: t.profile.email, value: state.profile.email || '—' },
-                    ].map((row) => (
-                      <View key={row.label} style={styles.infoRow}>
-                        <Text style={styles.infoLabel}>{row.label}</Text>
-                        <Text style={styles.infoValue}>{row.value}</Text>
-                      </View>
-                    ))}
-                  </View>
-                )}
-                <View style={[styles.modeRow, { marginTop: 12 }]}>
-                  <Pressable
-                    onPress={() => updateProfile({ workMode: 'flex' })}
-                    style={[styles.modeBtn, state.profile.workMode === 'flex' && styles.modeBtnActive]}
-                  >
-                    <Text style={[styles.modeText, state.profile.workMode === 'flex' && styles.modeTextActive]}>
-                      {t.onboarding.flexModeTitle}
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => updateProfile({ workMode: 'direct' })}
-                    style={[styles.modeBtn, state.profile.workMode === 'direct' && styles.modeBtnActive]}
-                  >
-                    <Text style={[styles.modeText, state.profile.workMode === 'direct' && styles.modeTextActive]}>
-                      {t.onboarding.directModeTitle}
-                    </Text>
-                  </Pressable>
-                </View>
-              </View>
-            ) : null}
           </View>
         </View>
 
@@ -331,75 +286,20 @@ export const ProfileScreen: React.FC = () => {
               icon="shield-checkmark-outline"
               label="Identity"
               value={state.profile.idVerified ? 'Verified' : 'Needed'}
-              onPress={() => togglePanel('documents')}
+              onPress={() => navigation.navigate('ProfilePage', { page: 'identity' })}
             />
             <SettingRow
               icon="ribbon-outline"
               label={t.profile.certificatesSection}
               value={String(state.profile.certificates.length)}
-              onPress={() => togglePanel('documents')}
+              onPress={() => navigation.navigate('ProfilePage', { page: 'certificates' })}
             />
             <SettingRow
               icon="document-text-outline"
               label="ID, BSN, contract"
-              onPress={() => navigation.navigate('JoinOnboarding', {})}
+              onPress={() => navigation.navigate('ProfilePage', { page: 'documents' })}
               last
             />
-            {panel === 'documents' ? (
-              <View style={styles.panel}>
-                <View style={styles.verifyRow}>
-                  <Ionicons
-                    name={state.profile.idVerified ? 'shield-checkmark' : 'shield-outline'}
-                    size={20}
-                    color={state.profile.idVerified ? theme.colors.success : theme.colors.primary}
-                  />
-                  <Text style={styles.verifyText}>
-                    {state.profile.idVerified
-                      ? interpolate(t.profile.idVerifiedLabel, { last4: docLast4 })
-                      : t.profile.idPendingLabel}
-                  </Text>
-                </View>
-                {!workerCanApply(state.profile) ? (
-                  <Text style={styles.incompleteSub}>{t.profile.incompleteBody}</Text>
-                ) : null}
-                <Text style={[styles.fieldLabel, { marginTop: 14 }]}>{t.market.languagesSpoken}</Text>
-                <View style={styles.certsWrap}>
-                  {['Dutch', 'English', 'Romanian', 'Hungarian', 'Polish', 'Arabic', 'Turkish', 'Spanish'].map((language) => {
-                    const active = (state.profile.languagesSpoken ?? []).includes(language);
-                    return (
-                      <Pressable
-                        key={language}
-                        onPress={() => toggleSpokenLanguage(language)}
-                        style={[styles.certChip, active && styles.certChipActive]}
-                      >
-                        <Text style={[styles.certText, active && styles.certTextActive]}>{language}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                <Text style={[styles.fieldLabel, { marginTop: 14 }]}>{t.profile.certificatesSection}</Text>
-                <Text style={styles.certHint}>{t.profile.certificatesHint}</Text>
-                <View style={styles.certsWrap}>
-                  {AVAILABLE_CERTIFICATES.map((cert) => {
-                    const active = state.profile.certificates.includes(cert);
-                    return (
-                      <Pressable
-                        key={cert}
-                        onPress={() => toggleCertificate(cert)}
-                        style={[styles.certChip, active && styles.certChipActive]}
-                      >
-                        <Ionicons
-                          name={active ? 'checkmark-circle' : 'add-circle-outline'}
-                          size={15}
-                          color={active ? theme.colors.white : theme.colors.primary}
-                        />
-                        <Text style={[styles.certText, active && styles.certTextActive]}>{cert}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-            ) : null}
           </View>
         </View>
 
@@ -410,7 +310,7 @@ export const ProfileScreen: React.FC = () => {
               icon="card-outline"
               label={t.profile.iban}
               value={state.profile.iban || 'Add'}
-              onPress={() => togglePanel('payments')}
+              onPress={() => navigation.navigate('ProfilePage', { page: 'personal' })}
             />
             <SettingRow
               icon="flash-outline"
@@ -418,19 +318,6 @@ export const ProfileScreen: React.FC = () => {
               onPress={() => navigation.navigate('MainTabs', { screen: 'Money' })}
               last
             />
-            {panel === 'payments' ? (
-              <View style={styles.panel}>
-                <Text style={styles.fieldLabel}>{t.profile.iban}</Text>
-                <TextInput value={iban} onChangeText={setIban} style={styles.input} autoCapitalize="characters" />
-                <Text style={styles.fieldLabel}>{t.profile.kvk}</Text>
-                <TextInput value={kvkNumber} onChangeText={setKvkNumber} style={styles.input} />
-                <Text style={styles.fieldLabel}>{t.profile.btw}</Text>
-                <TextInput value={btwNumber} onChangeText={setBtwNumber} style={styles.input} />
-                <View style={styles.editActions}>
-                  <PrimaryButton label={t.profile.saveChanges} compact onPress={handleSave} />
-                </View>
-              </View>
-            ) : null}
           </View>
         </View>
 

@@ -19,6 +19,7 @@ import {
   formatDuration,
   formatHM,
   formatPaidHours,
+  fullShiftMoney,
   type LiveCardInput,
   type LivePay,
   type TravelMode,
@@ -53,17 +54,22 @@ export function CompanyBadge({ variant, company, size = 44 }: { variant: LiveCar
 export function ShiftHero({
   card,
   pay,
+  when,
+  spots,
   onBack,
   onInfo,
   onLogo,
 }: {
   card: LiveCardInput;
   pay: LivePay;
+  when?: string;
+  spots?: string;
   onBack: () => void;
   onInfo: () => void;
   onLogo?: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  const money = fullShiftMoney(card);
   const wash = card.variant === 'mcdonalds' ? '#C8000A' : card.variant === 'plain' ? '#4C1D95' : '#3A2218';
   return (
     <View style={styles.hero}>
@@ -72,9 +78,7 @@ export function ShiftHero({
         <Image source={POSTNL_COVER} style={styles.heroMark} resizeMode="cover" />
       ) : null}
       <LinearGradient
-        colors={['rgba(18,10,6,0.88)', 'rgba(18,10,6,0.42)', 'rgba(18,10,6,0.2)']}
-        start={{ x: 0, y: 0.45 }}
-        end={{ x: 1, y: 0.45 }}
+        colors={['rgba(18,10,6,0.2)', 'rgba(18,10,6,0.55)', 'rgba(18,10,6,0.88)']}
         style={StyleSheet.absoluteFill}
       />
       <View style={{ position: 'absolute', left: 16, top: Math.max(insets.top, 16) + 6, zIndex: 2 }}>
@@ -95,17 +99,20 @@ export function ShiftHero({
         <Tx style={styles.heroTitle} numberOfLines={2}>
           {card.title}
         </Tx>
-        <View style={styles.heroNetRow}>
-          <Tx style={styles.heroNet} numberOfLines={1}>€{pay.net} net</Tx>
-          <Pressable onPress={onInfo} hitSlop={8} style={styles.infoHit} accessibilityRole="button" accessibilityLabel="Pay details">
-            <Ionicons name="information-circle-outline" size={22} color="#fff" />
-          </Pressable>
-        </View>
-        <View style={styles.heroInstantRow}>
-          <View style={iconSlotStyle(14)}>
-            <AmberBolt fontSize={14} />
+        <View style={styles.payCard}>
+          <View style={styles.heroNetRow}>
+            <Tx style={styles.payNet} numberOfLines={1}>€{money.net}</Tx>
+            <Tx style={styles.payNetLabel}>net</Tx>
+            <Pressable onPress={onInfo} hitSlop={8} style={styles.infoHit} accessibilityRole="button" accessibilityLabel="Pay details">
+              <Ionicons name="information-circle-outline" size={20} color="#7C3AED" />
+            </Pressable>
           </View>
-          <Tx style={[styles.heroInstant, poppinsTextStyle(14)]} numberOfLines={1}>€{pay.instant} right after the shift</Tx>
+          <Tx style={styles.payRate}>€{money.rate.toFixed(2).replace('.', ',')} / h · €{money.instant} after the shift</Tx>
+          <View style={styles.factRow}>
+            {when ? <Tx style={styles.factChip}>{when}</Tx> : null}
+            {spots ? <Tx style={styles.factChip}>{spots}</Tx> : null}
+            <Tx style={styles.factChip}>{card.distanceKm.toFixed(1).replace('.', ',')} km</Tx>
+          </View>
         </View>
       </View>
     </View>
@@ -361,7 +368,7 @@ export function RequirementChips({
 
 export function PayWords({ pay }: { pay: LivePay }) {
   return (
-    <View style={styles.payCard}>
+    <View style={styles.sheetPay}>
       <Tx style={styles.payTitle}>You get €{pay.instant} right after the shift, €{pay.rest} later.</Tx>
       <Tx style={styles.payBody}>
         The employer pays you. €{pay.net} is the estimated net. 90% lands on your IBAN when you check out. The rest follows with payroll.
@@ -460,7 +467,7 @@ const styles = StyleSheet.create({
     borderColor: '#EFEBF8',
   },
   badgeInitials: { fontFamily: 'Poppins_700Bold', color: '#7C3AED', fontSize: 14 },
-  hero: { height: 304, justifyContent: 'flex-end' },
+  hero: { minHeight: 360, justifyContent: 'flex-end' },
   heroImage: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' },
   heroMark: {
     position: 'absolute',
@@ -522,6 +529,27 @@ const styles = StyleSheet.create({
     textShadowColor: 'rgba(0,0,0,0.45)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,
+  },
+  payCard: {
+    marginTop: 12,
+    backgroundColor: '#fff',
+    borderRadius: 18,
+    padding: 14,
+    gap: 6,
+  },
+  payNet: { color: '#5B21B6', fontFamily: 'Poppins_700Bold', fontSize: 28 },
+  payNetLabel: { color: '#6B6880', fontFamily: 'Poppins_600SemiBold', fontSize: 14, marginLeft: 4 },
+  payRate: { color: '#3A3748', fontFamily: 'Poppins_500Medium', fontSize: 13 },
+  factRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
+  factChip: {
+    backgroundColor: '#F4F0FE',
+    color: '#5B21B6',
+    fontFamily: 'Poppins_600SemiBold',
+    fontSize: 12,
+    borderRadius: 999,
+    overflow: 'hidden',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
   },
   infoHit: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
   heroInstantRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
@@ -613,7 +641,7 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
   },
   chipText: { fontFamily: 'Poppins_600SemiBold', fontSize: 13, color: '#15131F', flexShrink: 1 },
-  payCard: {
+  sheetPay: {
     marginTop: 8,
     backgroundColor: '#F4F0FE',
     borderRadius: 18,

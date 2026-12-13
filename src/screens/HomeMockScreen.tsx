@@ -64,6 +64,7 @@ import {
   formatEuroGroup,
   formatHM,
   formatHoursLabel,
+  fullShiftMoney,
   parseHM,
   quoteFor,
   shortRole,
@@ -153,7 +154,7 @@ function passesHomeCard(
   if (card.rate < filters.minRate) return false;
   const known = DUTCH_CITIES.find((item) => item.name.toLowerCase() === card.city.toLowerCase());
   const km = known ? distanceKmBetween(filters.origin.lat, filters.origin.lng, known.lat, known.lng) : card.distanceKm;
-  if (km > filters.radius) return false;
+  if (Math.max(km, card.distanceKm) > filters.radius) return false;
   if (!categoryMatch(inferCategories(card.title, card.requirements, card.company), filters.categories)) return false;
   if (filters.travelMode === 'walk' || filters.travelMode === 'bike' || filters.travelMode === 'car') {
     const best = card.walkMin <= card.bikeMin && card.walkMin <= card.carMin ? 'walk' : card.bikeMin <= card.carMin ? 'bike' : 'car';
@@ -169,6 +170,47 @@ function distanceLabel(km: number): string {
 const PIN_ICON = 14;
 
 /** Cap center vs line-box center. Negative moves the glyphs up. */
+function homePhrases(language: string) {
+  if (language === 'nl') {
+    return {
+      live: 'Nu live',
+      soon: 'Begint snel',
+      full: 'Vast werk',
+      contractTitle: 'Elke shift heeft een contract',
+      contractSub: 'Veilige betaling, belasting en verzekering inbegrepen.',
+      emptyLiveTitle: 'Nu geen live shifts',
+      emptyLiveBody: 'Nieuwe shifts verschijnen hier zodra een bedrijf ze plaatst. Zet meldingen aan of verruim je afstand.',
+      emptySoonTitle: 'Geen shifts die snel beginnen',
+      emptySoonBody: 'ASAP-shifts verschijnen hier zodra een bedrijf vandaag of morgen iemand nodig heeft.',
+      emptyFullTitle: 'Nu geen vast werk',
+      emptyFullBody: 'Vaste banen verschijnen hier als een bedrijf iemand zoekt.',
+      widen: 'Afstand verruimen',
+      alerts: 'Meldingen aanzetten',
+      arrive: 'Aankomst om',
+      jump: 'Doe mee',
+      instant: 'direct na de shift',
+    };
+  }
+  return {
+    live: 'Live now',
+    soon: 'Starting soon',
+    full: 'Full-time',
+    contractTitle: 'Every shift comes with a contract',
+    contractSub: 'Safe pay, taxes and insurance included.',
+    emptyLiveTitle: 'No live shifts right now',
+    emptyLiveBody: 'New shifts appear here the moment a company posts them. Turn on notifications or widen your distance.',
+    emptySoonTitle: 'No shifts starting soon',
+    emptySoonBody: 'ASAP shifts show up here as soon as a company needs someone today or tomorrow. Widen your distance or turn on alerts.',
+    emptyFullTitle: 'No full-time jobs right now',
+    emptyFullBody: 'Full-time roles appear here when a company is hiring. Widen your distance or turn on alerts.',
+    widen: 'Widen distance',
+    alerts: 'Turn on alerts',
+    arrive: 'Arrive at',
+    jump: 'Jump in',
+    instant: 'instant after shift',
+  };
+}
+
 function pinTextShift(fontSize: number, lineHeight: number): number {
   const baselineFromTop = (1050 / 1000) * fontSize;
   const capCenterFromTop = baselineFromTop - (700 / 1000) * fontSize * 0.5;
@@ -235,6 +277,7 @@ export const HomeMockScreen: React.FC<{
   const insets = useSafeAreaInsets();
   const topInset = homeTopInset(insets.top);
   const { state, refreshRemote, updateProfile, setFilters, ensureShift, joinShiftNow } = useApp();
+  const phrases = homePhrases(state.language);
   const [tab, setTab] = useState<BoardTab>(getShot()?.tab ?? 'live');
   const shotDetailOpened = React.useRef(false);
   const listRef = React.useRef<{ scrollTo: (options: { y: number; animated?: boolean }) => void } | null>(null);
@@ -242,6 +285,7 @@ export const HomeMockScreen: React.FC<{
   const [clock, setClock] = useState(() => Date.now());
   const [origin, setOrigin] = useState<PlaceHit>({ name: state.profile.city || 'Tilburg', lat: 51.5606, lng: 5.0919 });
   const [radius, setRadius] = useState(5);
+  const [toast, setToast] = useState('');
   const [locOpen, setLocOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [contractCard, setContractCard] = useState<LiveCardInput | null>(null);
@@ -341,8 +385,40 @@ export const HomeMockScreen: React.FC<{
     [origin, radius, minRate, categories]
   );
 
-  const heading = tab === 'asap' ? 'Starting soon' : tab === 'full' ? 'Full-time' : 'Live now';
+  const heading = tab === 'asap' ? phrases.soon : tab === 'full' ? phrases.full : phrases.live;
   const headingCount = tab === 'asap' ? asapCards.length : tab === 'full' ? fullJobs.length : liveCards.filter((card) => passesHomeCard(card, { origin, radius, minRate, categories, travelMode })).length;
+
+  const widenDistance = () => {
+    const next = radius < 25 ? 25 : radius < 50 ? 50 : Math.min(350, radius + 25);
+    setRadius(next);
+    setFilters({ maxDistanceKm: next });
+    const label = next.toFixed(next % 1 === 0 ? 0 : 1).replace('.', ',');
+    setToast(state.language === 'nl' ? `Afstand is nu ${label} km` : `Distance is now ${label} km`);
+  };
+
+  const turnOnAlerts = () => {
+    void (async () => {
+      let granted = false;
+      try {
+        const Notifications = await import('expo-notifications');
+        const current = await Notifications.getPermissionsAsync();
+        granted = current.granted || (await Notifications.requestPermissionsAsync()).granted;
+      } catch {
+        granted = false;
+      }
+      updateProfile({ notifyShifts: true });
+      setUnread(true);
+      setToast(
+        granted
+          ? state.language === 'nl'
+            ? 'Meldingen staan aan'
+            : 'Alerts are on'
+          : state.language === 'nl'
+            ? 'Meldingen staan aan in de app. Zet ze ook aan bij iPhone-instellingen.'
+            : 'Alerts are on in the app. Allow notifications in iPhone Settings to get them on this phone.'
+      );
+    })();
+  };
 
   const openShift = (card: LiveCardInput) => {
     ensureShift(shiftFromCard(card));
@@ -361,6 +437,8 @@ export const HomeMockScreen: React.FC<{
       if (shot.screen === 'filters') setFilterOpen(true);
       if (shot.screen === 'messages') navigation.navigate('Messages');
       if (shot.screen === 'money' || shot.screen === 'payouts') navigation.navigate('MainTabs', { screen: 'Money' });
+      if (shot.screen === 'chat') navigation.navigate('SupportChat', { conversationId: 'shot', language: 'en' });
+      if (shot.screen === 'company') navigation.navigate('CompanyPublic', { companyName: 'PostNL' });
       if (shot.screen === 'location') setLocOpen(true);
       if (shot.screen === 'notes') navigation.navigate('Notifications');
       if (shot.screen === 'note') navigation.navigate('NotificationDetail', { noticeId: 'n-live' });
@@ -540,24 +618,27 @@ export const HomeMockScreen: React.FC<{
           </Svg>
         </View>
         <View style={styles.infoText}>
-          <Tx style={styles.infoTitle} numberOfLines={1}>
-            Every shift comes with a contract
-          </Tx>
-          <Tx style={styles.infoSub} numberOfLines={1}>
-            Safe pay, taxes and insurance included.
-          </Tx>
+            <Tx style={styles.infoTitle} numberOfLines={1}>
+              {phrases.contractTitle}
+            </Tx>
+            <Tx style={styles.infoSub} numberOfLines={1}>
+              {phrases.contractSub}
+            </Tx>
         </View>
         <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
           <Path d="M9 5l7 7-7 7" stroke="#7C3AED" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
         </Svg>
       </Pressable>
 
+      {toast ? <Tx style={styles.toast}>{toast}</Tx> : null}
       {tab === 'live' && liveCards.filter((card) => passesHomeCard(card, { origin, radius, minRate, categories, travelMode })).length === 0 ? (
         <EmptyBoard
-          title="No live shifts right now"
-          body="New shifts appear here the moment a company posts them. Turn on notifications or widen your distance."
-          onWiden={() => setRadius(25)}
-          onAlerts={() => setUnread(true)}
+          title={phrases.emptyLiveTitle}
+          body={phrases.emptyLiveBody}
+          widen={phrases.widen}
+          alerts={phrases.alerts}
+          onWiden={widenDistance}
+          onAlerts={turnOnAlerts}
         />
       ) : null}
       {tab === 'live' && liveCards.filter((card) => passesHomeCard(card, { origin, radius, minRate, categories, travelMode })).map((card) => (
@@ -574,10 +655,12 @@ export const HomeMockScreen: React.FC<{
       ))}
       {tab === 'asap' && asapCards.length === 0 ? (
         <EmptyBoard
-          title="No shifts starting soon"
-          body="ASAP shifts show up here as soon as a company needs someone today or tomorrow. Widen your distance or turn on alerts."
-          onWiden={() => setRadius(25)}
-          onAlerts={() => setUnread(true)}
+          title={phrases.emptySoonTitle}
+          body={phrases.emptySoonBody}
+          widen={phrases.widen}
+          alerts={phrases.alerts}
+          onWiden={widenDistance}
+          onAlerts={turnOnAlerts}
         />
       ) : null}
       {tab === 'asap' && asapCards.map((card) => (
@@ -595,10 +678,12 @@ export const HomeMockScreen: React.FC<{
       ))}
       {tab === 'full' && fullJobs.length === 0 ? (
         <EmptyBoard
-          title="No full-time jobs right now"
-          body="Full-time roles appear here when a company is hiring. Widen your distance or turn on alerts."
-          onWiden={() => setRadius(50)}
-          onAlerts={() => setUnread(true)}
+          title={phrases.emptyFullTitle}
+          body={phrases.emptyFullBody}
+          widen={phrases.widen}
+          alerts={phrases.alerts}
+          onWiden={widenDistance}
+          onAlerts={turnOnAlerts}
         />
       ) : null}
       {tab === 'full' && fullJobs.map((job) => (
@@ -727,7 +812,10 @@ const LiveCardView: React.FC<{
   instantText?: string;
   tone?: 'live' | 'asap';
 }> = ({ card, nowMin, nowSec, pulse, onOpen, onInfo, onJump, netText, instantText, tone = 'live' }) => {
+  const { state } = useApp();
   const pay = tone === 'asap' ? quoteFor(card, nowMin, nowSec) : computeLivePay(card, nowMin, nowSec);
+  const money = fullShiftMoney(card);
+  const words = homePhrases(state.language);
   const ring = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.8] });
   const ringOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] });
   const travelMins = pay.mode === 'walk' ? card.walkMin : pay.mode === 'bike' ? card.bikeMin : card.carMin;
@@ -791,7 +879,7 @@ const LiveCardView: React.FC<{
           <View style={styles.liveDot} />
         </View>
         <Tx style={[styles.liveBadgeText, poppinsTextStyle(12.5)]} numberOfLines={1}>
-          {netText ? 'JOB' : 'LIVE'} · {netText ? card.city : endsInLabel(pay.remainSec)} 🤑
+          {netText ? 'JOB' : 'LIVE'} · {netText ? card.city : endsInLabel(pay.remainSec, state.language)} 🤑
         </Tx>
       </View>
       )}
@@ -828,7 +916,7 @@ const LiveCardView: React.FC<{
       </Tx>
       <View style={styles.netRow} pointerEvents="box-none">
         <View style={styles.netLeft} pointerEvents="box-none">
-          <Tx pointerEvents="none" style={styles.net} numberOfLines={1}>{netText ?? `€${pay.net} net`}</Tx>
+          <Tx pointerEvents="none" style={styles.net} numberOfLines={1}>{netText ?? `€${money.net} net`}</Tx>
           <Pressable
             onPress={onInfo}
             hitSlop={8}
@@ -846,7 +934,7 @@ const LiveCardView: React.FC<{
         <View style={styles.instantInline} pointerEvents="none">
           <View style={iconSlotStyle(12)}><AmberBolt fontSize={12} /></View>
           <Tx style={[styles.instantText, poppinsTextStyle(12)]} numberOfLines={1}>
-            {instantText ?? `€${pay.instant} instant after shift`}
+            {instantText ?? `€${money.instant} ${words.instant}`}
           </Tx>
         </View>
       </View>
@@ -863,7 +951,7 @@ const LiveCardView: React.FC<{
               <>Starts at <Tx style={styles.arriveTime}>{formatHM(parseHM(card.teamStart))}</Tx></>
             ) : (
               <>
-                Arrive at <Tx style={styles.arriveTime}>{formatHM(pay.arriveMin)}</Tx>
+                {words.arrive} <Tx style={styles.arriveTime}>{formatHM(pay.arriveMin)}</Tx>
                 {` · ${formatDuration(travelMins)}`}
               </>
             )}
@@ -881,7 +969,7 @@ const LiveCardView: React.FC<{
           <PlaceLine company={card.company} city={card.city} distance={distanceLabel(card.distanceKm)} />
         </View>
         <Pressable onPress={onJump} hitSlop={8} style={styles.jump} accessibilityRole="button">
-          <Tx style={[styles.jumpText, poppinsTextStyle(13)]}>Jump in</Tx>
+          <Tx style={[styles.jumpText, poppinsTextStyle(13)]}>{words.jump}</Tx>
           <View style={iconSlotStyle(13)}><AmberBolt fontSize={13} /></View>
         </Pressable>
       </View>
@@ -984,11 +1072,15 @@ function ChoiceSheet({
 function EmptyBoard({
   title,
   body,
+  widen,
+  alerts,
   onWiden,
   onAlerts,
 }: {
   title: string;
   body: string;
+  widen: string;
+  alerts: string;
   onWiden: () => void;
   onAlerts: () => void;
 }) {
@@ -1000,10 +1092,10 @@ function EmptyBoard({
       <Tx style={styles.emptyTitle}>{title}</Tx>
       <Tx style={styles.emptyBody}>{body}</Tx>
       <Pressable onPress={onWiden} style={styles.emptyBtn}>
-        <Tx style={styles.emptyBtnText}>Widen distance</Tx>
+        <Tx style={styles.emptyBtnText}>{widen}</Tx>
       </Pressable>
       <Pressable onPress={onAlerts} style={styles.emptyBtnGhost}>
-        <Tx style={styles.emptyBtnGhostText}>Turn on alerts</Tx>
+        <Tx style={styles.emptyBtnGhostText}>{alerts}</Tx>
       </Pressable>
     </View>
   );
@@ -1024,7 +1116,9 @@ function PaySheet({
   if (card) held.current = card;
   const data = held.current;
   if (!data) return null;
-  const pay = computeLivePay(data, nowMin);
+  const live = computeLivePay(data, nowMin);
+  const money = fullShiftMoney(data);
+  const pay = { ...live, ...money, arriveMin: live.arriveMin, progress: live.progress, remainSec: live.remainSec, mode: live.mode };
   const rows: Array<{ label: string; sub?: string; value: string; kind?: 'net' | 'instant' }> = [
     { label: 'Hourly rate', sub: `Gross, set by ${data.company}`, value: `${formatEuro(pay.rate)} / h` },
     {
@@ -1241,23 +1335,28 @@ const styles = StyleSheet.create({
   locPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    height: 30,
-    paddingLeft: 9,
-    paddingRight: 11,
-    borderRadius: 15,
+    justifyContent: 'center',
+    gap: 6,
+    height: 32,
+    paddingHorizontal: 12,
+    borderRadius: 16,
     backgroundColor: '#F4F0FE',
   },
   locPillText: {
     fontFamily: 'Poppins_600SemiBold',
-    fontSize: 12.5,
-    lineHeight: PIN_ICON,
+    fontSize: 13,
+    lineHeight: 18,
     includeFontPadding: false,
     textAlignVertical: 'center',
     color: '#5B21B6',
-    transform: [{ translateY: Platform.OS === 'ios' ? 1 : 0 }],
   },
   inlineIcon: { width: 14, height: 14, alignItems: 'center', justifyContent: 'center' },
+  toast: {
+    marginTop: 8,
+    fontFamily: 'Poppins_600SemiBold',
+    fontSize: 13,
+    color: '#5B21B6',
+  },
   filterBtn: {
     width: 40,
     height: 40,
@@ -1518,7 +1617,7 @@ const styles = StyleSheet.create({
     textShadowRadius: 3,
   },
   cardFoot: { marginTop: 8, paddingHorizontal: 16, paddingBottom: 16 },
-  arriveWrap: { alignItems: 'flex-start' },
+  arriveWrap: { alignItems: 'flex-end' },
   travelSlot: { width: 18, height: 16, alignItems: 'center', justifyContent: 'center' },
   pinSlot: { width: 16, height: 16, alignItems: 'center', justifyContent: 'center' },
   arrive: {

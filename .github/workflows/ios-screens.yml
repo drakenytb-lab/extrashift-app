@@ -2,6 +2,9 @@ name: iOS Simulator screenshots
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - cursor/home-v31-5a87
 
 jobs:
   ios-screens:
@@ -130,6 +133,7 @@ jobs:
               return 0
             fi
             echo "Using $name $UDID"
+            defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false || true
             xcrun simctl boot "$UDID" || true
             ( xcrun simctl bootstatus "$UDID" -b &
               pid=$!
@@ -153,13 +157,17 @@ jobs:
             shoot home "tab=live&screen=home&$clock"
             if [ "$label" = "iphone16" ]; then
               shoot mcd "tab=live&screen=mcd&$clock"
+              shoot mcd "tab=live&screen=mcd&$clock"
               shoot filters "tab=live&screen=filters&$clock"
               shoot messages "tab=live&screen=messages&$clock"
+              shoot chat "tab=live&screen=chat&$clock"
               shoot detail "tab=live&screen=detail&$clock"
+              shoot company "tab=live&screen=company&$clock"
               shoot money "tab=live&screen=money&$clock"
-              shoot payouts "tab=live&screen=payouts&$clock"
+              shoot notes "tab=live&screen=notes&$clock"
               shoot profile "tab=live&screen=profile&$clock"
               shoot empty "tab=live&screen=empty&$clock"
+              shoot login "tab=live&screen=login&$clock"
             fi
             xcrun simctl shutdown "$UDID" || true
           }

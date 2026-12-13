@@ -28,11 +28,11 @@ function companyOf(title: string): { company: string; rep: string } {
 
 export const MessagesScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { state, markThreadRead } = useApp();
-  const [language, setLanguage] = useState<SupportLang>('en');
+  const { state, markThreadRead, setLanguage } = useApp();
   const [langOpen, setLangOpen] = useState(false);
   const [conversations, setConversations] = useState<SupportConversation[]>([]);
   const email = state.sessionEmail || state.profile.email;
+  const language: SupportLang = state.language === 'nl' ? 'nl' : 'en';
   const owner = isOwnerEmail(email);
   const name = state.profile.fullName || 'Worker';
 
@@ -125,7 +125,7 @@ export const MessagesScreen: React.FC = () => {
             {(['en', 'nl'] as const).map((code) => (
               <Pressable key={code} onPress={() => { setLanguage(code); setLangOpen(false); }} style={styles.langRow}>
                 <Text style={styles.cardTitle}>{code === 'en' ? 'English' : 'Nederlands'}</Text>
-                {language === code ? <Text style={styles.adminText}>Selected</Text> : null}
+                {(code === 'nl' ? state.language === 'nl' : state.language !== 'nl') ? <Text style={styles.adminText}>Selected</Text> : null}
               </Pressable>
             ))}
           </View>

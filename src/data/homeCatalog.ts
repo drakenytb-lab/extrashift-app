@@ -211,7 +211,7 @@ function seedNotices(): HomeNotice[] {
       id: 'n-pay',
       kind: 'pay',
       title: 'Payment received',
-      body: 'A wage advance was paid to your IBAN. The rest stays pending until payroll.',
+      body: 'A wage advance was sent to your bank account. The rest stays pending until payroll.',
       at: new Date(now - 2 * 86400_000).toISOString(),
       read: false,
     },
