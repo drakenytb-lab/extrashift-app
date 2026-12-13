@@ -4,6 +4,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '../theme/tokens';
+import { FrostedGlass } from './home/FrostedGlass';
 import { poppinsTextStyle } from './home/poppinsAlign';
 import { hapticSelection } from '../utils/haptics';
 
@@ -44,11 +45,11 @@ export const FloatingTabBar: React.FC<BottomTabBarProps> = ({ state, descriptors
       pointerEvents="box-none"
       style={[
         styles.outer,
-        { paddingBottom: insets.bottom > 0 ? Math.max(8, insets.bottom - 8) : 26 },
+        { paddingBottom: Math.max(insets.bottom, 12) },
       ]}
     >
       <View style={styles.shadow}>
-        <View style={styles.glass}>
+        <FrostedGlass style={styles.glass}>
           <View style={styles.row}>
             {state.routes.map((route, index) => {
               const { options } = descriptors[route.key];
@@ -90,7 +91,7 @@ export const FloatingTabBar: React.FC<BottomTabBarProps> = ({ state, descriptors
               );
             })}
           </View>
-        </View>
+        </FrostedGlass>
       </View>
     </View>
   );
@@ -105,7 +106,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   shadow: {
-    borderRadius: 32,
+    borderRadius: 30,
     shadowColor: '#15131F',
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.16,
@@ -114,11 +115,10 @@ const styles = StyleSheet.create({
   },
   glass: {
     height: 64,
-    borderRadius: 32,
-    overflow: 'hidden',
+    borderRadius: 30,
     borderWidth: 1,
-    borderColor: '#EFEBF8',
-    backgroundColor: '#FFFFFF',
+    borderColor: 'rgba(255,255,255,0.6)',
+    backgroundColor: 'transparent',
   },
   row: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 7 },
   item: {
@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   itemActive: {
-    backgroundColor: '#F1EBFE',
+    backgroundColor: 'rgba(255,255,255,0.78)',
   },
   label: { fontSize: 11, fontFamily: 'Poppins_500Medium', color: '#6B6880' },
   labelOn: { fontFamily: 'Poppins_600SemiBold', color: '#7C3AED' },

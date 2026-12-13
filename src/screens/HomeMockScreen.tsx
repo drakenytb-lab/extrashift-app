@@ -16,6 +16,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { AppBackground, BackButton, BottomSheet, PageSheet } from '../components/home/ScreenChrome';
 import { PayDetailsSheet } from '../components/home/PayDetailsSheet';
+import { FrostedGlass } from '../components/home/FrostedGlass';
 import { getShot, subscribeShot } from '../shot/iosShot';
 import { iconSlotStyle, poppinsLineHeight, poppinsTextStyle } from '../components/home/poppinsAlign';
 import { AmberBolt, BuildingMark } from '../components/home/tabMarks';
@@ -230,6 +231,7 @@ export const HomeMockScreen: React.FC<{
   const [tab, setTab] = useState<BoardTab>(getShot()?.tab ?? 'live');
   const shotDetailOpened = React.useRef(false);
   const listRef = React.useRef<{ scrollTo: (options: { y: number; animated?: boolean }) => void } | null>(null);
+  const [headerHeight, setHeaderHeight] = useState(0);
   const [sheet, setSheet] = useState<LiveCardInput | null>(null);
   const [clock, setClock] = useState(() => Date.now());
   const [city, setCity] = useState(state.profile.city || 'Tilburg');
@@ -399,7 +401,14 @@ export const HomeMockScreen: React.FC<{
     <View style={styles.root}>
       <AppBackground />
 
-      <View style={[styles.header, { paddingTop: topInset }]}>
+      <View
+        onLayout={(event) => {
+          const next = Math.round(event.nativeEvent.layout.height);
+          if (next > 0 && next !== headerHeight) setHeaderHeight(next);
+        }}
+        style={[styles.header, { paddingTop: topInset }]}
+      >
+        <FrostedGlass style={StyleSheet.absoluteFill} />
         <View style={styles.logoLine}>
           <View style={styles.logoRow}>
             <Image source={ES_LOGO} style={styles.logoImg} resizeMode="contain" />
@@ -511,7 +520,10 @@ export const HomeMockScreen: React.FC<{
         contentInsetAdjustmentBehavior="never"
         automaticallyAdjustsScrollIndicatorInsets={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#7A2CF5" />}
-        contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 64 + 56 }}
+        contentContainerStyle={{
+          paddingTop: (headerHeight || topInset + 180) + 8,
+          paddingBottom: insets.bottom + 64 + 72,
+        }}
       >
       <Pressable onPress={() => navigation.navigate('ContractExplainer')} style={styles.info} accessibilityRole="button">
         <View style={styles.infoIcon}>
@@ -1102,10 +1114,21 @@ const styles = StyleSheet.create({
   inboxTitle: { fontFamily: 'Poppins_600SemiBold', fontSize: 18, color: '#15131F' },
   root: { flex: 1, backgroundColor: '#fff' },
   header: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
     zIndex: 5,
     paddingHorizontal: 20,
     paddingBottom: 10,
-    backgroundColor: '#fff',
+    backgroundColor: 'transparent',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'rgba(255,255,255,0.6)',
+    shadowColor: '#15131F',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    elevation: 6,
   },
   list: { flex: 1 },
   logoLine: {
