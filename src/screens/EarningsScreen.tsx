@@ -151,7 +151,7 @@ export const EarningsScreen: React.FC = () => {
           </View>
 
           <Text style={styles.walletAmount}>{formatEuro(metrics.available)}</Text>
-          <Pressable onPress={() => setShowStats((value) => !value)}>
+          <Pressable onPress={() => setShowStats((value) => !value)} style={{ marginTop: 14, marginBottom: 16 }}>
             <Text style={styles.statLabel}>{showStats ? 'Hide details' : 'Details'}</Text>
           </Pressable>
           {showStats ? <View style={styles.statsRow}>
@@ -215,7 +215,8 @@ export const EarningsScreen: React.FC = () => {
             {state.payouts.map((payout) => (
               <View key={payout.id} style={styles.payoutCard}>
                 <View style={styles.payoutIcon}>
-                  <Ionicons name="checkmark-done" size={18} color={theme.colors.success} />
+                  <Ionicons name="flash" size={14} color="#F5C400" />
+                  <Ionicons name="wallet" size={16} color="#7C3AED" />
                 </View>
                 <View style={styles.payoutInfo}>
                   <Text style={styles.payoutTitle}>
@@ -290,13 +291,7 @@ export const EarningsScreen: React.FC = () => {
                   style={styles.itemCard}
                 >
                   <View style={styles.itemTop}>
-                    <CompanyLogo
-                      name={shift.companyName}
-                      initials={shift.companyInitials}
-                      color={shift.companyColor}
-                      size={42}
-                      borderRadius={12}
-                    />
+                    <BrandLogo name={shift.companyName} size={42} />
                     <View style={styles.itemLeft}>
                       <Text style={styles.itemTitle} numberOfLines={1}>
                         {shift.title[state.language]}
@@ -596,9 +591,11 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: theme.colors.surface,
+    backgroundColor: '#F4F0FE',
     alignItems: 'center',
     justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 1,
   },
   payoutInfo: {
     flex: 1,

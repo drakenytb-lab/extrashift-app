@@ -11,16 +11,17 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { formatTimestampTime } from '../i18n';
 import { useApp } from '../state/AppContext';
-import { CompanyLogo } from '../components/CompanyLogo';
+import { BrandLogo } from '../components/home/BrandLogo';
 import type { RootStackParamList } from '../navigation/types';
 import { AppBackground, BackButton } from '../components/home/ScreenChrome';
 import { theme } from '../theme/tokens';
 
 export const ChatDetailScreen: React.FC = () => {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, 'ChatDetail'>>();
   const { state, t, sendChatMessage } = useApp();
   const [draft, setDraft] = useState('');
@@ -41,6 +42,17 @@ export const ChatDetailScreen: React.FC = () => {
     );
   }
 
+  const companyName = /thuisbezorgd/i.test(thread.title)
+    ? 'Thuisbezorgd.nl'
+    : /postnl/i.test(thread.title)
+      ? 'PostNL'
+      : /mcdonald/i.test(thread.title)
+        ? "McDonald's"
+        : /starbucks/i.test(thread.title)
+          ? 'Starbucks'
+          : thread.title;
+  const openCompany = () => navigation.navigate('CompanyPublic', { companyName });
+
   const handleSend = () => {
     if (!draft.trim()) return;
     sendChatMessage(thread.id, draft);
@@ -54,23 +66,17 @@ export const ChatDetailScreen: React.FC = () => {
       <SafeAreaView edges={['top']} style={styles.header}>
         <View style={styles.headerRow}>
           <BackButton onPress={() => navigation.goBack()} />
-          <CompanyLogo
-            name={thread.title}
-            initials={thread.initials}
-            color={thread.accentColor}
-            size={42}
-            borderRadius={13}
-            borderWidth={1}
-            borderColor={theme.colors.border}
-          />
-          <View style={styles.headerInfo}>
+          <Pressable onPress={openCompany}>
+            <BrandLogo name={companyName} size={42} />
+          </Pressable>
+          <Pressable style={styles.headerInfo} onPress={openCompany}>
             <Text style={styles.title} numberOfLines={1}>
-              {thread.title}
+              {companyName}
             </Text>
             <Text style={styles.sub} numberOfLines={1}>
               {t.messages.onlineNow}
             </Text>
-          </View>
+          </Pressable>
         </View>
       </SafeAreaView>
 

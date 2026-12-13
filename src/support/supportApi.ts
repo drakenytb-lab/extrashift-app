@@ -114,6 +114,17 @@ export async function loadMyConversations(email: string): Promise<SupportConvers
   return local.filter((item) => item.userEmail === email || item.userEmail === token);
 }
 
+export async function openPinned(input: {
+  email: string;
+  name: string;
+  kind: SupportKind;
+  language: SupportLang;
+}): Promise<SupportConversation> {
+  const existing = (await loadMyConversations(input.email)).find((item) => item.kind === input.kind);
+  if (existing) return existing;
+  return createConversation(input);
+}
+
 export async function createConversation(input: {
   email: string;
   name: string;

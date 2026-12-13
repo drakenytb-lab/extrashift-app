@@ -23,6 +23,13 @@ export const JOB_CATEGORIES: JobCategory[] = [
   { id: 'callcenter', label: 'Call center', preset: true },
   { id: 'agriculture', label: 'Agriculture', preset: true },
   { id: 'security', label: 'Security', preset: false },
+  { id: 'ai', label: 'AI work', preset: false },
+  { id: 'labeling', label: 'Data labeling', preset: true },
+  { id: 'translation', label: 'Translation', preset: false },
+  { id: 'tutoring', label: 'Tutoring', preset: false },
+  { id: 'moving', label: 'Moving', preset: true },
+  { id: 'promo', label: 'Promotion', preset: true },
+  { id: 'kitchen', label: 'Kitchen', preset: true },
 ];
 
 export const PRESET_CATEGORIES = JOB_CATEGORIES.filter((item) => item.preset).map((item) => item.id);
@@ -49,6 +56,13 @@ export function inferCategories(title: string, requirements: string[] = [], comp
   if (/call center|callcenter|klantenservice/.test(text)) tags.add('callcenter');
   if (/farm|agri|harvest|greenhouse/.test(text)) tags.add('agriculture');
   if (/security|beveilig/.test(text)) tags.add('security');
+  if (/\bai\b|label/.test(text)) tags.add('ai');
+  if (/label/.test(text)) tags.add('labeling');
+  if (/translat/.test(text)) tags.add('translation');
+  if (/tutor|teach/.test(text)) tags.add('tutoring');
+  if (/mov|verhuis/.test(text)) tags.add('moving');
+  if (/promo|host/.test(text)) tags.add('promo');
+  if (/kitchen|crew/.test(text)) tags.add('kitchen');
   if (tags.size === 1) tags.add('logistics');
   return [...tags];
 }

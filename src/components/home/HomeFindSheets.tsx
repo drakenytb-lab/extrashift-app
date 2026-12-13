@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import Slider from '@react-native-community/slider';
 import { Ionicons } from '@expo/vector-icons';
 import { JOB_CATEGORIES } from './jobCategories';
 import { open9292 } from './placeLinks';
@@ -25,30 +26,23 @@ function FullSlider({
   format: (value: number) => string;
   onChange: (next: number) => void;
 }) {
-  const [width, setWidth] = useState(0);
-  const span = Math.max(step, max - min);
-  const ratio = Math.max(0, Math.min(1, (value - min) / span));
-  const setFromX = (x: number) => {
-    const usable = Math.max(1, width);
-    const raw = min + Math.max(0, Math.min(1, x / usable)) * span;
-    const stepped = min + Math.round((raw - min) / step) * step;
-    onChange(Number(Math.max(min, Math.min(max, stepped)).toFixed(step < 0.1 ? 2 : 1)));
-  };
+  const [live, setLive] = useState(value);
+  useEffect(() => setLive(value), [value]);
   return (
     <View style={styles.sliderBlock}>
-      <Text style={styles.bubble}>{format(value)}</Text>
-      <View
-        style={styles.trackHit}
-        onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-        onStartShouldSetResponder={() => true}
-        onMoveShouldSetResponder={() => true}
-        onResponderGrant={(event) => setFromX(event.nativeEvent.locationX)}
-        onResponderMove={(event) => setFromX(event.nativeEvent.locationX)}
-      >
-        <View style={styles.trackBg} />
-        <View style={[styles.trackFill, { width: `${ratio * 100}%` }]} />
-        <View style={[styles.thumb, { left: Math.max(0, ratio * width - 14) }]} />
-      </View>
+      <Text style={styles.bubble}>{format(live)}</Text>
+      <Slider
+        style={{ width: '100%', height: 40 }}
+        minimumValue={min}
+        maximumValue={max}
+        step={step}
+        value={live}
+        onValueChange={setLive}
+        onSlidingComplete={onChange}
+        minimumTrackTintColor="#7C3AED"
+        maximumTrackTintColor="#E7E1F5"
+        thumbTintColor="#7C3AED"
+      />
       <View style={styles.endLabels}>
         <Text style={styles.endLabel}>{format(min)}</Text>
         <Text style={styles.endLabel}>{format(max)}</Text>
@@ -202,6 +196,8 @@ export function FilterPanel({
   onSort: (value: 'recommended' | 'pay' | 'distance' | 'start') => void;
 }) {
   const ceiling = Math.max(minRate + 0.5, maxRate);
+  const [query, setQuery] = useState('');
+  const shown = JOB_CATEGORIES.filter((item) => item.label.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <View style={{ gap: 12, paddingBottom: 12 }}>
       <Section icon="cash-outline" title="Minimum rate">
@@ -225,8 +221,15 @@ export function FilterPanel({
         </View>
       </Section>
       <Section icon="grid-outline" title="Categories">
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search, for example AI work or moving"
+          placeholderTextColor="#8A8799"
+          style={styles.catSearch}
+        />
         <View style={styles.wrap}>
-          {JOB_CATEGORIES.map((item) => (
+          {shown.map((item) => (
             <Chip key={item.id} label={item.label} on={categories.includes(item.id)} onPress={() => onToggle(item.id)} />
           ))}
         </View>
@@ -279,6 +282,7 @@ const styles = StyleSheet.create({
   chipTextOn: { color: '#fff' },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: '#E4D8FF', paddingHorizontal: 12, minHeight: 50 },
   search: { flex: 1, fontFamily: 'Poppins_500Medium', fontSize: 15, color: '#15131F' },
+  catSearch: { backgroundColor: '#F7F5FB', borderRadius: 12, paddingHorizontal: 12, minHeight: 42, marginBottom: 10, fontFamily: 'Poppins_500Medium', color: '#15131F' },
   mapCard: { height: 160, borderRadius: 18, overflow: 'hidden', backgroundColor: '#E7F0E4' },
   map: { width: '100%', height: '100%' },
   mapPin: { position: 'absolute', left: '50%', top: '46%', width: 16, height: 16, marginLeft: -8, marginTop: -8, borderRadius: 8, backgroundColor: '#7C3AED', borderWidth: 3, borderColor: '#fff' },

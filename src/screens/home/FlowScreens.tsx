@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -7,6 +8,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -46,6 +48,7 @@ import {
   formatHM,
   formatPaidHours,
   parseHM,
+  plannedArrival,
   type LiveCardInput,
 } from '../../components/home/livePay';
 import type { RootStackParamList } from '../../navigation/types';
@@ -109,16 +112,29 @@ function Primary({
   disabled?: boolean;
   bolt?: boolean;
 }) {
+  const scale = useRef(new Animated.Value(1)).current;
   return (
-    <Pressable onPress={onPress} disabled={disabled} style={[styles.primary, disabled && styles.disabled]} accessibilityRole="button">
-      <View style={styles.primaryRow}>
-        <Tx style={[styles.primaryText, poppinsTextStyle(16)]}>{label}</Tx>
-        {bolt ? (
-          <View style={iconSlotStyle(16)}>
-            <AmberBolt fontSize={16} />
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      onPressIn={() => Animated.spring(scale, { toValue: 0.97, useNativeDriver: true, speed: 40 }).start()}
+      onPressOut={() => Animated.spring(scale, { toValue: 1, useNativeDriver: true, speed: 40 }).start()}
+      accessibilityRole="button"
+    >
+      <Animated.View style={{ transform: [{ scale }], opacity: disabled ? 0.45 : 1 }}>
+        <LinearGradient colors={['#7C3AED', '#A78BFA']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.primary}>
+          <View style={styles.primaryRow}>
+            <Tx style={[styles.primaryText, poppinsTextStyle(16)]}>{label}</Tx>
+            {bolt ? (
+              <View style={iconSlotStyle(16)}>
+                <AmberBolt fontSize={16} />
+              </View>
+            ) : (
+              <Ionicons name="arrow-forward" size={18} color="#fff" />
+            )}
           </View>
-        ) : null}
-      </View>
+        </LinearGradient>
+      </Animated.View>
     </Pressable>
   );
 }
@@ -494,6 +510,41 @@ function useShift(shiftId: string | undefined) {
   }, [state.shifts, shiftId]);
 }
 
+function tasksFor(title: string): string[] {
+  const text = title.toLowerCase();
+  if (/ept|pallet|reach/.test(text)) {
+    return ['Move pallets with an electric pallet truck', 'Load and unload trucks', 'Keep the aisles clear', 'Follow the site safety rules'];
+  }
+  if (/kitchen|crew|barista/.test(text)) {
+    return ['Take orders and pack meals', 'Keep the counter and kitchen clean', 'Restock during the rush', 'Hand off the station at the end'];
+  }
+  if (/parcel|sorter|warehouse/.test(text)) {
+    return ['Sort parcels onto the right lane', 'Scan labels as they pass', 'Clear jams on the belt', 'Keep your lane tidy'];
+  }
+  return ['Follow the team lead on site', 'Do the tasks they assign', 'Take the break the company sets', 'Check out in the app when you finish'];
+}
+
+function jobSlots(card: { id: string; teamStart: string; end: string }) {
+  const extras: Array<[string, string, string, number]> = [
+    ['Tomorrow', '07:30', '16:00', 4],
+    ['Tomorrow', '14:00', '22:00', 2],
+    ['Wed', '08:00', '16:30', 3],
+    ['Thu', '16:00', '00:15', 5],
+    ['Fri', '06:00', '14:30', 1],
+  ];
+  const count = 3 + (card.id.length % 4);
+  return [
+    { id: `${card.id}-0`, dateLabel: 'Today', start: card.teamStart, end: card.end, spots: 2 },
+    ...extras.slice(0, count - 1).map((row, index) => ({
+      id: `${card.id}-${index + 1}`,
+      dateLabel: row[0],
+      start: row[1],
+      end: row[2],
+      spots: row[3],
+    })),
+  ];
+}
+
 export const HomeShiftScreen: React.FC = () => {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
@@ -507,6 +558,7 @@ export const HomeShiftScreen: React.FC = () => {
   );
   const live = useLiveQuote(card);
   const [trip, setTrip] = useState<'walk' | 'bike' | 'car' | 'transit' | null>(null);
+  const [slotId, setSlotId] = useState<string | null>(null);
   if (!shift || !card || !live) {
     return (
       <Shell title="Shift">
@@ -518,10 +570,14 @@ export const HomeShiftScreen: React.FC = () => {
     );
   }
   const address = card.address || shift.address;
+  const slots = jobSlots(card);
+  const slot = slots.find((item) => item.id === slotId) || slots[0];
+  const dates = [...new Set(slots.map((item) => item.dateLabel))];
   const mode = trip ?? live.mode;
   const travelMin = mode === 'walk' ? card.walkMin : mode === 'bike' ? card.bikeMin : mode === 'car' ? card.carMin : Math.max(8, Math.round(card.distanceKm * 3));
-  const arriveAt = Math.ceil((clock + travelMin) / 15) * 15;
-  const quarter = (value: string) => formatHM(Math.round(parseHM(value) / 15) * 15);
+  const shiftStart = parseHM(slot.start);
+  const arriveAt = plannedArrival(shiftStart, travelMin);
+  const chosen = { ...card, teamStart: slot.start, end: slot.end, id: slot.id, shiftId: slot.id };
   return (
     <View style={styles.screen}>
       <AppBackground />
@@ -543,14 +599,43 @@ export const HomeShiftScreen: React.FC = () => {
           onLogo={() => navigation.navigate('CompanyPublic', { companyName: card.company })}
         />
         <View style={styles.detailBody}>
-          <View style={styles.card}>
-            <Tx style={styles.cardTitle}>About this shift</Tx>
-            <Tx style={styles.jobBlurb}>
-              {card.title} at {card.company} in {card.city}. You are employed by {card.eor}. Extra Shift is only the platform. The unpaid break is {card.breakMin} minutes, set by the company. After the shift you receive 90% of the estimated net as a wage advance.
-            </Tx>
+          <SectionLabel>Choose your shift</SectionLabel>
+          <View style={styles.wrapChips}>
+            {dates.map((date) => {
+              const on = slot.dateLabel === date;
+              return (
+                <Pressable key={date} onPress={() => setSlotId(slots.find((item) => item.dateLabel === date)?.id || null)} style={[styles.dateChip, on && styles.dateChipOn]}>
+                  <Tx style={[styles.dateChipText, on && styles.dateChipTextOn]}>{date}</Tx>
+                </Pressable>
+              );
+            })}
           </View>
+          {slots.filter((item) => item.dateLabel === slot.dateLabel).map((item) => {
+            const on = item.id === slot.id;
+            return (
+              <Pressable key={item.id} onPress={() => setSlotId(item.id)} style={[styles.slotRow, on && styles.slotOn]}>
+                <Tx style={styles.cardTitle}>{item.start} – {item.end}</Tx>
+                <Tx style={styles.meta}>{item.spots} spots left</Tx>
+              </Pressable>
+            );
+          })}
+          <SectionLabel>What you'll do</SectionLabel>
           <View style={styles.card}>
-            <InfoRow icon="time-outline" label="Shift time" value={`${quarter(card.teamStart)} – ${quarter(card.end)}`} />
+            {tasksFor(card.title).map((task) => (
+              <Tx key={task} style={styles.bullet}>• {task}</Tx>
+            ))}
+          </View>
+          <SectionLabel>Requirements</SectionLabel>
+          <RequirementChips
+            items={card.requirements ?? ['18+ Years']}
+            onPress={(item) => {
+              const guide = guideForRequirement(item);
+              if (guide) navigation.navigate('CertificateGuide', { cert: guide.cert });
+            }}
+          />
+          <SectionLabel>This shift</SectionLabel>
+          <View style={styles.card}>
+            <InfoRow icon="time-outline" label="Shift time" value={`${slot.start} – ${slot.end}`} />
             <InfoRow icon="cafe-outline" label="Break" value={`${card.breakMin} min, set by ${card.company}`} />
             <InfoRow icon="navigate-outline" label="Arrive" value={`${formatHM(arriveAt)} · ${mode === 'transit' ? '9292' : mode}`} />
           </View>
@@ -562,20 +647,15 @@ export const HomeShiftScreen: React.FC = () => {
             <Tx style={styles.linkText}>More from {card.company}</Tx>
             <Ionicons name="chevron-forward" size={16} color="#8A8799" />
           </Pressable>
-          <SectionLabel>What you need</SectionLabel>
-          <RequirementChips
-            items={card.requirements ?? ['18+ Years']}
-            onPress={(item) => {
-              const guide = guideForRequirement(item);
-              if (guide) navigation.navigate('CertificateGuide', { cert: guide.cert });
-            }}
-          />
-          <SectionLabel>Your pay</SectionLabel>
-          <PayWords pay={live} />
+          <Pressable onPress={() => navigation.navigate('ContractExplainer')} style={styles.linkRow}>
+            <Ionicons name="document-text-outline" size={18} color="#7C3AED" />
+            <Tx style={styles.linkText}>Contract and pay · employed by {card.eor}</Tx>
+            <Ionicons name="chevron-forward" size={16} color="#8A8799" />
+          </Pressable>
         </View>
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-        <Primary label="Jump in" bolt onPress={() => navigation.navigate('JumpIn', { card })} />
+        <Primary label="Jump in" bolt onPress={() => navigation.navigate('JumpIn', { card: chosen })} />
       </View>
     </View>
   );
@@ -996,6 +1076,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  wrapChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+  dateChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: '#D9D0EE', backgroundColor: '#fff' },
+  dateChipOn: { backgroundColor: '#7C3AED', borderColor: '#7C3AED' },
+  dateChipText: { fontFamily: 'Poppins_600SemiBold', color: '#5B21B6' },
+  dateChipTextOn: { color: '#fff' },
+  slotRow: { marginTop: 8, backgroundColor: '#fff', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: '#EFEBF8', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  slotOn: { borderColor: '#7C3AED' },
+  bullet: { fontFamily: 'Poppins_500Medium', fontSize: 14, lineHeight: 22, color: '#3A3748' },
   primary: {
     backgroundColor: '#7C3AED',
     borderRadius: 16,
