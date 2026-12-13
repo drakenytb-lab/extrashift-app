@@ -147,6 +147,18 @@ function distanceLabel(km: number): string {
 }
 
 const PLACE_FONT = 12.5;
+const PIN_ICON = 14;
+
+function pinLineHeight(fontSize: number): number {
+  return Math.round((fontSize / PLACE_FONT) * PIN_ICON);
+}
+
+/** Cap center vs line-box center. Negative moves the glyphs up. */
+function pinTextShift(fontSize: number, lineHeight: number): number {
+  const baselineFromTop = (1050 / 1000) * fontSize;
+  const capCenterFromTop = baselineFromTop - (700 / 1000) * fontSize * 0.5;
+  return Number((lineHeight / 2 - capCenterFromTop).toFixed(1));
+}
 
 function fittedPlaceSize(text: string, width: number): number {
   const available = width > 0 ? width : 160;
@@ -173,7 +185,14 @@ function PlaceLine({ text }: { text: string }) {
         adjustsFontSizeToFit
         minimumFontScale={0.75}
         ellipsizeMode="clip"
-        style={[styles.placeLine, { fontSize: size, lineHeight: Math.round(size + 4) }]}
+        style={[
+          styles.placeLine,
+          {
+            fontSize: size,
+            lineHeight: pinLineHeight(size),
+            transform: [{ translateY: Platform.OS === 'ios' ? pinTextShift(size, pinLineHeight(size)) : 0 }],
+          },
+        ]}
       >
         {text}
       </Tx>
@@ -1198,7 +1217,15 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     backgroundColor: '#F4F0FE',
   },
-  locPillText: { fontFamily: 'Poppins_600SemiBold', fontSize: 12.5, lineHeight: 16, color: '#5B21B6' },
+  locPillText: {
+    fontFamily: 'Poppins_600SemiBold',
+    fontSize: 12.5,
+    lineHeight: PIN_ICON,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
+    color: '#5B21B6',
+    transform: [{ translateY: Platform.OS === 'ios' ? pinTextShift(12.5, PIN_ICON) : 0 }],
+  },
   inlineIcon: { width: 14, height: 14, alignItems: 'center', justifyContent: 'center' },
   filterBtn: {
     width: 40,
@@ -1536,7 +1563,7 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontFamily: 'Poppins_700Bold',
     fontSize: 12.5,
-    lineHeight: 16,
+    lineHeight: PIN_ICON,
     includeFontPadding: false,
     textAlignVertical: 'center',
     textShadowColor: 'rgba(0,0,0,0.5)',

@@ -1,6 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { ReactNode } from 'react';
+import GorhomBottomSheet, {
+  BottomSheetBackdrop,
+  BottomSheetScrollView,
+  BottomSheetView,
+  type BottomSheetBackdropProps,
+} from '@gorhom/bottom-sheet';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import {
   Animated,
   Dimensions,
@@ -181,55 +188,86 @@ export function BottomSheet({
   );
 }
 
-/** Shrink-wraps short content so a form sheet can fit it, and scrolls once it passes 92% of the screen. */
+const SHEET_GRABBER = 8 + 5 + 16;
+
+function SheetGrabber() {
+  return (
+    <View style={styles.sheetGrab}>
+      <View style={styles.sheetGrabBar} />
+    </View>
+  );
+}
+
+/**
+ * Classic bottom sheet: full width, square bottom corners, only the top
+ * corners rounded. Height is the measured content plus the home-indicator
+ * inset and 12pt. Taller than the screen becomes a full-height scrolling sheet.
+ */
 export function FittedSheet({ children }: { children: React.ReactNode }) {
   const navigation = useNavigation();
-  const maxHeight = Math.round(Dimensions.get('window').height * 0.92);
-  const [contentHeight, setContentHeight] = useState(0);
-  const lastDetent = useRef(0);
-  const tall = contentHeight > maxHeight;
+  const insets = useSafeAreaInsets();
+  const closing = useRef(false);
+  const [measured, setMeasured] = useState(0);
+  const windowHeight = Dimensions.get('window').height;
+  const tall = measured > windowHeight - SHEET_GRABBER;
+  const bottomPad = insets.bottom + 12;
 
-  const report = (height: number) => {
-    const next = Math.ceil(height);
-    if (next <= 0 || Math.abs(next - contentHeight) <= 2) return;
-    setContentHeight(next);
-    const fraction = Math.min(0.92, next / Dimensions.get('window').height);
-    const detent = Math.round(fraction * 1000) / 1000;
-    if (Math.abs(detent - lastDetent.current) < 0.005) return;
-    lastDetent.current = detent;
-    navigation.setOptions({ sheetAllowedDetents: [detent] });
-  };
+  const dismiss = useCallback(() => {
+    if (closing.current) return;
+    closing.current = true;
+    if (navigation.canGoBack()) navigation.goBack();
+  }, [navigation]);
 
-  const body = (
-    <>
-      <View style={styles.sheetGrab}>
-        <View style={styles.sheetGrabBar} />
-      </View>
-      {children}
-      <View style={styles.sheetBottom} />
-    </>
+  const renderBackdrop = useCallback(
+    (props: BottomSheetBackdropProps) => (
+      <BottomSheetBackdrop
+        {...props}
+        appearsOnIndex={0}
+        disappearsOnIndex={-1}
+        opacity={0.45}
+        pressBehavior="close"
+      />
+    ),
+    []
   );
 
-  if (tall) {
-    return (
-      <View style={{ height: maxHeight }} onLayout={(event) => report(event.nativeEvent.layout.height)}>
-        <ScrollView
-          style={styles.fittedScroll}
-          contentContainerStyle={styles.fittedContent}
-          contentInsetAdjustmentBehavior="never"
-          automaticallyAdjustsScrollIndicatorInsets={false}
-          keyboardShouldPersistTaps="handled"
-        >
-          {body}
-        </ScrollView>
-      </View>
-    );
-  }
-
   return (
-    <View style={styles.fittedContent} onLayout={(event) => report(event.nativeEvent.layout.height)}>
-      {body}
-    </View>
+    <GestureHandlerRootView style={styles.sheetHost}>
+      <GorhomBottomSheet
+        enableDynamicSizing
+        maxDynamicContentSize={windowHeight}
+        enablePanDownToClose
+        enableContentPanningGesture
+        enableHandlePanningGesture
+        bottomInset={0}
+        detached={false}
+        handleComponent={SheetGrabber}
+        backgroundStyle={styles.sheetFace}
+        backdropComponent={renderBackdrop}
+        onClose={dismiss}
+      >
+        {tall ? (
+          <BottomSheetScrollView
+            contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: bottomPad }}
+            contentInsetAdjustmentBehavior="never"
+            automaticallyAdjustsScrollIndicatorInsets={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            {children}
+          </BottomSheetScrollView>
+        ) : (
+          <BottomSheetView
+            style={{ paddingHorizontal: 20, paddingBottom: bottomPad }}
+            onLayout={(event) => {
+              const next = Math.ceil(event.nativeEvent.layout.height);
+              if (next > 0 && Math.abs(next - measured) > 2) setMeasured(next);
+            }}
+          >
+            {children}
+          </BottomSheetView>
+        )}
+      </GorhomBottomSheet>
+    </GestureHandlerRootView>
   );
 }
 
@@ -273,10 +311,14 @@ const styles = StyleSheet.create({
   },
   backMark: { fontSize: 30, lineHeight: 32, color: '#15131F', marginTop: -2, fontFamily: 'Poppins_500Medium' },
   sheetRoot: { flex: 1, justifyContent: 'flex-end' },
-  fittedShort: { flexGrow: 0 },
-  fittedScroll: { flex: 1 },
-  fittedContent: { paddingHorizontal: 20 },
-  sheetBottom: { height: 12 },
+  sheetHost: { flex: 1, backgroundColor: 'transparent' },
+  sheetFace: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+  },
   sheetGrab: { alignItems: 'center', marginTop: 8, marginBottom: 16 },
   sheetGrabBar: { width: 36, height: 5, borderRadius: 3, backgroundColor: '#C7C7CC' },
   sheetClose: {

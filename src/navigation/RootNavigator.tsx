@@ -49,13 +49,10 @@ import type {
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 const formSheetOptions = {
-  presentation: 'formSheet' as const,
+  presentation: 'transparentModal' as const,
   headerShown: false,
-  sheetAllowedDetents: [0.5],
-  sheetGrabberVisible: false,
-  sheetCornerRadius: 24,
-  sheetExpandsWhenScrolledToEdge: false,
-  contentStyle: { backgroundColor: '#ffffff' },
+  animation: 'none' as const,
+  contentStyle: { backgroundColor: 'transparent' },
 };
 const WorkerTab = createBottomTabNavigator<MainTabParamList>();
 const CompanyTab = createBottomTabNavigator<CompanyTabParamList>();
