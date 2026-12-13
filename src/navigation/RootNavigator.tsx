@@ -38,6 +38,8 @@ import { PostShiftScreen } from '../screens/company/PostShiftScreen';
 import { CompanyApplicantsScreen } from '../screens/company/CompanyApplicantsScreen';
 import { CompanyProfileScreen } from '../screens/company/CompanyProfileScreen';
 import { CompanyPublicScreen } from '../screens/CompanyPublicScreen';
+import { PaySheetScreen } from '../components/home/PayDetailsSheet';
+import { JumpInSheetScreen } from '../components/home/ShiftExperience';
 import type {
   CompanyTabParamList,
   MainTabParamList,
@@ -217,6 +219,32 @@ export const RootNavigator: React.FC = () => {
         <Stack.Screen name="ActiveShift" component={ActiveShiftScreen} />
         <Stack.Screen name="CertificateGuide" component={CertificateGuideScreen} />
         <Stack.Screen name="FullTimeDetail" component={FullTimeDetailScreen} />
+        <Stack.Screen
+          name="PaySheet"
+          component={PaySheetScreen}
+          options={{
+            presentation: 'formSheet',
+            headerShown: false,
+            sheetAllowedDetents: 'fitToContents',
+            sheetGrabberVisible: true,
+            sheetCornerRadius: 24,
+            sheetExpandsWhenScrolledToEdge: false,
+            contentStyle: { backgroundColor: '#ffffff' },
+          }}
+        />
+        <Stack.Screen
+          name="JumpIn"
+          component={JumpInSheetScreen}
+          options={{
+            presentation: 'formSheet',
+            headerShown: false,
+            sheetAllowedDetents: 'fitToContents',
+            sheetGrabberVisible: true,
+            sheetCornerRadius: 24,
+            sheetExpandsWhenScrolledToEdge: false,
+            contentStyle: { backgroundColor: '#ffffff' },
+          }}
+        />
       </Stack.Navigator>
     </NavigationContainer>
   );

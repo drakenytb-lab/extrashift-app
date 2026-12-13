@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   Animated,
+  Dimensions,
   Modal,
   Pressable,
   ScrollView,
@@ -10,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /**
@@ -179,33 +180,49 @@ export function BottomSheet({
   );
 }
 
-/**
- * Native iOS page sheet: system grabber, swipe-down dismiss, and a normal ScrollView.
- * Android uses the same modal; the back button calls onClose.
- */
-export function PageSheet({
-  visible,
-  onClose,
-  children,
-}: {
-  visible: boolean;
-  onClose: () => void;
-  children: React.ReactNode;
-}) {
+/** Shrink-wraps short content so a form sheet can fit it, and scrolls once it passes 92% of the screen. */
+export function FittedSheet({ children }: { children: React.ReactNode }) {
+  const insets = useSafeAreaInsets();
+  const maxHeight = Math.round(Dimensions.get('window').height * 0.92);
+  const [contentHeight, setContentHeight] = useState(0);
+  const tall = contentHeight > maxHeight;
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      presentationStyle="pageSheet"
-      allowSwipeDismissal
-      onRequestClose={onClose}
-      onDismiss={onClose}
+    <ScrollView
+      scrollEnabled={tall}
+      bounces={tall}
+      style={tall ? { maxHeight } : styles.fittedShort}
+      onContentSizeChange={(_, height) => {
+        const next = Math.ceil(height);
+        if (Math.abs(next - contentHeight) > 2) setContentHeight(next);
+      }}
+      contentContainerStyle={{ paddingTop: 8, paddingHorizontal: 20, paddingBottom: insets.bottom + 16 }}
+      showsVerticalScrollIndicator={tall}
+      keyboardShouldPersistTaps="handled"
     >
-      <View style={styles.page}>
-        <View style={styles.pageGrab} />
-        {children}
-      </View>
-    </Modal>
+      {children}
+    </ScrollView>
+  );
+}
+
+/** Bold X, centered in the light-purple circle. An SVG so the glyph has no font offset. */
+export function SheetCloseButton({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel="Close"
+      hitSlop={8}
+      style={styles.sheetClose}
+    >
+      <Svg width={16} height={16} viewBox="0 0 24 24">
+        <Path
+          d="M6 6l12 12M18 6L6 18"
+          stroke="#7C3AED"
+          strokeWidth={3}
+          strokeLinecap="round"
+        />
+      </Svg>
+    </Pressable>
   );
 }
 
@@ -227,14 +244,14 @@ const styles = StyleSheet.create({
   },
   backMark: { fontSize: 30, lineHeight: 32, color: '#15131F', marginTop: -2, fontFamily: 'Poppins_500Medium' },
   sheetRoot: { flex: 1, justifyContent: 'flex-end' },
-  page: { flex: 1, backgroundColor: '#fff', paddingTop: 8, paddingHorizontal: 20 },
-  pageGrab: {
-    width: 36,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: '#E3DEF0',
-    alignSelf: 'center',
-    marginBottom: 8,
+  fittedShort: { flexGrow: 0 },
+  sheetClose: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#F4F0FE',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   sheet: {
     backgroundColor: '#fff',

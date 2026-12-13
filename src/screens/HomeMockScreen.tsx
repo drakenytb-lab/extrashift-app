@@ -14,13 +14,12 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { AppBackground, BackButton, BottomSheet, PageSheet } from '../components/home/ScreenChrome';
-import { PayDetailsSheet } from '../components/home/PayDetailsSheet';
+import { AppBackground, BackButton, BottomSheet } from '../components/home/ScreenChrome';
 import { FrostedGlass } from '../components/home/FrostedGlass';
 import { getShot, subscribeShot } from '../shot/iosShot';
 import { iconSlotStyle, poppinsLineHeight, poppinsTextStyle } from '../components/home/poppinsAlign';
 import { AmberBolt, BuildingMark } from '../components/home/tabMarks';
-import { JoinConfirmBody, TravelMark } from '../components/home/ShiftExperience';
+import { TravelMark } from '../components/home/ShiftExperience';
 import MaskedViewBase from '@react-native-masked-view/masked-view';
 
 const MaskedView = MaskedViewBase as React.ComponentType<{
@@ -232,7 +231,6 @@ export const HomeMockScreen: React.FC<{
   const shotDetailOpened = React.useRef(false);
   const listRef = React.useRef<{ scrollTo: (options: { y: number; animated?: boolean }) => void } | null>(null);
   const [headerHeight, setHeaderHeight] = useState(0);
-  const [sheet, setSheet] = useState<LiveCardInput | null>(null);
   const [clock, setClock] = useState(() => Date.now());
   const [city, setCity] = useState(state.profile.city || 'Tilburg');
   const [radius, setRadius] = useState(state.filters.maxDistanceKm && state.filters.maxDistanceKm > 0 ? state.filters.maxDistanceKm : 50);
@@ -351,7 +349,7 @@ export const HomeMockScreen: React.FC<{
       }
       if (shot.screen === 'pay' || shot.screen === 'drag') {
         const card = demoLiveCards(amsterdamClock().minutes)[0];
-        if (card) setSheet(card);
+        if (card) navigation.navigate('PaySheet', { card });
       }
       if (shot.screen !== 'detail' || shotDetailOpened.current) return;
       const card = demoLiveCards(amsterdamClock().minutes).find((item) => item.id === 'demo-postnl');
@@ -364,23 +362,9 @@ export const HomeMockScreen: React.FC<{
     return subscribeShot(apply);
   }, [ensureShift, navigation]);
 
-  const [joinCard, setJoinCard] = useState<LiveCardInput | null>(null);
-
   const startJoin = (card: LiveCardInput) => {
     ensureShift(shiftFromCard(card));
-    setJoinCard(card);
-  };
-
-  const confirmJoin = () => {
-    if (!joinCard) return;
-    const shift = shiftFromCard(joinCard);
-    ensureShift(shift);
-    setJoinCard(null);
-    if (!workerReady(state.profile)) {
-      navigation.navigate('JoinOnboarding', { shiftId: shift.id });
-      return;
-    }
-    navigation.navigate('ContractPreview', { shiftId: shift.id });
+    navigation.navigate('JumpIn', { card });
   };
 
   const onRefresh = () => {
@@ -558,7 +542,7 @@ export const HomeMockScreen: React.FC<{
           nowSec={nowSec}
           pulse={pulse}
           onOpen={() => openShift(card)}
-          onInfo={() => setSheet(card)}
+          onInfo={() => navigation.navigate('PaySheet', { card })}
           onJump={() => startJoin(card)}
         />
       ))}
@@ -572,7 +556,7 @@ export const HomeMockScreen: React.FC<{
           pulse={pulse}
           tone="asap"
           onOpen={() => openShift(card)}
-          onInfo={() => setSheet(card)}
+          onInfo={() => navigation.navigate('PaySheet', { card })}
           onJump={() => startJoin(card)}
         />
       ))}
@@ -594,11 +578,6 @@ export const HomeMockScreen: React.FC<{
         style={styles.fade}
       />
 
-      <PayDetailsSheet
-        card={sheet}
-        visible={sheet != null}
-        onClose={() => setSheet(null)}
-      />
       <ChoiceSheet
         visible={locOpen}
         title="City and radius"
@@ -673,11 +652,6 @@ export const HomeMockScreen: React.FC<{
           <Tx style={styles.sheetSaveText}>Show shifts</Tx>
         </Pressable>
       </ChoiceSheet>
-      <PageSheet visible={joinCard != null} onClose={() => setJoinCard(null)}>
-        {joinCard ? (
-          <JoinConfirmBody card={joinCard} pay={computeLivePay(joinCard, nowMin, nowSec)} onConfirm={confirmJoin} />
-        ) : null}
-      </PageSheet>
       <BottomSheet
         visible={contractCard != null}
         onClose={() => setContractCard(null)}

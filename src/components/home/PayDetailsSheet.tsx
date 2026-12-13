@@ -1,9 +1,11 @@
-import React, { useRef } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React from 'react';
+import { Image, StyleSheet, Text, View } from 'react-native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { AmberBolt } from './tabMarks';
 import Svg, { Path } from 'react-native-svg';
-import { PageSheet } from './ScreenChrome';
-import { getShot } from '../../shot/iosShot';
+import { FittedSheet, SheetCloseButton } from './ScreenChrome';
+import type { RootStackParamList } from '../../navigation/types';
 import {
   formatEuro,
   formatHM,
@@ -20,29 +22,33 @@ function Tx(props: React.ComponentProps<typeof Text>) {
 }
 
 /** Pay sheet shared by the home card and shift detail. Numbers come from useLiveQuote. */
-export function PayDetailsSheet({
+export function PaySheetScreen() {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const route = useRoute<RouteProp<RootStackParamList, 'PaySheet'>>();
+  const card = route.params.card;
+  const pay = useLiveQuote(card);
+  if (!pay) return null;
+  return <PayDetailsBody card={card} pay={pay} onClose={() => navigation.goBack()} />;
+}
+
+function PayDetailsBody({
   card,
-  visible,
+  pay,
   onClose,
 }: {
-  card: LiveCardInput | null;
-  visible: boolean;
+  card: LiveCardInput;
+  pay: LivePay;
   onClose: () => void;
 }) {
-  const held = useRef(card);
-  if (card) held.current = card;
-  const data = held.current;
-  const pay = useLiveQuote(data);
-  if (!data || !pay) return null;
 
   const rows: Array<{ label: string; sub?: string; value: string; kind?: 'net' | 'instant' }> = [
-    { label: 'Hourly rate', sub: `Gross, set by ${data.company}`, value: `${formatEuro(pay.rate)} / h` },
+    { label: 'Hourly rate', sub: `Gross, set by ${card.company}`, value: `${formatEuro(pay.rate)} / h` },
     {
       label: 'Hours you are paid',
-      sub: `${formatHM(pay.paidStartMin)} – ${formatHM(pay.endMin)}${data.breakMin ? ` · minus ${data.breakMin} min break` : ''}`,
+      sub: `${formatHM(pay.paidStartMin)} – ${formatHM(pay.endMin)}${card.breakMin ? ` · minus ${card.breakMin} min break` : ''}`,
       value: formatHoursLabel(pay.hours),
     },
-    { label: `Break · ${data.breakMin} min`, sub: `Set by ${data.company}`, value: 'Unpaid' },
+    { label: `Break · ${card.breakMin} min`, sub: `Set by ${card.company}`, value: 'Unpaid' },
     {
       label: 'Gross pay',
       sub: `${formatEuro(pay.rate)} × ${String(pay.hours.toFixed(2)).replace('.', ',')} h`,
@@ -65,28 +71,10 @@ export function PayDetailsSheet({
   ];
 
   return (
-    <PageSheet visible={visible} onClose={onClose}>
-      <PayDetailsContent data={data} pay={pay} rows={rows} onClose={onClose} />
-    </PageSheet>
-  );
-}
-
-function PayDetailsContent({
-  data,
-  pay,
-  rows,
-  onClose,
-}: {
-  data: LiveCardInput;
-  pay: LivePay;
-  rows: Array<{ label: string; sub?: string; value: string; kind?: 'net' | 'instant' }>;
-  onClose: () => void;
-}) {
-  return (
-    <View style={styles.body}>
+    <FittedSheet>
       <View style={styles.head}>
         <View style={styles.logo}>
-          {data.variant === 'postnl' ? (
+          {card.variant === 'postnl' ? (
             <Image source={POSTNL_LOGO} style={styles.logoImg} resizeMode="contain" />
           ) : (
             <Svg width={28} height={28} viewBox="0 0 42 42">
@@ -100,25 +88,11 @@ function PayDetailsContent({
         <View style={{ flex: 1 }}>
           <Tx style={styles.title}>Pay details</Tx>
           <Tx style={styles.sub} numberOfLines={1}>
-            {data.title} · {data.company}
+            {card.title} · {card.company}
           </Tx>
         </View>
-        <Pressable onPress={onClose} style={styles.close} accessibilityRole="button" accessibilityLabel="Close">
-          <Tx style={styles.closeText}>×</Tx>
-        </Pressable>
+        <SheetCloseButton onPress={onClose} />
       </View>
-      <ScrollView
-        ref={(node) => {
-          if (getShot()?.screen === 'pay' && node) {
-            setTimeout(() => node.scrollToEnd({ animated: false }), 400);
-          }
-        }}
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        scrollEnabled
-        nestedScrollEnabled
-      >
         <View style={styles.rows}>
           {rows.map((row, index) => (
             <View key={row.label} style={[styles.row, index === rows.length - 1 && { borderBottomWidth: 0 }]}>
@@ -141,15 +115,11 @@ function PayDetailsContent({
           You get €{pay.instant} right after the shift, €{pay.rest} later.
         </Tx>
         <Tx style={styles.disclaimer}>Estimate. The final amount is on your payslip.</Tx>
-      </ScrollView>
-    </View>
+    </FittedSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  body: { flex: 1 },
-  scroll: { flex: 1 },
-  scrollContent: { paddingBottom: 36 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
   logo: {
     width: 38,
@@ -164,16 +134,6 @@ const styles = StyleSheet.create({
   logoImg: { width: 32, height: 32 },
   title: { fontFamily: 'Poppins_700Bold', fontSize: 18, letterSpacing: -0.3, color: '#15131F' },
   sub: { fontFamily: 'Poppins_500Medium', fontSize: 12, color: '#8A8799', marginTop: 1 },
-  close: {
-    marginLeft: 'auto',
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#F4F0FE',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  closeText: { fontSize: 20, lineHeight: 22, color: '#7C3AED', fontFamily: 'Poppins_500Medium' },
   rows: { borderRadius: 18, backgroundColor: '#FAF8FF', borderWidth: 1, borderColor: '#EFEBF8', paddingHorizontal: 14 },
   row: {
     flexDirection: 'row',

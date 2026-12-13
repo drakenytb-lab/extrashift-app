@@ -1,3 +1,5 @@
+import type { LiveCardInput } from '../components/home/livePay';
+
 export type ShiftsSegment = 'find' | 'live' | 'booked';
 
 export type MainTabParamList = {
@@ -37,4 +39,6 @@ export type RootStackParamList = {
   ActiveShift: { shiftId: string; applicationId: string };
   CertificateGuide: { cert: string };
   FullTimeDetail: { jobId: string };
+  PaySheet: { card: LiveCardInput };
+  JumpIn: { card: LiveCardInput };
 };

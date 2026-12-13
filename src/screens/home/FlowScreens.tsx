@@ -11,11 +11,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppBackground, PageSheet, ScreenHeader } from '../../components/home/ScreenChrome';
-import { PayDetailsSheet } from '../../components/home/PayDetailsSheet';
+import { AppBackground, ScreenHeader } from '../../components/home/ScreenChrome';
 import {
   InfoRow,
-  JoinConfirmBody,
   MapThumb,
   PayWords,
   RequirementChips,
@@ -424,8 +422,6 @@ export const HomeShiftScreen: React.FC = () => {
     [shift, state.language, Math.floor(clock / 30)]
   );
   const live = useLiveQuote(card);
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [payOpen, setPayOpen] = useState(false);
   if (!shift || !card || !live) {
     return (
       <Shell title="Shift">
@@ -437,19 +433,11 @@ export const HomeShiftScreen: React.FC = () => {
     );
   }
   const address = card.address || shift.address;
-  const continueJoin = () => {
-    setConfirmOpen(false);
-    if (!workerReady(state.profile)) {
-      navigation.navigate('JoinOnboarding', { shiftId: shift.id });
-      return;
-    }
-    navigation.navigate('ContractPreview', { shiftId: shift.id });
-  };
   return (
     <View style={styles.screen}>
       <AppBackground />
       <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 28 }}>
-        <ShiftHero card={card} pay={live} onBack={() => navigation.goBack()} onInfo={() => setPayOpen(true)} />
+        <ShiftHero card={card} pay={live} onBack={() => navigation.goBack()} onInfo={() => navigation.navigate('PaySheet', { card })} />
         <View style={styles.detailBody}>
           <View style={styles.card}>
             <InfoRow icon="time-outline" label="Shift time" value={`${card.teamStart} – ${card.end}`} />
@@ -472,12 +460,8 @@ export const HomeShiftScreen: React.FC = () => {
         </View>
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-        <Primary label="Jump in" bolt onPress={() => setConfirmOpen(true)} />
+        <Primary label="Jump in" bolt onPress={() => navigation.navigate('JumpIn', { card })} />
       </View>
-      <PageSheet visible={confirmOpen} onClose={() => setConfirmOpen(false)}>
-        <JoinConfirmBody card={card} pay={live} onConfirm={continueJoin} />
-      </PageSheet>
-      <PayDetailsSheet card={payOpen ? card : null} visible={payOpen} onClose={() => setPayOpen(false)} />
     </View>
   );
 };

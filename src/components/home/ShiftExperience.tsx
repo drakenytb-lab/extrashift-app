@@ -1,13 +1,18 @@
 import React from 'react';
-import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StackActions, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BackButton } from './ScreenChrome';
+import { BackButton, FittedSheet, SheetCloseButton } from './ScreenChrome';
 import { iconSlotStyle, poppinsTextStyle } from './poppinsAlign';
 import { AmberBolt } from './tabMarks';
-import { appleMapsUrl } from '../../data/homeCatalog';
+import { appleMapsUrl, shiftFromCard, workerReady } from '../../data/homeCatalog';
+import { useApp } from '../../state/AppContext';
+import { useLiveQuote } from './useLiveQuote';
+import type { RootStackParamList } from '../../navigation/types';
 import { BrandLogo } from './BrandLogo';
 import {
   formatDuration,
@@ -332,21 +337,23 @@ export function JoinConfirmBody({
   card,
   pay,
   onConfirm,
+  onClose,
 }: {
   card: LiveCardInput;
   pay: LivePay;
   onConfirm: () => void;
+  onClose: () => void;
 }) {
   return (
-    <View style={styles.confirmFill}>
+    <FittedSheet>
       <View style={styles.confirmHead}>
         <CompanyBadge variant={card.variant} company={card.company} size={48} />
         <View style={{ flex: 1 }}>
           <Tx style={styles.confirmTitle} numberOfLines={1}>{card.title}</Tx>
           <Tx style={styles.confirmSub} numberOfLines={1}>{card.company} · {card.city}</Tx>
         </View>
+        <SheetCloseButton onPress={onClose} />
       </View>
-      <ScrollView style={styles.confirmScroll} contentContainerStyle={styles.confirmScrollContent} keyboardShouldPersistTaps="handled">
       <Tx style={styles.arriveLabel}>Arrive at</Tx>
       <Tx style={styles.arriveBig}>{formatHM(pay.arriveMin)}</Tx>
       <Tx style={styles.confirmWindow}>
@@ -383,9 +390,24 @@ export function JoinConfirmBody({
           </View>
         </View>
         </Pressable>
-      </ScrollView>
-    </View>
+    </FittedSheet>
   );
+}
+
+export function JumpInSheetScreen() {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const route = useRoute<RouteProp<RootStackParamList, 'JumpIn'>>();
+  const card = route.params.card;
+  const pay = useLiveQuote(card);
+  const { state, ensureShift } = useApp();
+  if (!pay) return null;
+  const confirm = () => {
+    const shift = shiftFromCard(card);
+    ensureShift(shift);
+    const name = workerReady(state.profile) ? 'ContractPreview' : 'JoinOnboarding';
+    navigation.dispatch(StackActions.replace(name, { shiftId: shift.id }));
+  };
+  return <JoinConfirmBody card={card} pay={pay} onConfirm={confirm} onClose={() => navigation.goBack()} />;
 }
 
 export function SectionLabel({ children }: { children: string }) {
@@ -560,9 +582,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#15131F',
   },
-  confirmFill: { flex: 1 },
-  confirmScroll: { flex: 1 },
-  confirmScrollContent: { paddingBottom: 8 },
   grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: '#E3DEF0', alignSelf: 'center', marginBottom: 14 },
   confirmHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   confirmTitle: { fontFamily: 'Poppins_700Bold', fontSize: 18, color: '#15131F' },
