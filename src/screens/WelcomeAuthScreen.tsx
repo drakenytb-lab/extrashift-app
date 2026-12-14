@@ -19,6 +19,7 @@ import {
   TEST_COMPANY_ACCOUNTS,
   TEST_WORKER_ACCOUNTS,
 } from '../data/testAccounts';
+import { isPreLaunch } from '../config/preLaunch';
 import { readWebEntry } from '../lib/deviceLanguage';
 import { isDemoMode, supabase } from '../lib/supabaseClient';
 import { remoteSignIn, remoteSignUp } from '../services/sync';
@@ -103,7 +104,14 @@ export const WelcomeAuthScreen: React.FC = () => {
     setView('landing');
   };
 
+  const signupClosed = isPreLaunch && authMode === 'signup';
+
   const handleEmailContinue = async () => {
+    if (signupClosed) {
+      hapticError();
+      setErrorMsg(t.welcomeAuth.signupClosedBody);
+      return;
+    }
     const cleanEmail = email.trim().toLowerCase();
     if (!isEmail(cleanEmail)) {
       hapticError();
@@ -112,7 +120,7 @@ export const WelcomeAuthScreen: React.FC = () => {
     }
 
     if (authRole === 'worker') {
-      if (supabase) {
+      if (supabase && !isPreLaunch) {
         void supabase.auth.signInWithOtp({ email: cleanEmail, options: { shouldCreateUser: true } }).catch(() => {});
       }
       hapticSelection();
@@ -122,7 +130,7 @@ export const WelcomeAuthScreen: React.FC = () => {
       return;
     }
 
-    if (!isDemoMode) {
+    if (!isDemoMode && !isPreLaunch) {
       if (password.trim().length < 6) {
         hapticError();
         setErrorMsg(t.market.passwordTooShort);
@@ -321,7 +329,7 @@ export const WelcomeAuthScreen: React.FC = () => {
       }
       finishWorker(cleanEmail, fullName.trim());
     };
-    if (supabase) {
+    if (supabase && !isPreLaunch) {
       void supabase.auth.verifyOtp({ email: cleanEmail, token: code.trim(), type: 'email' }).then(({ error }) => {
         if (!error) finish();
         else finish();
@@ -345,7 +353,9 @@ export const WelcomeAuthScreen: React.FC = () => {
   const formSubtitle =
     view === 'code'
       ? t.welcomeAuth.codeSub
-      : authRole === 'company'
+      : signupClosed
+        ? t.welcomeAuth.signupClosedBody
+        : authRole === 'company'
         ? t.welcomeAuth.companyLoginSub
         : authMode === 'login'
           ? t.welcomeAuth.workerLoginSub
@@ -380,7 +390,9 @@ export const WelcomeAuthScreen: React.FC = () => {
             <View style={styles.pillRow}>
               <View style={styles.perkPill}>
                 <Ionicons name="cash-outline" size={14} color={theme.colors.primary} />
-                <Text style={styles.perkText}>{t.welcomeAuth.highlightRates}</Text>
+                <Text style={styles.perkText}>
+                  {isPreLaunch ? t.welcomeAuth.highlightRatesPreview : t.welcomeAuth.highlightRates}
+                </Text>
               </View>
               <View style={styles.perkPill}>
                 <Ionicons name="globe-outline" size={14} color={theme.colors.primary} />
@@ -502,7 +514,12 @@ export const WelcomeAuthScreen: React.FC = () => {
             </Pressable>
 
             <View style={styles.formCard}>
-              {view === 'email' ? (
+              {view === 'email' && signupClosed ? (
+                <View style={styles.closedBox}>
+                  <Ionicons name="lock-closed" size={18} color={theme.colors.primaryDark} />
+                  <Text style={styles.closedTitle}>{t.welcomeAuth.signupClosedTitle}</Text>
+                </View>
+              ) : view === 'email' ? (
                 <View style={styles.fieldGroupLast}>
                   {authRole === 'company' && authMode === 'signup' ? (
                     <>
@@ -581,7 +598,12 @@ export const WelcomeAuthScreen: React.FC = () => {
                   />
                   </>
                   ) : null}
-                  {isDemoMode ? (
+                  {isPreLaunch ? (
+                    <View style={styles.hintRow}>
+                      <Ionicons name="information-circle-outline" size={15} color={theme.colors.primary} />
+                      <Text style={styles.hint}>{t.welcomeAuth.previewLoginHint}</Text>
+                    </View>
+                  ) : isDemoMode ? (
                     <View style={styles.hintRow}>
                       <Ionicons name="information-circle-outline" size={15} color={theme.colors.primary} />
                       <Text style={styles.hint}>{t.market.demoBannerBody}</Text>
@@ -635,6 +657,12 @@ export const WelcomeAuthScreen: React.FC = () => {
               ) : null}
             </View>
 
+            {signupClosed && view === 'email' ? (
+              <View style={[styles.authSubmitOuter, styles.authSubmitClosed]}>
+                <Ionicons name="lock-closed" size={16} color={theme.colors.inkMuted} />
+                <Text style={styles.authSubmitClosedText}>{t.welcomeAuth.signupClosedBtn}</Text>
+              </View>
+            ) : (
             <Pressable
               onPress={view === 'email' ? handleEmailContinue : handleCodeSubmit}
               style={({ pressed }) => [styles.authSubmitOuter, pressed && styles.btnPressed]}
@@ -658,6 +686,20 @@ export const WelcomeAuthScreen: React.FC = () => {
                 </Text>
               </LinearGradient>
             </Pressable>
+            )}
+
+            {signupClosed && authRole === 'company' && view === 'email' ? (
+              <Pressable
+                onPress={() => {
+                  hapticSelection();
+                  setErrorMsg('');
+                  setAuthMode('login');
+                }}
+                style={styles.switchModeRow}
+              >
+                <Text style={styles.switchModeLink}>{t.welcomeAuth.previewSampleBtn}</Text>
+              </Pressable>
+            ) : null}
 
             {authRole === 'worker' && view === 'email' ? (
               <View style={styles.switchModeRow}>
@@ -717,6 +759,7 @@ export const WelcomeAuthScreen: React.FC = () => {
                       hapticSelection();
                       setErrorMsg('');
                       setEmail(account.email);
+                      if (isPreLaunch && authMode === 'signup') setAuthMode('login');
                     }}
                     style={styles.demoCompanyRow}
                   >
@@ -858,6 +901,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    maxWidth: '100%',
     backgroundColor: theme.colors.surface,
     borderWidth: 1,
     borderColor: theme.colors.border,
@@ -867,6 +911,7 @@ const styles = StyleSheet.create({
     ...theme.shadow.soft,
   },
   perkText: {
+    flexShrink: 1,
     fontSize: 12,
     fontFamily: 'PlusJakartaSans_700Bold',
     color: theme.colors.inkNav,
@@ -1134,6 +1179,40 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.22,
     shadowRadius: 14,
     elevation: 4,
+  },
+  authSubmitClosed: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: theme.colors.mutedSurface,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  authSubmitClosedText: {
+    fontSize: 15,
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    color: theme.colors.inkMuted,
+    letterSpacing: 0.2,
+  },
+  closedBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: theme.colors.primarySoft,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: theme.colors.primaryBorder,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+  },
+  closedTitle: {
+    flex: 1,
+    fontSize: 14,
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    color: theme.colors.ink,
   },
   switchModeRow: {
     flexDirection: 'row',

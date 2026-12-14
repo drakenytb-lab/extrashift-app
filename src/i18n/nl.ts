@@ -534,6 +534,13 @@ export const nl = {
     demoWorkerVerified: 'Geverifieerd · Direct aanmelden',
     autofillCode: 'Vul {code} in',
     highlightRates: '€18–€27/u transparant',
+    highlightRatesPreview: 'Voorbeeld: snel betaald na goedgekeurde uren (demo)',
+    signupClosedTitle: 'Aanmelden is gesloten',
+    signupClosedBody:
+      'Deze preview maakt geen account aan. De app is nog niet live, dus er zijn geen echte shifts of betalingen. Log in met een voorbeeldaccount om rond te kijken.',
+    signupClosedBtn: 'Aanmelden gesloten',
+    previewLoginHint: 'Alleen een voorbeeld. Dit maakt geen echt account aan.',
+    previewSampleBtn: 'Rondkijken met een voorbeeldbedrijf',
     highlightLanguages: '5 talen • Heel NL',
     loginBtn: 'INLOGGEN',
     signupBtn: 'AANMELDEN',
@@ -570,6 +577,9 @@ export const nl = {
   market: {
     demoBanner: 'DEMOMODUS',
     demoBannerBody: 'Er zijn geen Supabase-sleutels. Accounts, shifts en aanmeldingen blijven in deze browser.',
+    preLaunchBanner: 'VOORBEELD',
+    preLaunchBannerBody:
+      'Dit is een demo. De app is nog niet live. Geen echte shifts of betalingen. We starten pas zodra de samenwerking met een erkende partner rond is.',
     passwordTooShort: 'Gebruik minstens 6 tekens.',
     wrongPassword: 'Dit e-mailadres of wachtwoord klopt niet.',
     accountExists: 'Er staat al een account met dit e-mailadres op dit apparaat.',

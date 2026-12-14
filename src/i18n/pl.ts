@@ -536,6 +536,13 @@ export const pl: TranslationSchema = {
     demoWorkerVerified: 'Zweryfikowany · Gotowy do aplikacji',
     autofillCode: 'Użyj {code}',
     highlightRates: '€18–€27/godz. z góry',
+    highlightRatesPreview: 'Przykład: szybko po zatwierdzonych godzinach (demo)',
+    signupClosedTitle: 'Rejestracja jest zamknięta',
+    signupClosedBody:
+      'Ten podgląd nie zakłada konta. Aplikacja nie jest jeszcze live, więc nie ma prawdziwych zmian ani wypłat. Zaloguj się kontem przykładowym, żeby zobaczyć aplikację.',
+    signupClosedBtn: 'Rejestracja zamknięta',
+    previewLoginHint: 'Tylko podgląd. Nie powstaje prawdziwe konto.',
+    previewSampleBtn: 'Zobacz aplikację na przykładowej firmie',
     highlightLanguages: '5 języków • Cała NL',
     loginBtn: 'ZALOGUJ SIĘ',
     signupBtn: 'ZAREJESTRUJ SIĘ',
@@ -572,6 +579,9 @@ export const pl: TranslationSchema = {
   market: {
     demoBanner: 'TRYB DEMO',
     demoBannerBody: 'Brak kluczy Supabase. Konta, zmiany i zgłoszenia zostają w tej przeglądarce.',
+    preLaunchBanner: 'PODGLĄD',
+    preLaunchBannerBody:
+      'Tylko demo. Aplikacja nie jest jeszcze live. Nie ma prawdziwych zmian ani wypłat. Startujemy, gdy podpiszemy umowę z uznanym partnerem.',
     passwordTooShort: 'Użyj co najmniej 6 znaków.',
     wrongPassword: 'Ten e-mail lub hasło nie pasuje.',
     accountExists: 'Konto z tym e-mailem jest już na tym urządzeniu.',
