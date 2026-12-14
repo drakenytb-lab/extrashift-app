@@ -1,3 +1,4 @@
+import { isPreLaunch } from '../config/preLaunch';
 import type { CompanyApplicant, CompanyProfile, Shift, ShiftApplication } from '../types';
 import { supabase } from '../lib/supabaseClient';
 
@@ -19,6 +20,7 @@ function errorText(error: { message: string } | null): string | null {
 }
 
 export async function pushCompany(profile: CompanyProfile): Promise<string | null> {
+  if (isPreLaunch) return null;
   const client = supabase;
   const id = await userId();
   if (!client || !id) return null;
@@ -39,6 +41,7 @@ export async function pushCompany(profile: CompanyProfile): Promise<string | nul
 }
 
 export async function pushShift(shift: Shift): Promise<string | null> {
+  if (isPreLaunch) return null;
   const client = supabase;
   const id = await userId();
   if (!client || !id) return null;
@@ -61,6 +64,7 @@ export async function pushApplication(
   application: ShiftApplication,
   applicant: CompanyApplicant | null
 ): Promise<string | null> {
+  if (isPreLaunch) return null;
   const client = supabase;
   const id = await userId();
   if (!client || !id) return null;
@@ -91,6 +95,7 @@ export async function pushApplicationStatus(
   status: 'pending' | 'accepted' | 'rejected' | 'completed' | 'no_show' | 'cancelled',
   payload?: { application?: ShiftApplication; applicant?: CompanyApplicant }
 ): Promise<string | null> {
+  if (isPreLaunch) return null;
   const client = supabase;
   if (!client) return null;
   const result = await client
@@ -101,6 +106,7 @@ export async function pushApplicationStatus(
 }
 
 export async function pullMarketplace(): Promise<RemoteBundle | null> {
+  if (isPreLaunch) return null;
   const client = supabase;
   const id = await userId();
   if (!client || !id) return null;
@@ -203,6 +209,7 @@ export interface RemoteAuthInput {
 export async function remoteSignUp(
   input: RemoteAuthInput
 ): Promise<{ ok: true; needsEmailConfirm: boolean; warning?: string } | { ok: false; message: string }> {
+  if (isPreLaunch) return { ok: false, message: 'Sign-up is closed during the preview.' };
   const client = supabase;
   if (!client) return { ok: false, message: 'Supabase is not configured.' };
   const { data, error } = await client.auth.signUp({
@@ -236,6 +243,7 @@ export async function remoteSignIn(
   email: string,
   password: string
 ): Promise<{ ok: true } | { ok: false; message: string }> {
+  if (isPreLaunch) return { ok: false, message: 'Live sign-in is closed during the preview.' };
   const client = supabase;
   if (!client) return { ok: false, message: 'Supabase is not configured.' };
   const { error } = await client.auth.signInWithPassword({ email, password });

@@ -536,6 +536,13 @@ export const hu: TranslationSchema = {
     demoWorkerVerified: 'Ellenőrzött · Azonnal jelentkezhet',
     autofillCode: '{code} beírása',
     highlightRates: '€18–€27/ó átláthatóan',
+    highlightRatesPreview: 'Példa: gyorsan a jóváhagyott órák után (demó)',
+    signupClosedTitle: 'A regisztráció zárva',
+    signupClosedBody:
+      'Ez az előnézet nem hoz létre fiókot. Az app még nem él, ezért nincsenek valódi műszakok vagy kifizetések. Nézz körül egy mintafiókkal.',
+    signupClosedBtn: 'Regisztráció zárva',
+    previewLoginHint: 'Csak előnézet. Nem jön létre valódi fiók.',
+    previewSampleBtn: 'Nézz körül egy mintacéggel',
     highlightLanguages: '5 nyelv • Egész NL',
     loginBtn: 'BEJELENTKEZÉS',
     signupBtn: 'REGISZTRÁCIÓ',
@@ -572,6 +579,9 @@ export const hu: TranslationSchema = {
   market: {
     demoBanner: 'DEMÓ MÓD',
     demoBannerBody: 'Nincsenek Supabase kulcsok. A fiókok, műszakok és jelentkezések ebben a böngészőben maradnak.',
+    preLaunchBanner: 'ELŐNÉZET',
+    preLaunchBannerBody:
+      'Csak demó. Az app még nem él. Nincsenek valódi műszakok vagy kifizetések. Akkor indulunk, ha egy elismert partnerrel megvan a megállapodás.',
     passwordTooShort: 'Legalább 6 karaktert használj.',
     wrongPassword: 'Az e-mail vagy a jelszó nem egyezik.',
     accountExists: 'Ezzel az e-maillel már van fiók ezen az eszközön.',
