@@ -278,27 +278,11 @@ export const CompanyProfileScreen: React.FC = () => {
           <Text style={styles.hqAddress}>{t.profile.hqAddress}</Text>
           <View style={styles.supportButtons}>
             <Pressable
-              onPress={() => Linking.openURL(brandConfig.supportTelUrl).catch(() => {})}
-              style={styles.supportRow}
-            >
-              <Ionicons name="call-outline" size={18} color={theme.colors.primary} />
-              <Text style={styles.supportText}>{t.profile.callSupport}</Text>
-            </Pressable>
-            <Pressable
               onPress={() => Linking.openURL(brandConfig.supportMailto).catch(() => {})}
               style={styles.supportRow}
             >
               <Ionicons name="mail-outline" size={18} color={theme.colors.primary} />
-              <Text style={styles.supportText}>{t.profile.emailSupport}</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => Linking.openURL(brandConfig.supportWhatsAppUrl).catch(() => {})}
-              style={[styles.supportRow, styles.waRow]}
-            >
-              <Ionicons name="logo-whatsapp" size={18} color={theme.colors.success} />
-              <Text style={[styles.supportText, styles.waText]}>
-                {t.profile.whatsappSupport}
-              </Text>
+              <Text style={styles.supportText}>{brandConfig.supportEmail}</Text>
             </Pressable>
           </View>
         </View>

@@ -45,7 +45,7 @@ import { DUTCH_CITIES } from '../data/dutchCities';
 import { distanceKmBetween } from '../lib/geo';
 import { FilterPanel, LocationFinder, type PlaceHit } from '../components/home/HomeFindSheets';
 import { PRESET_CATEGORIES, categoryMatch, inferCategories } from '../components/home/jobCategories';
-import { FULL_TIME_JOBS, appleMapsUrl, loadNotices, shiftFromCard, workerReady } from '../data/homeCatalog';
+import { FULL_TIME_JOBS, loadNotices, shiftFromCard } from '../data/homeCatalog';
 import { pushNotice } from '../data/homeCatalog';
 import { isDemoMode } from '../lib/supabaseClient';
 import { shiftsForWorkerBrowse } from '../lib/ownership';
@@ -73,6 +73,7 @@ import {
 } from '../components/home/livePay';
 import { BrandLogo, BrandWatermark } from '../components/home/BrandLogo';
 import { companyBrand } from '../components/home/companyBrand';
+import { payWords } from '../lib/payCopy';
 
 const ES_LOGO = require('../../assets/es-logo.png');
 const POSTNL_COVER = require('../../assets/postnl-cover-hd.png');
@@ -254,6 +255,7 @@ function fromShift(shift: Shift, language: LanguageCode): LiveCardInput {
     breakMin: shift.breakMinutes || 30,
     eor: name,
     variant,
+    spotsLeft: shift.spotsLeft,
   };
 }
 
@@ -605,29 +607,39 @@ export const HomeMockScreen: React.FC<{
           paddingBottom: insets.bottom + 64 + 72,
         }}
       >
-      <Pressable onPress={() => navigation.navigate('ContractExplainer')} style={styles.info} accessibilityRole="button">
-        <View style={styles.infoIcon}>
-          <Svg width={25} height={25} viewBox="0 0 24 24" fill="none">
-            <Path
-              d="M12 3l7 2.8v5.4c0 4.6-3 8.1-7 9.8-4-1.7-7-5.2-7-9.8V5.8z"
-              stroke="#7C3AED"
-              strokeWidth={1.9}
-              strokeLinejoin="round"
-            />
-            <Path d="M9 12l2.2 2.2L15.5 10" stroke="#7C3AED" strokeWidth={1.9} strokeLinecap="round" />
-          </Svg>
-        </View>
-        <View style={styles.infoText}>
-            <Tx style={styles.infoTitle} numberOfLines={1}>
-              {phrases.contractTitle}
-            </Tx>
-            <Tx style={styles.infoSub} numberOfLines={1}>
-              {phrases.contractSub}
-            </Tx>
-        </View>
-        <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-          <Path d="M9 5l7 7-7 7" stroke="#7C3AED" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
-        </Svg>
+      <Pressable onPress={() => navigation.navigate('ContractExplainer')} accessibilityRole="button">
+        <LinearGradient
+          colors={['#3B1578', '#6D28D9', '#8B5CF6']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.promise}
+        >
+          <View style={styles.promiseIcon}>
+            <Svg width={26} height={26} viewBox="0 0 24 24" fill="none">
+              <Path
+                d="M12 3l7 2.8v5.4c0 4.6-3 8.1-7 9.8-4-1.7-7-5.2-7-9.8V5.8z"
+                fill="rgba(255,255,255,0.16)"
+                stroke="#FFFFFF"
+                strokeWidth={1.6}
+                strokeLinejoin="round"
+              />
+              <Path d="M9 12.1l2.1 2.1L15.4 10" stroke="#FFFFFF" strokeWidth={1.8} strokeLinecap="round" />
+            </Svg>
+          </View>
+          <View style={styles.infoText}>
+            <Tx style={styles.promiseKicker}>{state.language === 'nl' ? 'ONZE BELOFTE' : 'OUR PROMISE'}</Tx>
+            <Tx style={styles.promiseTitle}>{phrases.contractTitle}</Tx>
+            <Tx style={styles.promiseSub}>{phrases.contractSub}</Tx>
+            <View style={styles.promiseChips}>
+              {(state.language === 'nl'
+                ? ['Contract', 'Veilig loon', 'Belasting', 'Verzekering']
+                : ['Contract', 'Safe pay', 'Taxes', 'Insurance']
+              ).map((label) => (
+                <Tx key={label} style={styles.promiseChip}>{label}</Tx>
+              ))}
+            </View>
+          </View>
+        </LinearGradient>
       </Pressable>
 
       {toast ? <Tx style={styles.toast}>{toast}</Tx> : null}
@@ -773,11 +785,6 @@ export const HomeMockScreen: React.FC<{
             if (!contractCard || !contractAgreed) return;
             const shift = shiftFromCard(contractCard);
             ensureShift(shift);
-            if (!workerReady(state.profile)) {
-              setContractCard(null);
-              navigation.navigate('JoinOnboarding', { shiftId: shift.id });
-              return;
-            }
             const applicationId = joinShiftNow(shift);
             if (!applicationId) return;
             pushNotice({
@@ -816,6 +823,10 @@ const LiveCardView: React.FC<{
   const pay = tone === 'asap' ? quoteFor(card, nowMin, nowSec) : computeLivePay(card, nowMin, nowSec);
   const money = fullShiftMoney(card);
   const words = homePhrases(state.language);
+  const payLine = payWords({ rate: money.rate, net: money.net, instant: money.instant, rest: money.net - money.instant }, state.language);
+  const spots = card.spotsLeft ?? 0;
+  const spotsColor = spots > 20 ? '#15803D' : spots > 10 ? '#C2410C' : '#B91C1C';
+  const spotsBg = spots > 20 ? '#DCFCE7' : spots > 10 ? '#FFEDD5' : '#FEE2E2';
   const ring = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.8] });
   const ringOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] });
   const travelMins = pay.mode === 'walk' ? card.walkMin : pay.mode === 'bike' ? card.bikeMin : card.carMin;
@@ -904,6 +915,13 @@ const LiveCardView: React.FC<{
         )}
       </View>
 
+      {spots > 0 ? (
+        <View style={[styles.spotsFloat, { backgroundColor: spotsBg }]} pointerEvents="none">
+          <Tx style={[styles.spotsText, { color: spotsColor }]}>
+            {state.language === 'nl' ? `${spots} plekken` : `${spots} left`}
+          </Tx>
+        </View>
+      ) : null}
       <View style={styles.cardCopy} pointerEvents="box-none">
       <Tx
         pointerEvents="none"
@@ -916,7 +934,7 @@ const LiveCardView: React.FC<{
       </Tx>
       <View style={styles.netRow} pointerEvents="box-none">
         <View style={styles.netLeft} pointerEvents="box-none">
-          <Tx pointerEvents="none" style={styles.net} numberOfLines={1}>{netText ?? `€${money.net} net`}</Tx>
+          <Tx pointerEvents="none" style={styles.net} numberOfLines={1}>{netText ?? payLine.net}</Tx>
           <Pressable
             onPress={onInfo}
             hitSlop={8}
@@ -933,11 +951,16 @@ const LiveCardView: React.FC<{
         </View>
         <View style={styles.instantInline} pointerEvents="none">
           <View style={iconSlotStyle(12)}><AmberBolt fontSize={12} /></View>
-          <Tx style={[styles.instantText, poppinsTextStyle(12)]} numberOfLines={1}>
-            {instantText ?? `€${money.instant} ${words.instant}`}
+          <Tx style={[styles.instantText, poppinsTextStyle(12)]} numberOfLines={2}>
+            {instantText ?? payLine.instant}
           </Tx>
         </View>
       </View>
+      <Tx pointerEvents="none" style={styles.payWhy} numberOfLines={2}>
+        {state.language === 'nl'
+          ? `90% voorschot · rest met de loonstrook · fee €0`
+          : `90% advance · rest with payroll · €0 fee`}
+      </Tx>
       <View style={styles.cardFoot}>
       <View style={styles.arriveWrap} pointerEvents="none">
         <View style={styles.arrive}>
@@ -968,7 +991,12 @@ const LiveCardView: React.FC<{
           </View>
           <PlaceLine company={card.company} city={card.city} distance={distanceLabel(card.distanceKm)} />
         </View>
-        <Pressable onPress={onJump} hitSlop={8} style={styles.jump} accessibilityRole="button">
+        <Pressable
+          onPress={onJump}
+          hitSlop={8}
+          style={({ pressed }) => [styles.jump, pressed && { opacity: 0.82, transform: [{ scale: 0.98 }] }]}
+          accessibilityRole="button"
+        >
           <Tx style={[styles.jumpText, poppinsTextStyle(13)]}>{words.jump}</Tx>
           <View style={iconSlotStyle(13)}><AmberBolt fontSize={13} /></View>
         </Pressable>
@@ -1378,6 +1406,60 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderRadius: 8,
   },
+  promise: {
+    marginHorizontal: 20,
+    marginTop: 14,
+    borderRadius: 22,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    gap: 12,
+    shadowColor: '#4C1D95',
+    shadowOpacity: 0.28,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 4,
+  },
+  promiseIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  promiseKicker: {
+    fontFamily: 'Poppins_700Bold',
+    fontSize: 10,
+    letterSpacing: 1.1,
+    color: 'rgba(255,255,255,0.72)',
+  },
+  promiseTitle: {
+    fontFamily: 'Poppins_700Bold',
+    fontSize: 16,
+    lineHeight: 21,
+    color: '#FFFFFF',
+    marginTop: 2,
+  },
+  promiseSub: {
+    fontFamily: 'Poppins_500Medium',
+    fontSize: 12.5,
+    lineHeight: 17,
+    color: 'rgba(255,255,255,0.88)',
+    marginTop: 4,
+  },
+  promiseChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
+  promiseChip: {
+    overflow: 'hidden',
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    color: '#FFFFFF',
+    fontFamily: 'Poppins_600SemiBold',
+    fontSize: 11,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
   info: {
     marginHorizontal: 20,
     marginTop: 14,
@@ -1388,11 +1470,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 14,
     gap: 12,
-    shadowColor: '#15131F',
-    shadowOpacity: 0.06,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 2,
   },
   infoIcon: {
     width: 42,
@@ -1596,6 +1673,23 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,
   },
+  payWhy: {
+    color: 'rgba(255,255,255,0.92)',
+    fontFamily: 'Poppins_500Medium',
+    fontSize: 11,
+    lineHeight: 15,
+    marginTop: 6,
+  },
+  spotsFloat: {
+    position: 'absolute',
+    top: 78,
+    right: 16,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    zIndex: 3,
+  },
+  spotsText: { fontFamily: 'Poppins_700Bold', fontSize: 11 },
   grossRow: {
     position: 'absolute',
     top: 134,

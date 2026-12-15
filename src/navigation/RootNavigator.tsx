@@ -42,6 +42,7 @@ import { CompanyApplicantsScreen } from '../screens/company/CompanyApplicantsScr
 import { CompanyProfileScreen } from '../screens/company/CompanyProfileScreen';
 import { CompanyPublicScreen } from '../screens/CompanyPublicScreen';
 import { ProfilePageScreen } from '../screens/ProfilePageScreen';
+import { LegalScreen } from '../screens/LegalScreen';
 import { PaySheetScreen } from '../components/home/PayDetailsSheet';
 import { JumpInSheetScreen } from '../components/home/ShiftExperience';
 import type {
@@ -215,6 +216,7 @@ export const RootNavigator: React.FC = () => {
         <Stack.Screen name="ShiftDetail" component={ShiftDetailScreen} />
         <Stack.Screen name="CompanyPublic" component={CompanyPublicScreen} />
         <Stack.Screen name="ProfilePage" component={ProfilePageScreen} />
+        <Stack.Screen name="Legal" component={LegalScreen} />
         <Stack.Screen name="HomeInbox" component={HomeInboxScreen} />
         <Stack.Screen name="Messages" component={MessagesScreen} />
         <Stack.Screen name="ChatDetail" component={ChatDetailScreen} />

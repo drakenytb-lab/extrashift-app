@@ -35,30 +35,16 @@ import type { UserRole, WorkerProfile } from '../types';
 import { hapticError, hapticSelection, hapticSuccess } from '../utils/haptics';
 import { workerCanApply } from '../utils/profileReady';
 
-type AuthView = 'landing' | 'email' | 'code';
+type AuthView = 'landing' | 'email' | 'code' | 'method' | 'details';
+
+function isPersonalEmail(value: string): boolean {
+  return /@(gmail|googlemail|icloud|me\.com|mac\.com|outlook|hotmail|live\.|msn|yahoo|proton|protonmail|gmx|ziggo|kpn|xs4all|aol)\./i.test(value);
+}
 type AuthMode = 'login' | 'signup';
 
 function isEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
-
-const ProgressDots: React.FC<{ step: 0 | 1 | 2 }> = ({ step }) => (
-  <View style={styles.dotsRow}>
-    {[0, 1, 2].map((idx) => (
-      <View
-        key={idx}
-        style={[
-          styles.progressDot,
-          idx === step
-            ? styles.progressDotActive
-            : idx < step
-              ? styles.progressDotDone
-              : undefined,
-        ]}
-      />
-    ))}
-  </View>
-);
 
 export const WelcomeAuthScreen: React.FC = () => {
   const {
@@ -87,6 +73,8 @@ export const WelcomeAuthScreen: React.FC = () => {
   const [kvkNumber, setKvkNumber] = useState('');
   const [fullName, setFullName] = useState('');
   const [code, setCode] = useState('');
+  const [signupIban, setSignupIban] = useState('');
+  const [signupCity, setSignupCity] = useState('Tilburg');
   const [errorMsg, setErrorMsg] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -107,7 +95,7 @@ export const WelcomeAuthScreen: React.FC = () => {
   const signupClosed = isPreLaunch && authMode === 'signup';
 
   const handleEmailContinue = async () => {
-    if (signupClosed) {
+    if (signupClosed && authRole !== 'worker') {
       hapticError();
       setErrorMsg(t.welcomeAuth.signupClosedBody);
       return;
@@ -120,6 +108,11 @@ export const WelcomeAuthScreen: React.FC = () => {
     }
 
     if (authRole === 'worker') {
+      if (isPersonalEmail(cleanEmail)) {
+        hapticSelection();
+        setView('method');
+        return;
+      }
       if (supabase && !isPreLaunch) {
         void supabase.auth.signInWithOtp({ email: cleanEmail, options: { shouldCreateUser: true } }).catch(() => {});
       }
@@ -271,10 +264,10 @@ export const WelcomeAuthScreen: React.FC = () => {
 
     const emptyProfile: Partial<WorkerProfile> = {
       fullName: demo?.fullName || registered?.fullName || signupName.trim() || '',
-      city: demo?.city || registered?.city || '',
+      iban: signupIban.replace(/\s/g, '').toUpperCase(),
+      city: demo?.city || registered?.city || signupCity.trim(),
       phone: demo?.phone || registered?.phone || '',
       email: cleanEmail,
-      iban: '',
       kvkNumber: '',
       btwNumber: '',
       certificates: [],
@@ -327,6 +320,11 @@ export const WelcomeAuthScreen: React.FC = () => {
         finishCompany(cleanEmail);
         return;
       }
+      if (fullName.trim().length < 2 || signupIban.replace(/\s/g, '').length < 15) {
+        setErrorMsg('');
+        setView('details');
+        return;
+      }
       finishWorker(cleanEmail, fullName.trim());
     };
     if (supabase && !isPreLaunch) {
@@ -367,7 +365,7 @@ export const WelcomeAuthScreen: React.FC = () => {
       <AppBackground />
         <SafeAreaView style={styles.landingSafe}>
           <View style={styles.landingTopBar}>
-            <ProgressDots step={0} />
+            <View />
             <LanguageButton
               language={state.language}
               label={t.common.languageBtnLabel}
@@ -402,8 +400,26 @@ export const WelcomeAuthScreen: React.FC = () => {
           </View>
 
           <View style={styles.bottomActions}>
+            <TextInput
+              value={email}
+              onChangeText={(value) => {
+                setEmail(value);
+                setErrorMsg('');
+              }}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="email-address"
+              placeholder={t.welcomeAuth.emailPlaceholder}
+              placeholderTextColor={theme.colors.inkMuted}
+              style={styles.emailField}
+            />
+            {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
             <Pressable
-              onPress={() => openAuth('worker', 'signup')}
+              onPress={() => {
+                setAuthRole('worker');
+                setAuthMode('signup');
+                handleEmailContinue();
+              }}
               style={({ pressed }) => [styles.primaryBtnOuter, pressed && styles.btnPressed]}
             >
               <LinearGradient
@@ -412,38 +428,8 @@ export const WelcomeAuthScreen: React.FC = () => {
                 end={{ x: 1, y: 1 }}
                 style={styles.primaryBtnInner}
               >
-                <Text style={styles.primaryBtnText}>{t.welcomeAuth.signupBtn}</Text>
+                <Text style={styles.primaryBtnText}>{state.language === 'nl' ? 'Volgende' : 'Next'}</Text>
               </LinearGradient>
-            </Pressable>
-
-            <Pressable
-              onPress={() => openAuth('worker', 'login')}
-              style={({ pressed }) => [styles.outlineBtn, pressed && styles.outlineBtnPressed]}
-            >
-              <Text style={styles.outlineBtnText}>{t.welcomeAuth.loginBtn}</Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => {
-                setEmail('apple.user@privaterelay.appleid.com');
-                setAuthRole('worker');
-                setAuthMode('login');
-                setView('code');
-              }}
-              style={({ pressed }) => [styles.outlineBtn, pressed && styles.outlineBtnPressed]}
-            >
-              <Text style={styles.outlineBtnText}>{t.welcomeAuth.continueApple}</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => {
-                setEmail('google.user@gmail.com');
-                setAuthRole('worker');
-                setAuthMode('login');
-                setView('code');
-              }}
-              style={({ pressed }) => [styles.outlineBtn, pressed && styles.outlineBtnPressed]}
-            >
-              <Text style={styles.outlineBtnText}>{t.welcomeAuth.continueGoogle}</Text>
             </Pressable>
 
             <View style={styles.clientSection}>
@@ -470,6 +456,90 @@ export const WelcomeAuthScreen: React.FC = () => {
     );
   }
 
+  if (view === 'method' || view === 'details') {
+    const nl = state.language === 'nl';
+    return (
+      <View style={styles.root}>
+        <AppBackground />
+        <SafeAreaView style={styles.authSafe}>
+          <View style={styles.authTopBar}>
+            <BackButton
+              onPress={() => {
+                setErrorMsg('');
+                setView(view === 'details' ? 'method' : 'landing');
+              }}
+            />
+            <LanguageButton language={state.language} onPress={() => setLangModalOpen(true)} />
+          </View>
+          <ScrollView contentContainerStyle={styles.authScroll} keyboardShouldPersistTaps="handled">
+            <Text style={styles.authTitle}>
+              {view === 'method' ? (nl ? 'Hoe wil je verder?' : 'How do you want to continue?') : (nl ? 'Je gegevens' : 'Your details')}
+            </Text>
+            <Text style={styles.authSub}>
+              {view === 'method'
+                ? email
+                : nl
+                  ? 'Je naam en IBAN zijn nodig voor uitbetaling. Apple en Google hebben op deze testbuild nog geen eigen login; we gaan verder met dit e-mailadres.'
+                  : 'Your name and IBAN are needed for payouts. Apple and Google sign-in are not connected on this test build, so we continue with this email.'}
+            </Text>
+            {view === 'method' ? (
+              <View style={{ gap: 10, marginTop: 18 }}>
+                <Pressable onPress={() => setView('details')} style={({ pressed }) => [styles.outlineBtn, { flexDirection: 'row', gap: 8 }, pressed && styles.outlineBtnPressed]}>
+                  <Ionicons name="logo-apple" size={18} color="#111114" />
+                  <Text style={styles.outlineBtnText}>{t.welcomeAuth.continueApple}</Text>
+                </Pressable>
+                <Pressable onPress={() => setView('details')} style={({ pressed }) => [styles.outlineBtn, { flexDirection: 'row', gap: 8 }, pressed && styles.outlineBtnPressed]}>
+                  <Ionicons name="logo-google" size={18} color="#111114" />
+                  <Text style={styles.outlineBtnText}>{t.welcomeAuth.continueGoogle}</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    setErrorMsg('');
+                    setView('code');
+                  }}
+                  style={({ pressed }) => [styles.primaryBtnOuter, pressed && styles.btnPressed]}
+                >
+                  <LinearGradient colors={theme.gradients.primaryButton} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.primaryBtnInner}>
+                    <Text style={styles.primaryBtnText}>{t.welcomeAuth.emailCodeBtn}</Text>
+                  </LinearGradient>
+                </Pressable>
+              </View>
+            ) : (
+              <View style={{ gap: 10, marginTop: 18 }}>
+                <TextInput value={fullName} onChangeText={setFullName} placeholder={nl ? 'Volledige naam' : 'Full name'} placeholderTextColor={theme.colors.inkMuted} style={styles.emailField} />
+                <TextInput value={signupIban} onChangeText={setSignupIban} autoCapitalize="characters" placeholder="NL00 BANK 0000 0000 00" placeholderTextColor={theme.colors.inkMuted} style={styles.emailField} />
+                <TextInput value={signupCity} onChangeText={setSignupCity} placeholder={nl ? 'Stad' : 'City'} placeholderTextColor={theme.colors.inkMuted} style={styles.emailField} />
+                {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
+                <Pressable
+                  onPress={() => {
+                    if (fullName.trim().length < 2 || signupIban.replace(/\s/g, '').length < 15) {
+                      hapticError();
+                      setErrorMsg(nl ? 'Vul je naam en een IBAN in.' : 'Enter your name and an IBAN.');
+                      return;
+                    }
+                    finishWorker(email.trim().toLowerCase(), fullName.trim());
+                  }}
+                  style={({ pressed }) => [styles.primaryBtnOuter, pressed && styles.btnPressed]}
+                >
+                  <LinearGradient colors={theme.gradients.primaryButton} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.primaryBtnInner}>
+                    <Text style={styles.primaryBtnText}>{nl ? 'Naar je profiel' : 'Continue'}</Text>
+                  </LinearGradient>
+                </Pressable>
+              </View>
+            )}
+          </ScrollView>
+          <LanguagePickerModal
+            visible={langModalOpen}
+            activeLanguage={state.language}
+            title={t.languageSelect.title}
+            onSelect={(lang) => setLanguage(lang, true)}
+            onClose={() => setLangModalOpen(false)}
+          />
+        </SafeAreaView>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.root}>
       <AppBackground />
@@ -487,12 +557,10 @@ export const WelcomeAuthScreen: React.FC = () => {
               <BackButton
                 onPress={() => {
                   setErrorMsg('');
-                  if (view === 'code') setView('email');
+                  if (view === 'code') setView(isPersonalEmail(email) ? 'method' : 'landing');
                   else goLanding();
                 }}
               />
-
-              <ProgressDots step={view === 'email' ? 1 : 2} />
 
               <LanguageButton
                 language={state.language}
@@ -1118,6 +1186,17 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
+  },
+  emailField: {
+    minHeight: 52,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E7D9FF',
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 16,
+    fontSize: 16,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    color: '#15131F',
   },
   errorText: {
     flex: 1,

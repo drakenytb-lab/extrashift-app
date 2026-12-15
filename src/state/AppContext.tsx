@@ -9,6 +9,7 @@ import { getTranslations, type TranslationSchema } from '../i18n';
 import { detectDefaultWorkerLanguage, readWebEntry } from '../lib/deviceLanguage';
 import { supabase } from '../lib/supabaseClient';
 import { workerSeesApplication } from '../lib/ownership';
+import { correctedFullName } from '../lib/personName';
 import {
   pullMarketplace,
   pushApplication,
@@ -201,6 +202,16 @@ function buildInitialState(): AppState {
   };
 }
 
+function mergeCatalogueDates(stored: Shift[], fresh: Shift[]): Shift[] {
+  const byId = new Map(fresh.map((shift) => [shift.id, shift]));
+  const merged = stored.map((shift) => {
+    const next = byId.get(shift.id);
+    return next ? { ...shift, dateISO: next.dateISO } : shift;
+  });
+  const ids = new Set(merged.map((shift) => shift.id));
+  return [...merged, ...fresh.filter((shift) => !ids.has(shift.id))];
+}
+
 function maskIban(iban: string): string {
   const clean = iban.replace(/\s+/g, '');
   if (clean.length < 8) return iban;
@@ -232,17 +243,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             ...parsed,
             sessionEmail: parsed.sessionEmail ?? '',
             localAccounts: Array.isArray(parsed.localAccounts) ? parsed.localAccounts : [],
-            language: entry.portal === 'employer' ? entryLanguage : (parsed.language ?? prev.language),
+            language: (['en', 'nl'] as const).includes((entry.portal === 'employer' ? entryLanguage : (parsed.language ?? prev.language)) as 'en' | 'nl')
+              ? (entry.portal === 'employer' ? entryLanguage : (parsed.language ?? prev.language))
+              : 'en',
             ...(getShot()?.screen === 'login'
               ? { onboardingComplete: false, languageSelected: true }
               : getShot()
                 ? { onboardingComplete: true, activeRole: 'worker' as const, languageSelected: true }
                 : {}),
             // Refresh shifts list if empty while preserving user applications & settings
-            shifts:
-              Array.isArray(parsed.shifts) && parsed.shifts.length > 0
-                ? parsed.shifts
-                : freshSeed.shifts,
+            profile: {
+              ...prev.profile,
+              ...(parsed.profile ?? {}),
+              fullName: correctedFullName(
+                parsed.profile?.fullName || prev.profile.fullName,
+                parsed.profile?.email || parsed.sessionEmail || prev.profile.email
+              ),
+            },
+            shifts: mergeCatalogueDates(
+              Array.isArray(parsed.shifts) && parsed.shifts.length > 0 ? parsed.shifts : freshSeed.shifts,
+              freshSeed.shifts
+            ),
             filters: {
               ...DEFAULT_FILTERS,
               ...(parsed.filters ?? {}),
@@ -802,7 +823,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const requestDirectPay = (): PayoutRecord | null => {
-    const approvedApps = state.applications.filter((a) => a.status === 'approved');
+    const approvedApps = state.applications.filter(
+      (a) => a.status === 'approved' && workerSeesApplication(a, state.sessionEmail || state.profile.email)
+    );
     if (approvedApps.length === 0) return null;
 
     const grossAmount = Number(

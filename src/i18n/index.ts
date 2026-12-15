@@ -7,13 +7,10 @@ import { pl } from './pl';
 
 export type { TranslationSchema };
 
-// Language order: English first, Dutch second, then RO / HU / PL
+/** Worker-facing languages. English first, then Dutch. */
 export const LANGUAGES: LanguageOption[] = [
   { code: 'en', shortCode: 'EN', nativeName: 'English', flag: '🇬🇧', locale: 'en-GB' },
   { code: 'nl', shortCode: 'NL', nativeName: 'Nederlands', flag: '🇳🇱', locale: 'nl-NL' },
-  { code: 'ro', shortCode: 'RO', nativeName: 'Română', flag: '🇷🇴', locale: 'ro-RO' },
-  { code: 'hu', shortCode: 'HU', nativeName: 'Magyar', flag: '🇭🇺', locale: 'hu-HU' },
-  { code: 'pl', shortCode: 'PL', nativeName: 'Polski', flag: '🇵🇱', locale: 'pl-PL' },
 ];
 
 export const translations: Record<LanguageCode, TranslationSchema> = {

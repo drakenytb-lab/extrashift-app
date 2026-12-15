@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabaseClient';
+import { answerQuestion, isCannedFallback, languageOfMessage } from './localAssistant';
 
 export const OWNER_EMAIL = 'owner@extrashift.app';
 /** Supabase secret the Edge Function reads. Never put this value in the app. */
@@ -186,17 +187,20 @@ export async function sendUserMessage(conversation: SupportConversation, body: s
 }
 
 export async function askAssistant(message: string, language: SupportLang): Promise<string> {
-  const dutch = language === 'nl' || /[àáéëï]|\b(ik|niet|een|het|van|voor|graag|bedankt|shift|salaris)\b/i.test(message);
-  const lang: SupportLang = dutch ? 'nl' : language;
-  if (!supabase) return fallbackReply(lang);
+  const lang = languageOfMessage(message, language);
+  const local = answerQuestion(message, lang);
+  if (!supabase) return local;
   try {
     const { data, error } = await supabase.functions.invoke('support-ai', {
       body: { message, language: lang },
     });
-    if (error || !data || typeof (data as { reply?: string }).reply !== 'string') return fallbackReply(lang);
-    return (data as { reply: string }).reply;
+    const reply = !error && data && typeof (data as { reply?: string }).reply === 'string'
+      ? (data as { reply: string }).reply
+      : '';
+    if (!reply || isCannedFallback(reply)) return local;
+    return reply;
   } catch {
-    return fallbackReply(lang);
+    return local;
   }
 }
 

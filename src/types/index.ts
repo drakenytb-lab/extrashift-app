@@ -234,6 +234,12 @@ export interface WorkerProfile {
   email: string;
   avatarUri?: string;
   iban: string;
+  /** A later IBAN change stays pending until Extra Shift approves it. */
+  ibanChange?: {
+    iban: string;
+    requestedAt: string;
+    status: 'pending';
+  };
   kvkNumber: string;
   btwNumber: string;
   workMode: WorkMode;

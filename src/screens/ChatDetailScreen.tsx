@@ -12,6 +12,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { formatTimestampTime } from '../i18n';
+import { withPersonName } from '../lib/personName';
 import { useApp } from '../state/AppContext';
 import { BrandLogo } from '../components/home/BrandLogo';
 import type { RootStackParamList } from '../navigation/types';
@@ -108,7 +109,7 @@ export const ChatDetailScreen: React.FC = () => {
                       isWorker ? styles.bubbleTextWorker : styles.bubbleTextOther,
                     ]}
                   >
-                    {item.localizedText ? item.localizedText[state.language] : item.text}
+                    {withPersonName(item.localizedText ? item.localizedText[state.language] : item.text, state.profile.fullName)}
                   </Text>
                   <Text
                     style={[

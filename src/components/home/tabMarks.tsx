@@ -12,8 +12,15 @@ export function AmberBolt({ fontSize }: { fontSize: number }) {
   const height = markHeight(fontSize);
   const width = Math.round(height * (9.8 / 14));
   return (
-    <Svg width={width} height={height} viewBox="3.1 1 9.8 14">
-      <Path d="M9.4 1.1 3.2 8.8h3.8l-.9 6.1 6.6-8.2H8.7L9.4 1.1z" fill={AMBER} />
+    <Svg width={width} height={height} viewBox="2.2 0.2 11.6 15.6">
+      <Path
+        d="M9.4 1.1 3.2 8.8h3.8l-.9 6.1 6.6-8.2H8.7L9.4 1.1z"
+        fill={AMBER}
+        stroke="#111114"
+        strokeWidth={1.15}
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
     </Svg>
   );
 }

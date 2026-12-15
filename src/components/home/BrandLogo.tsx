@@ -40,6 +40,15 @@ export function BrandLogo({ name, size = 36, light = false }: { name: string; si
       />
     );
   }
+  if (key === 'other') {
+    return (
+      <Image
+        source={require('../../../assets/es-logo.png')}
+        style={{ width: size, height: size }}
+        resizeMode="contain"
+      />
+    );
+  }
   return (
     <Svg width={size} height={size} viewBox="0 0 64 64">
       {key === 'mcdonalds' ? <McArches light={light} /> : null}
@@ -49,7 +58,6 @@ export function BrandLogo({ name, size = 36, light = false }: { name: string; si
       {key === 'thuis' ? <ThuisMark light={light} /> : null}
       {key === 'dhl' ? <DhlMark light={light} /> : null}
       {key === 'starbucks' ? <StarbucksMark light={light} /> : null}
-      {key === 'other' ? <OtherMark name={name} light={light} /> : null}
     </Svg>
   );
 }
@@ -144,25 +152,6 @@ function DhlMark({ light }: { light?: boolean }) {
         fill={light ? '#FFFFFF' : '#D40511'}
       >
         DHL
-      </SvgText>
-    </>
-  );
-}
-
-function OtherMark({ name, light }: { name: string; light?: boolean }) {
-  const letters = name.replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase() || 'ES';
-  return (
-    <>
-      {light ? null : <Rect x="2" y="2" width="60" height="60" rx="14" fill="#4C1D95" />}
-      <SvgText
-        x="32"
-        y="42"
-        textAnchor="middle"
-        fontFamily="Poppins_700Bold"
-        fontSize="22"
-        fill="#FFFFFF"
-      >
-        {letters}
       </SvgText>
     </>
   );

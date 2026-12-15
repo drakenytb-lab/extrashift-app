@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - cursor/worker-side-final-a19b
 
 jobs:
   build-unsigned-ipa:

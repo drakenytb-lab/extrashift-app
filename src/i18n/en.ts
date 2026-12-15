@@ -30,7 +30,7 @@ export const en: TranslationSchema = {
   languageSelect: {
     eyebrow: 'WELCOME TO EXTRASHIFT',
     title: 'Choose your language',
-    subtitle: 'Pick one of 5 languages. You can change it any time.',
+    subtitle: 'English or Nederlands. You can change it any time.',
     helper: 'You can switch languages anytime from the top bar or your profile.',
     continueInLanguage: 'Continue in English',
   },
@@ -543,7 +543,7 @@ export const en: TranslationSchema = {
     signupClosedBtn: 'Sign-up closed',
     previewLoginHint: 'Preview only. This does not create a real account.',
     previewSampleBtn: 'Look around with a sample company',
-    highlightLanguages: '5 languages • All NL',
+    highlightLanguages: 'English · Nederlands',
     loginBtn: 'Log in',
     signupBtn: 'Sign up',
     areYouClient: 'Are you a client?',

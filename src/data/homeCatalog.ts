@@ -2,17 +2,18 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { toLocalISODate } from './seedShifts';
 import type { LiveCardInput } from '../components/home/livePay';
 import type { LocalizedList, LocalizedText, Shift, WorkerProfile } from '../types';
-import { workerCanApply } from '../utils/profileReady';
 
-const NOTICE_KEY = 'extrashift_notices_v1';
+const NOTICE_KEY = 'extrashift_notices_v2';
 
 export type HomeNotice = {
   id: string;
   title: string;
   body: string;
+  titleNl?: string;
+  bodyNl?: string;
   at: string;
   read: boolean;
-  kind: 'live' | 'pay' | 'contract';
+  kind: 'live' | 'pay' | 'contract' | 'shift';
 };
 
 export type FullTimeJob = {
@@ -93,8 +94,13 @@ function locList(items: string[]): LocalizedList {
   return { en: items, nl: items, ro: items, hu: items, pl: items };
 }
 
+/** Verification is optional. A name is enough to sign a shift. */
 export function workerReady(profile: WorkerProfile): boolean {
-  return workerCanApply(profile) && Boolean(profile.bsnLast4) && Boolean(profile.frameworkSigned);
+  return profile.fullName.trim().length >= 2;
+}
+
+export function workerVerified(profile: WorkerProfile): boolean {
+  return Boolean(profile.idVerified && profile.idPhotoUri);
 }
 
 export function appleMapsUrl(address: string, mode: 'walk' | 'bike' | 'car'): string {
@@ -138,8 +144,8 @@ export function shiftFromCard(card: LiveCardInput): Shift {
     timeOfDay: 'afternoon',
     hourlyRate: card.rate,
     travelAllowancePerKm: 0.23,
-    spotsTotal: 6,
-    spotsLeft: 4,
+    spotsTotal: Math.max(6, card.spotsLeft ?? 4),
+    spotsLeft: card.spotsLeft ?? 4,
     directPayEligible: true,
     instantConfirm: true,
     acceptedLanguages: ['EN', 'NL', 'RO'],
@@ -198,32 +204,119 @@ export function fullTimeById(id: string): FullTimeJob | undefined {
 
 function seedNotices(): HomeNotice[] {
   const now = Date.now();
-  return [
+  const day = 86400_000;
+  const rows: Array<Omit<HomeNotice, 'at'> & { age: number }> = [
     {
       id: 'n-live',
       kind: 'live',
       title: 'New live shifts near Tilburg',
-      body: 'Parcel sorter and kitchen crew are live now. Pay updates every half hour.',
-      at: new Date(now - 20 * 60_000).toISOString(),
+      titleNl: 'Nieuwe live shifts bij Tilburg',
+      body: 'Parcel sorter at PostNL and kitchen crew at McDonald’s are live now. Pay on the card is the estimated net, and the instant amount is 90% of that net.',
+      bodyNl: 'Pakketsorteerder bij PostNL en keukencrew bij McDonald’s zijn nu live. Het bedrag op de kaart is het geschatte netto, en direct na de shift is 90% daarvan.',
       read: false,
+      age: 20 * 60_000,
     },
     {
       id: 'n-pay',
       kind: 'pay',
       title: 'Payment received',
-      body: 'A wage advance was sent to your bank account. The rest stays pending until payroll.',
-      at: new Date(now - 2 * 86400_000).toISOString(),
+      titleNl: 'Betaling ontvangen',
+      body: 'A wage advance was sent to your bank account. The rest stays on the payslip until payroll. Extra Shift does not take a fee.',
+      bodyNl: 'Een loonvoorschot is naar je rekening gestuurd. De rest blijft op de loonstrook tot de salarisbetaling. Extra Shift rekent geen fee.',
       read: false,
+      age: 2 * day,
+    },
+    {
+      id: 'n-spot',
+      kind: 'shift',
+      title: 'Few spots left on parcel sorter',
+      titleNl: 'Weinig plekken bij de pakketsorteerder',
+      body: 'The PostNL parcel sorter in Tilburg has only a few spots left for tonight. Red means few spots, orange means more than 10, green means more than 20.',
+      bodyNl: 'De pakketsorteerder van PostNL in Tilburg heeft nog maar weinig plekken voor vanavond. Rood is weinig plekken, oranje is meer dan 10, groen is meer dan 20.',
+      read: false,
+      age: 3 * day,
     },
     {
       id: 'n-contract',
       kind: 'contract',
       title: 'Contract signed',
-      body: 'Your framework contract is on file. Each shift still gets its own short contract.',
-      at: new Date(now - 5 * 86400_000).toISOString(),
+      titleNl: 'Contract getekend',
+      body: 'Your framework contract is on file. Each shift still gets its own short contract before you join.',
+      bodyNl: 'Je raamcontract staat klaar. Elke shift krijgt nog een kort contract voordat je meedoet.',
       read: true,
+      age: 5 * day,
+    },
+    {
+      id: 'n-iban',
+      kind: 'pay',
+      title: 'IBAN checked',
+      titleNl: 'IBAN gecontroleerd',
+      body: 'Payouts go to the IBAN you added at sign-up. A later change is a request we approve, and the account must be in your name.',
+      bodyNl: 'Uitbetalingen gaan naar de IBAN die je bij het aanmelden hebt gezet. Een latere wijziging is een verzoek dat wij goedkeuren, en de rekening moet op jouw naam staan.',
+      read: true,
+      age: 6 * day,
+    },
+    {
+      id: 'n-verify',
+      kind: 'contract',
+      title: 'Verification is optional',
+      titleNl: 'Verificatie is optioneel',
+      body: 'You can upload your ID before your first shift. It is one check, and you get a badge when it is done. You can still jump in without it.',
+      bodyNl: 'Je kunt je ID uploaden vóór je eerste shift. Het is één controle, en je krijgt een badge als het af is. Je kunt ook zonder meedoen.',
+      read: false,
+      age: 8 * day,
+    },
+    {
+      id: 'n-kitchen',
+      kind: 'live',
+      title: 'Kitchen crew still open',
+      titleNl: 'Keukencrew nog open',
+      body: 'McDonald’s Tilburg still has spots for kitchen crew. Bring closed shoes. The safety briefing is on site.',
+      bodyNl: 'McDonald’s Tilburg heeft nog plekken voor keukencrew. Neem dichte schoenen mee. De veiligheidsbriefing is ter plekke.',
+      read: true,
+      age: 9 * day,
+    },
+    {
+      id: 'n-full',
+      kind: 'shift',
+      title: 'Full-time warehouse role',
+      titleNl: 'Vaste magazijnfunctie',
+      body: 'PostNL via Tempo-Team is hiring a warehouse operator in Tilburg. Full-time roles stay on the Full-Time tab.',
+      bodyNl: 'PostNL via Tempo-Team zoekt een magazijnmedewerker in Tilburg. Vaste functies blijven op het tabblad Full-Time.',
+      read: true,
+      age: 11 * day,
+    },
+    {
+      id: 'n-lang',
+      kind: 'shift',
+      title: 'English and Nederlands',
+      titleNl: 'Engels en Nederlands',
+      body: 'The app is available in English and Dutch. Change it with the flag at the top. It switches straight away.',
+      bodyNl: 'De app is beschikbaar in het Engels en het Nederlands. Verander de taal met de vlag bovenaan. Het wisselt meteen.',
+      read: true,
+      age: 12 * day,
+    },
+    {
+      id: 'n-mail',
+      kind: 'contract',
+      title: 'Email support',
+      titleNl: 'E-mail support',
+      body: 'Questions go to info@extrashift.nl. Extra Shift, Aphroditestraat 35, 5047 TW Tilburg. KVK 42249586.',
+      bodyNl: 'Vragen gaan naar info@extrashift.nl. Extra Shift, Aphroditestraat 35, 5047 TW Tilburg. KVK 42249586.',
+      read: false,
+      age: 14 * day,
     },
   ];
+  return rows.map((row) => ({
+    id: row.id,
+    kind: row.kind,
+    title: row.title,
+    titleNl: row.titleNl,
+    body: row.body,
+    bodyNl: row.bodyNl,
+    read: row.read,
+    at: new Date(now - row.age).toISOString(),
+  }));
 }
 
 export async function loadNotices(): Promise<HomeNotice[]> {

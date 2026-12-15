@@ -28,6 +28,7 @@ export type LiveCardInput = {
   address?: string;
   requirements?: string[];
   dateLabel?: string;
+  spotsLeft?: number;
 };
 
 export type LivePay = {
@@ -349,6 +350,7 @@ const DEMO_BASE: LiveCardInput[] = [
     breakMin: 30,
     eor: 'Tempo-Team',
     variant: 'postnl',
+    spotsLeft: 4,
   },
   {
     id: 'demo-mcdonalds',
@@ -368,6 +370,7 @@ const DEMO_BASE: LiveCardInput[] = [
     breakMin: 30,
     eor: "McDonald's",
     variant: 'mcdonalds',
+    spotsLeft: 14,
   },
 ];
 

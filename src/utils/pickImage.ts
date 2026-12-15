@@ -1,6 +1,6 @@
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { showAlert } from './alerts';
+import { showConfirm } from './alerts';
 
 /** Picks a single image from the photo library safely on native and web. */
 export async function pickLibraryImage(
@@ -11,9 +11,20 @@ export async function pickLibraryImage(
 ): Promise<string | null> {
   try {
     if (Platform.OS !== 'web') {
-      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      const current = await ImagePicker.getMediaLibraryPermissionsAsync();
+      const perm = current.granted || !current.canAskAgain
+        ? current
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        showAlert(permissionTitle, permissionBody);
+        showConfirm(
+          permissionTitle,
+          permissionBody,
+          'Open Settings',
+          'Not now',
+          () => {
+            Linking.openSettings().catch(() => {});
+          }
+        );
         return null;
       }
     }
