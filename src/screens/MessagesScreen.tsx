@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -8,6 +8,9 @@ import { AppBackground, BackButton } from '../components/home/ScreenChrome';
 import { BrandLogo } from '../components/home/BrandLogo';
 import { AiAssistantMark, LiveAgentMark, SupportMark } from '../components/home/SupportMark';
 import { LanguageButton } from '../components/LanguageButton';
+import { LanguagePickerModal } from '../components/LanguagePickerModal';
+import { brandConfig } from '../config/brand';
+import { withPersonName } from '../lib/personName';
 import type { RootStackParamList } from '../navigation/types';
 import {
   isOwnerEmail,
@@ -60,10 +63,13 @@ export const MessagesScreen: React.FC = () => {
           {navigation.canGoBack() ? <BackButton onPress={() => navigation.goBack()} /> : null}
           <SupportMark size={40} />
           <View style={{ flex: 1 }}>
-            <Text style={styles.title}>Extra Shift Support</Text>
+            <Text style={styles.title}>ES Support</Text>
           </View>
           <LanguageButton language={language === 'nl' ? 'nl' : 'en'} onPress={() => setLangOpen(true)} />
         </View>
+        <Pressable onPress={() => Linking.openURL(brandConfig.supportMailto).catch(() => {})}>
+          <Text style={styles.adminText}>{brandConfig.supportEmail}</Text>
+        </Pressable>
         {owner ? (
           <Pressable onPress={() => navigation.navigate('AdminInbox')}>
             <Text style={styles.adminText}>Admin inbox</Text>
@@ -104,33 +110,31 @@ export const MessagesScreen: React.FC = () => {
             >
               <BrandLogo name={meta.company} size={46} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.cardTitle} numberOfLines={1}>{meta.rep}</Text>
-                <Text style={styles.cardSub} numberOfLines={1}>{meta.company}</Text>
-                {last ? <Text style={styles.preview} numberOfLines={1}>{last.localizedText?.en || last.text}</Text> : null}
+                <Text style={styles.cardTitle}>{meta.company}</Text>
+                {last ? (
+                  <Text style={styles.preview}>
+                    {withPersonName(last.localizedText?.[state.language] || last.text, name)}
+                  </Text>
+                ) : null}
               </View>
             </Pressable>
           );
         }}
       />
       <View style={styles.bottom}>
-        <Pressable onPress={() => navigation.navigate('SupportChat', { conversationId: 'new', language })}>
+        <Pressable onPress={() => navigation.navigate('SupportChat', { conversationId: 'new', language })} style={({ pressed }) => [pressed && { opacity: 0.86 }]}>
           <LinearGradient colors={['#7C3AED', '#A78BFA']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.newBtn}>
             <Text style={styles.newBtnText}>New conversation</Text>
           </LinearGradient>
         </Pressable>
       </View>
-      <Modal visible={langOpen} transparent animationType="fade" onRequestClose={() => setLangOpen(false)}>
-        <Pressable style={styles.langBack} onPress={() => setLangOpen(false)}>
-          <View style={styles.langCard}>
-            {(['en', 'nl'] as const).map((code) => (
-              <Pressable key={code} onPress={() => { setLanguage(code); setLangOpen(false); }} style={styles.langRow}>
-                <Text style={styles.cardTitle}>{code === 'en' ? 'English' : 'Nederlands'}</Text>
-                {(code === 'nl' ? state.language === 'nl' : state.language !== 'nl') ? <Text style={styles.adminText}>Selected</Text> : null}
-              </Pressable>
-            ))}
-          </View>
-        </Pressable>
-      </Modal>
+      <LanguagePickerModal
+        visible={langOpen}
+        activeLanguage={state.language === 'nl' ? 'nl' : 'en'}
+        title={state.language === 'nl' ? 'Kies je taal' : 'Choose your language'}
+        onSelect={(code) => setLanguage(code === 'nl' ? 'nl' : 'en')}
+        onClose={() => setLangOpen(false)}
+      />
     </View>
   );
 };

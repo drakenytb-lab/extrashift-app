@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   Linking,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -9,14 +8,16 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { brandConfig } from '../config/brand';
+import { workerVerified } from '../data/homeCatalog';
+import { workerSeesApplication } from '../lib/ownership';
+import { LanguageButton } from '../components/LanguageButton';
 import { AVAILABLE_CERTIFICATES } from '../data/seedShifts';
-import { formatEuro, getLanguageOption, interpolate } from '../i18n';
+import { formatEuro, interpolate } from '../i18n';
 import { useApp } from '../state/AppContext';
 import { LanguagePickerModal } from '../components/LanguagePickerModal';
 import { PrimaryButton } from '../components/PrimaryButton';
@@ -27,7 +28,6 @@ import { theme } from '../theme/tokens';
 import { showConfirm } from '../utils/alerts';
 import { hapticSuccess } from '../utils/haptics';
 import { pickLibraryImage } from '../utils/pickImage';
-import { workerCanApply } from '../utils/profileReady';
 
 type ProfilePanel = 'personal' | 'documents' | 'payments';
 
@@ -89,17 +89,20 @@ export const ProfileScreen: React.FC = () => {
   const [kvkNumber, setKvkNumber] = useState(state.profile.kvkNumber);
   const [btwNumber, setBtwNumber] = useState(state.profile.btwNumber);
 
-  const activeLang = getLanguageOption(state.language);
   const unreadMessages = state.threads.reduce((acc, th) => acc + th.unreadCount, 0);
-  const docLast4 = state.profile.idDocumentLast4 || state.profile.bsnLast4 || '0000';
   const recorded = state.applications.filter(
-    (item) => item.status === 'paid' || item.status === 'approved' || item.status === 'submitted'
+    (item) =>
+      workerSeesApplication(item, state.sessionEmail || state.profile.email) &&
+      (item.status === 'paid' || item.status === 'approved')
   );
+  const shiftsDone = recorded.length;
   const hoursWorked = recorded.reduce((acc, item) => acc + (item.workedMinutes ?? 0), 0) / 60;
   const earnedTotal = recorded.reduce(
     (acc, item) => acc + (item.grossEarnings ?? 0) + (item.travelCompensation ?? 0),
     0
   );
+  const verified = workerVerified(state.profile);
+  const nl = state.language === 'nl';
 
   const startEditing = () => {
     setFullName(state.profile.fullName);
@@ -125,14 +128,8 @@ export const ProfileScreen: React.FC = () => {
     setEditing(false);
   };
 
-  const openLegal = (path: '/terms' | '/privacy') => {
-    if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      window.location.assign(path);
-      return;
-    }
-    Linking.openURL(
-      path === '/privacy' ? 'https://extrashift.nl/privacy.html' : 'https://extrashift.nl/'
-    ).catch(() => {});
+  const openLegal = (doc: 'terms' | 'privacy') => {
+    navigation.navigate('Legal', { doc });
   };
 
   const handlePickAvatar = async () => {
@@ -163,17 +160,15 @@ export const ProfileScreen: React.FC = () => {
     <View style={styles.root}>
       <AppBackground />
       <SafeAreaView edges={['top']} style={styles.topHeader}>
-        <Text style={styles.screenTitle}>{t.market.accountTitle}</Text>
+        <View style={styles.titleRow}>
+          <Text style={styles.screenTitle}>{t.market.accountTitle}</Text>
+          <LanguageButton language={state.language === 'nl' ? 'nl' : 'en'} onPress={() => setLangModalOpen(true)} />
+        </View>
       </SafeAreaView>
 
       <ScrollView showsVerticalScrollIndicator={false} style={{ marginBottom: 128 }} contentContainerStyle={styles.scroll}>
         {/* Inset 24px Rounded ExtraShift Gradient Profile Card */}
-        <LinearGradient
-          colors={theme.gradients.brand}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.heroCard}
-        >
+        <View style={styles.heroCard}>
           <View style={styles.profileRow}>
             <Pressable onPress={handlePickAvatar} style={styles.avatarTap}>
               <WorkerAvatar
@@ -189,23 +184,23 @@ export const ProfileScreen: React.FC = () => {
               </View>
             </Pressable>
             <View style={styles.profileMeta}>
-              <View style={styles.nameRow}>
-                <Text style={styles.name} numberOfLines={1}>
-                  {state.profile.fullName.trim() || state.profile.email}
-                </Text>
-                <Text style={styles.ratingInline}>
-                  {state.profile.completedShiftsCount > 0 ? `${state.profile.rating.toFixed(1)} ★` : t.profile.noRating}
-                </Text>
-              </View>
+              <Text style={styles.name}>
+                {state.profile.fullName.trim() || state.profile.email}
+              </Text>
+              <Text style={styles.ratingInline}>
+                {shiftsDone > 0 ? `${state.profile.rating.toFixed(1)} ★` : t.profile.noRating}
+              </Text>
               <Text style={styles.cityLine}>
                 {state.profile.city ? `${state.profile.city} • ` : ''}
                 {state.profile.email}
               </Text>
               <View style={styles.badgeActionsRow}>
-                <View style={styles.verifiedPill}>
-                  <Ionicons name="checkmark-circle" size={13} color={theme.colors.primary} />
-                  <Text style={styles.verifiedText}>{t.profile.verifiedBadge}</Text>
-                </View>
+                {verified ? (
+                  <View style={styles.verifiedPill}>
+                    <Ionicons name="checkmark-circle" size={13} color={theme.colors.primary} />
+                    <Text style={styles.verifiedText}>{t.profile.verifiedBadge}</Text>
+                  </View>
+                ) : null}
                 <Pressable onPress={handlePickAvatar} hitSlop={6}>
                   <Text style={styles.photoLink}>
                     {state.profile.avatarUri ? t.profile.changePhoto : t.profile.addPhoto}
@@ -225,7 +220,7 @@ export const ProfileScreen: React.FC = () => {
 
           <View style={styles.metricsBar}>
             <View style={styles.metricItem}>
-              <Text style={styles.metricValue}>{state.profile.completedShiftsCount}</Text>
+              <Text style={styles.metricValue}>{shiftsDone}</Text>
               <Text style={styles.metricLabel}>Shifts done</Text>
             </View>
             <View style={styles.metricDiv} />
@@ -239,22 +234,16 @@ export const ProfileScreen: React.FC = () => {
               <Text style={styles.metricLabel}>Earned</Text>
             </View>
           </View>
-        </LinearGradient>
+        </View>
 
         <View style={styles.group}>
           <Text style={styles.groupLabel}>Account</Text>
           <View style={styles.groupCard}>
             <SettingRow
               icon="person-outline"
-              label="Personal details"
+              label={nl ? 'Persoonlijke gegevens' : 'Personal details'}
               value={state.profile.city || undefined}
               onPress={() => navigation.navigate('ProfilePage', { page: 'personal' })}
-            />
-            <SettingRow
-              icon="language-outline"
-              label={t.profile.languageSection}
-              value={activeLang.nativeName}
-              onPress={() => navigation.navigate('ProfilePage', { page: 'language' })}
             />
             <SettingRow
               icon="image-outline"
@@ -263,41 +252,25 @@ export const ProfileScreen: React.FC = () => {
                 const uri = await pickLibraryImage([16, 9], 0.8, t.profile.photoPermissionTitle, t.profile.photoPermissionBody);
                 if (uri) updateProfile({ coverUri: uri });
               }}
-            />
-            <SettingRow
-              icon="eye-outline"
-              label={t.profile.previewCompany}
-              onPress={() => navigation.navigate('ProfilePage', { page: 'preview' })}
-            />
-            <SettingRow
-              icon="briefcase-outline"
-              label={t.profile.workModeSection}
-              value={state.profile.workMode === 'direct' ? t.onboarding.directModeTitle : t.onboarding.flexModeTitle}
-              onPress={() => navigation.navigate('ProfilePage', { page: 'work' })}
               last
             />
           </View>
         </View>
 
         <View style={styles.group}>
-          <Text style={styles.groupLabel}>Documents & ID</Text>
+          <Text style={styles.groupLabel}>{nl ? 'Documenten' : 'Documents'}</Text>
           <View style={styles.groupCard}>
             <SettingRow
               icon="shield-checkmark-outline"
-              label="Identity"
-              value={state.profile.idVerified ? 'Verified' : 'Needed'}
-              onPress={() => navigation.navigate('ProfilePage', { page: 'identity' })}
+              label={nl ? 'Verificatie' : 'Verification'}
+              value={verified ? (nl ? 'Klaar' : 'Done') : (nl ? 'Optioneel' : 'Optional')}
+              onPress={() => navigation.navigate('JoinOnboarding', {})}
             />
             <SettingRow
               icon="ribbon-outline"
               label={t.profile.certificatesSection}
               value={String(state.profile.certificates.length)}
               onPress={() => navigation.navigate('ProfilePage', { page: 'certificates' })}
-            />
-            <SettingRow
-              icon="document-text-outline"
-              label="ID, BSN, contract"
-              onPress={() => navigation.navigate('ProfilePage', { page: 'documents' })}
               last
             />
           </View>
@@ -309,13 +282,8 @@ export const ProfileScreen: React.FC = () => {
             <SettingRow
               icon="card-outline"
               label={t.profile.iban}
-              value={state.profile.iban || 'Add'}
-              onPress={() => navigation.navigate('ProfilePage', { page: 'personal' })}
-            />
-            <SettingRow
-              icon="flash-outline"
-              label="Instant Payment"
-              onPress={() => navigation.navigate('MainTabs', { screen: 'Money' })}
+              value={state.profile.ibanChange?.status === 'pending' ? (nl ? 'Verzoek' : 'Requested') : state.profile.iban || (nl ? 'Toevoegen' : 'Add')}
+              onPress={() => navigation.navigate('ProfilePage', { page: 'iban' })}
               last
             />
           </View>
@@ -325,18 +293,14 @@ export const ProfileScreen: React.FC = () => {
           <Text style={styles.groupLabel}>Support</Text>
           <View style={styles.groupCard}>
             <SettingRow
-              icon="call-outline"
-              label={t.profile.callSupport}
-              onPress={() => Linking.openURL(brandConfig.supportTelUrl).catch(() => {})}
-            />
-            <SettingRow
               icon="mail-outline"
               label={t.profile.emailSupport}
-              onPress={() => Linking.openURL(`mailto:${brandConfig.supportEmail}`).catch(() => {})}
+              value={brandConfig.supportEmail}
+              onPress={() => Linking.openURL(brandConfig.supportMailto).catch(() => {})}
             />
             <SettingRow
               icon="chatbubbles-outline"
-              label="Extra Shift Support"
+              label="ES Support"
               value={unreadMessages > 0 ? String(unreadMessages) : undefined}
               onPress={() => navigation.navigate('Messages')}
             />
@@ -352,8 +316,8 @@ export const ProfileScreen: React.FC = () => {
         <View style={styles.group}>
           <Text style={styles.groupLabel}>Legal</Text>
           <View style={styles.groupCard}>
-            <SettingRow icon="document-outline" label={t.market.terms} onPress={() => openLegal('/terms')} />
-            <SettingRow icon="lock-closed-outline" label={t.market.privacy} onPress={() => openLegal('/privacy')} last />
+            <SettingRow icon="document-outline" label={t.market.terms} onPress={() => openLegal('terms')} />
+            <SettingRow icon="lock-closed-outline" label={t.market.privacy} onPress={() => openLegal('privacy')} last />
           </View>
         </View>
 
@@ -394,6 +358,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'transparent',
   },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   topHeader: {
     backgroundColor: 'transparent',
     paddingHorizontal: 22,
@@ -414,6 +379,9 @@ const styles = StyleSheet.create({
   heroCard: {
     borderRadius: 24,
     padding: 20,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E7D9FF',
     ...theme.shadow.floating,
   },
   profileRow: {
@@ -445,9 +413,9 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   photoLink: {
-    fontSize: 11,
+    fontSize: 13,
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    color: theme.colors.white,
+    color: theme.colors.primary,
     textDecorationLine: 'underline',
   },
   photoRemoveLink: {
@@ -458,26 +426,22 @@ const styles = StyleSheet.create({
   profileMeta: {
     flex: 1,
   },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
   name: {
-    flex: 1,
-    fontSize: 21,
+    fontSize: 20,
+    lineHeight: 26,
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    color: '#FFFFFF',
+    color: '#15131F',
     letterSpacing: -0.4,
   },
   ratingInline: {
-    fontSize: 14,
-    fontFamily: 'PlusJakartaSans_800ExtraBold',
-    color: '#F5C400',
+    marginTop: 2,
+    fontSize: 13,
+    fontFamily: 'PlusJakartaSans_700Bold',
+    color: '#7C3AED',
   },
   cityLine: {
     fontSize: 13,
-    color: 'rgba(255,255,255,0.72)',
+    color: '#5C5870',
     marginTop: 2,
   },
   verifiedPill: {
@@ -497,7 +461,7 @@ const styles = StyleSheet.create({
   },
   metricsBar: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: '#F6F1FF',
     borderRadius: 16,
     paddingVertical: 12,
   },
@@ -507,17 +471,17 @@ const styles = StyleSheet.create({
   },
   metricDiv: {
     width: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    backgroundColor: '#E7D9FF',
   },
   metricValue: {
     fontSize: 17,
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    color: '#FFFFFF',
+    color: '#5B21B6',
   },
   metricLabel: {
     fontSize: 11,
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    color: 'rgba(255,255,255,0.7)',
+    color: '#6B6880',
     marginTop: 2,
   },
   card: {

@@ -24,7 +24,7 @@ import {
   TravelPills,
 } from '../../components/home/ShiftExperience';
 import { useAmsterdamClock, useLiveQuote } from '../../components/home/useLiveQuote';
-import { open9292 } from '../../components/home/placeLinks';
+import { open9292, openGoogleMaps } from '../../components/home/placeLinks';
 import { iconSlotStyle, poppinsTextStyle } from '../../components/home/poppinsAlign';
 import { BrandLogo } from '../../components/home/BrandLogo';
 import { AmberBolt } from '../../components/home/tabMarks';
@@ -36,13 +36,13 @@ import {
   pushNotice,
   saveNotices,
   shiftFromCard,
-  workerReady,
   type HomeNotice,
 } from '../../data/homeCatalog';
 import {
   amsterdamClock,
   computeLivePay,
   demoLiveCards,
+  formatDuration,
   formatEuro,
   formatEuroGroup,
   formatHM,
@@ -204,6 +204,7 @@ function cardFromShift(shift: Shift, language: 'en' | 'nl' | 'ro' | 'hu' | 'pl')
     eor: shift.workMode === 'direct' ? name : 'Tempo-Team',
     variant,
     requirements: shift.requirements[language],
+    spotsLeft: shift.spotsLeft,
   };
 }
 
@@ -228,8 +229,16 @@ function noticeDetail(item: HomeNotice): string {
   return `${item.body} Open a live card for the current pay, the arrive time and the contract. Rates start at €14,99.`;
 }
 
+function noticeText(item: HomeNotice, language: string, field: 'title' | 'body'): string {
+  if (language === 'nl') {
+    return field === 'title' ? item.titleNl || item.title : item.bodyNl || item.body;
+  }
+  return field === 'title' ? item.title : item.body;
+}
+
 export const NotificationsScreen: React.FC = () => {
   const navigation = useNavigation<Nav>();
+  const { state } = useApp();
   const [items, setItems] = useState<HomeNotice[]>([]);
   useEffect(() => {
     loadNotices().then(setItems).catch(() => {});
@@ -245,7 +254,11 @@ export const NotificationsScreen: React.FC = () => {
       title="Notifications"
       headerRight={
         <Pressable onPress={() => update(items.map((item) => ({ ...item, read: true })))} hitSlop={8}>
-          <Tx style={styles.headerAction}>Mark read</Tx>
+          <Tx style={styles.headerAction}>
+            {state.language === 'nl'
+              ? items.some((item) => !item.read) ? 'Alles gelezen' : 'Gelezen'
+              : items.some((item) => !item.read) ? 'Mark all as read' : 'All read'}
+          </Tx>
         </Pressable>
       }
     >
@@ -263,8 +276,8 @@ export const NotificationsScreen: React.FC = () => {
         >
           <BrandLogo name={noticeCompany(item.kind)} size={44} />
           <View style={{ flex: 1 }}>
-            <Tx style={styles.cardTitle} numberOfLines={1}>{item.title}</Tx>
-            <Tx style={styles.noticePreview} numberOfLines={1}>{item.body}</Tx>
+            <Tx style={styles.cardTitle}>{noticeText(item, state.language, 'title')}</Tx>
+            <Tx style={styles.noticePreview}>{noticeText(item, state.language, 'body')}</Tx>
           </View>
           <View style={styles.noticeMeta}>
             <Tx style={styles.noticeTime}>{noticeWhen(item.at)}</Tx>
@@ -412,22 +425,65 @@ export const InstantPayHelpScreen: React.FC = () => {
   );
 };
 
-export const FaqScreen: React.FC = () => (
-  <Shell title="Help">
-    {[
-      ['Who employs me?', 'The agency or the company on the shift. Extra Shift is only the platform.'],
-      ['When am I paid?', '90% after check-out as a wage advance. The rest with payroll. Pending means the employer escrow is not released yet.'],
-      ['What if I need a certificate?', 'Open the requirement on the shift. The course, duration and cost are listed. You can still see every shift.'],
-      ['How do I check in?', 'Join, sign the contract, then check in at the address. A three-step safety briefing follows.'],
-      ['Can I change language?', 'Profile → language. English, Dutch and Romanian are supported, plus the other app languages.'],
-    ].map(([q, a]) => (
-      <View key={q} style={styles.card}>
-        <Tx style={styles.cardTitle}>{q}</Tx>
-        <Tx style={styles.body}>{a}</Tx>
+const FAQ: Array<{ q: string; a: string; qNl: string; aNl: string }> = [
+  {
+    q: 'What is Extra Shift?',
+    qNl: 'Wat is Extra Shift?',
+    a: 'Extra Shift is the platform of Catalin Marian, a sole proprietorship in Tilburg (KVK 42249586, branch 000067574289, Aphroditestraat 35, 5047 TW). You work for the company or the agency on the contract. Extra Shift does not employ you, and workers are not charged.',
+    aNl: 'Extra Shift is het platform van Catalin Marian, een eenmanszaak in Tilburg (KVK 42249586, vestiging 000067574289, Aphroditestraat 35, 5047 TW). Je werkt voor het bedrijf of het bureau op het contract. Extra Shift is niet je werkgever, en werkenden betalen niets.',
+  },
+  {
+    q: 'Why is instant pay lower than net?',
+    qNl: 'Waarom is direct lager dan netto?',
+    a: 'Net is an estimate after wage tax. Instant pay is 90% of that net, paid as a wage advance right after the shift. The other 10% follows with payroll. The Money screen shows an Extra Shift fee of €0,00. The gap is not a fee.',
+    aNl: 'Netto is een schatting na loonbelasting. Direct na de shift krijg je 90% daarvan als loonvoorschot. De andere 10% volgt met de loonstrook. Bij Money staat een Extra Shift-fee van €0,00. Het verschil is geen fee.',
+  },
+  {
+    q: 'Who employs me, and what about insurance?',
+    qNl: 'Wie is mijn werkgever, en de verzekering?',
+    a: 'The employer of record is the agency or the company named on the shift. They withhold wage tax. Insurance sits with that employment contract. Every shift still has its own short contract before you join.',
+    aNl: 'De werkgever is het bureau of het bedrijf op de shift. Zij houden loonbelasting in. De verzekering hoort bij dat arbeidscontract. Elke shift heeft nog een kort contract voordat je meedoet.',
+  },
+  {
+    q: 'Do I have to verify my ID first?',
+    qNl: 'Moet ik eerst mijn ID verifiëren?',
+    a: 'No. There is one optional verification. You can upload your ID in advance from Profile. When it is done you get a badge. Jump in still works without it.',
+    aNl: 'Nee. Er is één optionele verificatie. Je kunt je ID vooraf uploaden via Profiel. Als het af is, krijg je een badge. Jump in werkt ook zonder.',
+  },
+  {
+    q: 'How do I change my IBAN or my name?',
+    qNl: 'Hoe wijzig ik mijn IBAN of mijn naam?',
+    a: 'You add your IBAN when you sign up. A later change is a request from the IBAN row, and the account must be in the same name as you. Your name can only be changed through ES Support.',
+    aNl: 'Je IBAN zet je bij het aanmelden. Een latere wijziging is een verzoek via de IBAN-rij, en de rekening moet op dezelfde naam staan. Je naam wijzig je alleen via ES Support.',
+  },
+  {
+    q: 'How do I get help?',
+    qNl: 'Hoe krijg ik hulp?',
+    a: 'Email info@extrashift.nl. The AI assistant answers in English or Dutch. A live person is not always online: leave a message or come back later. The app is in English and Nederlands, from the flag at the top.',
+    aNl: 'Mail info@extrashift.nl. De AI-assistent antwoordt in het Engels of Nederlands. Een live medewerker is er niet altijd: laat een bericht achter of kom later terug. De app is in het Engels en Nederlands, via de vlag bovenaan.',
+  },
+];
+
+export const FaqScreen: React.FC = () => {
+  const { state } = useApp();
+  const nl = state.language === 'nl';
+  return (
+    <Shell title={nl ? 'Hulp' : 'Help'}>
+      {FAQ.map((item) => (
+        <View key={item.q} style={styles.card}>
+          <Tx style={styles.cardTitle}>{nl ? item.qNl : item.q}</Tx>
+          <Tx style={styles.body}>{nl ? item.aNl : item.a}</Tx>
+        </View>
+      ))}
+      <View style={styles.card}>
+        <Tx style={styles.cardTitle}>{nl ? 'Bedrijf' : 'Company'}</Tx>
+        <Tx style={styles.body}>
+          Extra Shift · eenmanszaak of Catalin Marian · KVK 42249586 · vestiging 000067574289 · Aphroditestraat 35, 5047 TW Tilburg · info@extrashift.nl · https://extrashift.nl
+        </Tx>
       </View>
-    ))}
-  </Shell>
-);
+    </Shell>
+  );
+};
 
 export const CertificateGuideScreen: React.FC = () => {
   const route = useRoute<RouteProp<RootStackParamList, 'CertificateGuide'>>();
@@ -584,7 +640,7 @@ export const HomeShiftScreen: React.FC = () => {
       <ScrollView
         style={{ flex: 1 }}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 12) + 96 }}
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 168 }}
         ref={(node) => {
           if (getShot()?.screen === 'travel') {
             setTimeout(() => node?.scrollTo({ y: 640, animated: false }), 700);
@@ -594,8 +650,9 @@ export const HomeShiftScreen: React.FC = () => {
         <ShiftHero
           card={card}
           pay={live}
+          language={state.language}
           when={`${slot.dateLabel} · ${slot.start}–${slot.end}`}
-          spots={`${slot.spots} spots left`}
+          spots={state.language === 'nl' ? `${slot.spots} plekken vrij` : `${slot.spots} spots left`}
           onBack={() => navigation.goBack()}
           onInfo={() => navigation.navigate('PaySheet', { card })}
           onLogo={() => navigation.navigate('CompanyPublic', { companyName: card.company })}
@@ -642,8 +699,21 @@ export const HomeShiftScreen: React.FC = () => {
             <InfoRow icon="navigate-outline" label="Arrive" value={`${formatHM(arriveAt)} · ${mode === 'transit' ? '9292' : mode}`} />
           </View>
           <MapThumb address={address} />
-          <SectionLabel>How to get there</SectionLabel>
+          <Tx style={styles.body}>
+            {state.language === 'nl'
+              ? `${formatDuration(travelMin)} met ${mode === 'walk' ? 'te voet' : mode === 'bike' ? 'de fiets' : mode === 'car' ? 'de auto' : 'het ov'} · ${address}`
+              : `${formatDuration(travelMin)} by ${mode === 'transit' ? 'public transport' : mode} · ${address}`}
+          </Tx>
+          <SectionLabel>{state.language === 'nl' ? 'Hoe je er komt' : 'How to get there'}</SectionLabel>
           <TravelPills card={card} selected={mode} onSelect={setTrip} address={address} />
+          <Pressable
+            onPress={() => openGoogleMaps(address, mode === 'transit' ? 'transit' : mode)}
+            style={({ pressed }) => [styles.mapsBtn, pressed && { opacity: 0.86 }]}
+            accessibilityRole="button"
+          >
+            <Ionicons name="map-outline" size={18} color="#fff" />
+            <Tx style={styles.mapsBtnText}>{state.language === 'nl' ? 'Open in Google Maps' : 'Open in Google Maps'}</Tx>
+          </Pressable>
           <Pressable onPress={() => navigation.navigate('CompanyPublic', { companyName: card.company })} style={styles.linkRow}>
             <BrandLogo name={card.company} size={28} />
             <Tx style={styles.linkText}>More from {card.company}</Tx>
@@ -680,10 +750,6 @@ export const ContractPreviewScreen: React.FC = () => {
   }
   const sign = () => {
     if (!agreed) return;
-    if (!workerReady(state.profile)) {
-      navigation.navigate('JoinOnboarding', { shiftId: shift.id });
-      return;
-    }
     const applicationId = joinShiftNow(shift);
     if (!applicationId) return;
     pushNotice({
@@ -718,25 +784,21 @@ export const JoinOnboardingScreen: React.FC = () => {
   const route = useRoute<RouteProp<RootStackParamList, 'JoinOnboarding'>>();
   const { state, updateProfile } = useApp();
   const shift = useShift(route.params.shiftId);
-  const [name, setName] = useState(state.profile.fullName);
+  const [name] = useState(state.profile.fullName);
   const [phone, setPhone] = useState(state.profile.phone);
-  const [iban, setIban] = useState(state.profile.iban);
   const [bsn, setBsn] = useState('');
   const [photo, setPhoto] = useState(state.profile.idPhotoUri);
   const [signed, setSigned] = useState(Boolean(state.profile.frameworkSigned));
 
   const save = () => {
-    if (name.trim().length < 2 || phone.trim().length < 8 || iban.replace(/\s/g, '').length < 8) return;
-    if (bsn.replace(/\D/g, '').length < 8 && !state.profile.bsnLast4) return;
-    if (!photo || !signed) return;
+    if (!photo) return;
     updateProfile({
-      fullName: name.trim(),
-      phone: phone.trim(),
-      iban: iban.trim(),
+      fullName: name.trim() || state.profile.fullName,
+      phone: phone.trim() || state.profile.phone,
       idVerified: true,
       idPhotoUri: photo,
       bsnLast4: bsn.replace(/\D/g, '').length >= 4 ? last4(bsn) : state.profile.bsnLast4,
-      frameworkSigned: true,
+      frameworkSigned: signed || state.profile.frameworkSigned,
     });
     if (!shift) {
       navigation.goBack();
@@ -745,32 +807,47 @@ export const JoinOnboardingScreen: React.FC = () => {
     navigation.navigate('ContractPreview', { shiftId: shift.id });
   };
 
+  const nl = state.language === 'nl';
   return (
-    <Shell title="Before you join" footer={<Primary label={shift ? 'Save and join' : 'Save documents'} onPress={save} />}>
-      <View style={styles.card}>
-        <Tx style={styles.body}>These details stay on this phone. Only the last 4 digits of your BSN are kept.</Tx>
-        <Field label="Full name" value={name} onChangeText={setName} />
-        <Field label="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
-        <Field label="IBAN" value={iban} onChangeText={setIban} autoCapitalize="characters" />
-        <View style={styles.bsnCard}>
-          <Tx style={styles.cardTitle}>BSN</Tx>
-          <Tx style={styles.body}>Your citizen service number is only used to sign the contract. We keep the last 4 digits, never the full number.</Tx>
-          <Field label="9 digits" value={bsn} onChangeText={setBsn} keyboardType="number-pad" placeholder={state.profile.bsnLast4 ? `On file ••••${state.profile.bsnLast4}` : '123456789'} />
+    <Shell
+      title={nl ? 'Verificatie' : 'Verification'}
+      footer={
+        <View style={{ gap: 8 }}>
+          <Primary label={photo ? (nl ? 'Verificatie opslaan' : 'Save verification') : (nl ? 'Eerst een ID-foto' : 'Add an ID photo first')} onPress={save} disabled={!photo} />
+          <Secondary label={nl ? 'Later doen' : 'Do this later'} onPress={() => (shift ? navigation.navigate('ContractPreview', { shiftId: shift.id }) : navigation.goBack())} />
         </View>
+      }
+    >
+      <View style={styles.card}>
+        <Tx style={styles.cardTitle}>{nl ? 'Eén verificatie, optioneel' : 'One verification, optional'}</Tx>
+        <Tx style={styles.body}>
+          {nl
+            ? 'Upload een foto van je ID. We bewaren geen volledig BSN, alleen de laatste 4 cijfers als je die invult. Klaar? Dan krijg je een badge. Je kunt ook zonder meedoen.'
+            : 'Upload a photo of your ID. We never keep a full BSN, only the last 4 digits if you type them. When this is done you get a badge. You can still join a shift without it.'}
+        </Tx>
+        <Tx style={styles.meta}>{nl ? 'Naam op het ID' : 'Name on the ID'}</Tx>
+        <Tx style={styles.cardTitle}>{name || (nl ? 'Nog geen naam' : 'No name yet')}</Tx>
+        <Field label={nl ? 'Telefoon' : 'Phone'} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+        <Field label={nl ? 'BSN, laatste cijfers (optioneel)' : 'BSN, last digits (optional)'} value={bsn} onChangeText={setBsn} keyboardType="number-pad" placeholder={state.profile.bsnLast4 ? `••••${state.profile.bsnLast4}` : '••••'} />
       </View>
       <Pressable
         onPress={async () => {
-          const uri = await pickLibraryImage([3, 2], 0.7, 'Photo access', 'Allow a photo of your ID so the contract can be signed.');
+          const uri = await pickLibraryImage(
+            [3, 2],
+            0.7,
+            nl ? 'Foto nodig' : 'Photo access',
+            nl ? 'Sta Foto’s toe in Instellingen, of kies een foto om je ID te uploaden.' : 'Allow Photos in Settings, or pick a photo to upload your ID.'
+          );
           if (uri) setPhoto(uri);
         }}
-        style={styles.linkRow}
+        style={({ pressed }) => [styles.linkRow, pressed && { opacity: 0.75 }]}
       >
         <Ionicons name={photo ? 'checkmark-circle' : 'camera-outline'} size={18} color="#7C3AED" />
-        <Tx style={styles.linkText}>{photo ? 'ID photo added' : 'Upload ID photo'}</Tx>
+        <Tx style={styles.linkText}>{photo ? (nl ? 'ID-foto toegevoegd' : 'ID photo added') : (nl ? 'Upload ID-foto' : 'Upload ID photo')}</Tx>
       </Pressable>
       <Pressable onPress={() => setSigned((value) => !value)} style={styles.checkRow}>
         <View style={[styles.box, signed && styles.boxOn]} />
-        <Tx style={styles.checkLabel}>I sign the framework employment contract.</Tx>
+        <Tx style={styles.checkLabel}>{nl ? 'Ik teken het raamcontract.' : 'I sign the framework contract.'}</Tx>
       </Pressable>
     </Shell>
   );
@@ -1048,12 +1125,27 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
   },
   footer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     paddingHorizontal: 16,
-    paddingTop: 8,
-    backgroundColor: 'rgba(255,255,255,0.96)',
-    borderTopWidth: 1,
-    borderTopColor: '#F1ECFA',
+    paddingTop: 10,
+    backgroundColor: 'rgba(255,255,255,0.98)',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#E4DCF5',
   },
+  mapsBtn: {
+    marginTop: 10,
+    minHeight: 48,
+    borderRadius: 14,
+    backgroundColor: '#7C3AED',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  mapsBtnText: { color: '#fff', fontFamily: 'Poppins_700Bold', fontSize: 15 },
   card: {
     backgroundColor: '#fff',
     borderRadius: 18,

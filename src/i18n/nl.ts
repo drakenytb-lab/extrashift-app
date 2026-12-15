@@ -28,7 +28,7 @@ export const nl = {
   languageSelect: {
     eyebrow: 'WELKOM BIJ EXTRASHIFT',
     title: 'Kies jouw taal',
-    subtitle: 'Kies een van de 5 talen. Je kunt dit later altijd wijzigen.',
+    subtitle: 'Engels of Nederlands. Je kunt dit later altijd wijzigen.',
     helper: 'Je kunt dit later altijd wijzigen in het app-menu of je profiel.',
     continueInLanguage: 'Verder in het Nederlands',
   },
@@ -541,7 +541,7 @@ export const nl = {
     signupClosedBtn: 'Aanmelden gesloten',
     previewLoginHint: 'Alleen een voorbeeld. Dit maakt geen echt account aan.',
     previewSampleBtn: 'Rondkijken met een voorbeeldbedrijf',
-    highlightLanguages: '5 talen • Heel NL',
+    highlightLanguages: 'Engels · Nederlands',
     loginBtn: 'INLOGGEN',
     signupBtn: 'AANMELDEN',
     areYouClient: 'Ben je opdrachtgever?',

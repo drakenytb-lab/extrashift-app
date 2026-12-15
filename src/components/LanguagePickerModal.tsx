@@ -55,11 +55,7 @@ export const LanguagePickerModal: React.FC<LanguagePickerModalProps> = ({
                       {lang.shortCode}
                     </Text>
                   </View>
-                  {selected ? (
-                    <Ionicons name="checkmark-circle" size={20} color={theme.colors.primary} />
-                  ) : (
-                    <View style={styles.checkSpacer} />
-                  )}
+                  <View style={[styles.mark, selected && styles.markOn]} />
                 </Pressable>
               );
             })}
@@ -156,7 +152,16 @@ const styles = StyleSheet.create({
   codeTextActive: {
     color: theme.colors.white,
   },
-  checkSpacer: {
-    width: 20,
+  mark: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 2,
+    borderColor: '#C4B5FD',
+    backgroundColor: '#FFFFFF',
+  },
+  markOn: {
+    backgroundColor: '#7C3AED',
+    borderColor: '#7C3AED',
   },
 });

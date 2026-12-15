@@ -9,8 +9,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton, FittedSheet, SheetCloseButton } from './ScreenChrome';
 import { iconSlotStyle, poppinsTextStyle } from './poppinsAlign';
 import { AmberBolt } from './tabMarks';
-import { shiftFromCard, workerReady } from '../../data/homeCatalog';
-import { open9292, openGoogleMaps } from './placeLinks';
+import { shiftFromCard } from '../../data/homeCatalog';
+import { payWords } from '../../lib/payCopy';
 import { useApp } from '../../state/AppContext';
 import { useLiveQuote } from './useLiveQuote';
 import type { RootStackParamList } from '../../navigation/types';
@@ -59,6 +59,7 @@ export function ShiftHero({
   onBack,
   onInfo,
   onLogo,
+  language = 'en',
 }: {
   card: LiveCardInput;
   pay: LivePay;
@@ -67,9 +68,14 @@ export function ShiftHero({
   onBack: () => void;
   onInfo: () => void;
   onLogo?: () => void;
+  language?: string;
 }) {
   const insets = useSafeAreaInsets();
   const money = fullShiftMoney(card);
+  const lines = payWords(
+    { rate: money.rate, net: money.net, instant: money.instant, rest: money.net - money.instant },
+    language
+  );
   const wash = card.variant === 'mcdonalds' ? '#C8000A' : card.variant === 'plain' ? '#4C1D95' : '#3A2218';
   return (
     <View style={styles.hero}>
@@ -86,7 +92,7 @@ export function ShiftHero({
       </View>
       <Pressable
         onPress={onLogo}
-        style={[styles.heroBadge, styles.heroBadgeLit, { top: Math.max(insets.top, 16) + 6 }]}
+        style={[styles.heroBadge, styles.heroBadgeClean, { top: Math.max(insets.top, 16) + 6 }]}
         accessibilityRole="button"
         accessibilityLabel={`${card.company} shifts`}
       >
@@ -101,13 +107,14 @@ export function ShiftHero({
         </Tx>
         <View style={styles.payCard}>
           <View style={styles.heroNetRow}>
-            <Tx style={styles.payNet} numberOfLines={1}>€{money.net}</Tx>
-            <Tx style={styles.payNetLabel}>net</Tx>
+            <Tx style={styles.payNet} numberOfLines={1}>{lines.net.replace(/ net(to)?$/, '')}</Tx>
+            <Tx style={styles.payNetLabel}>{language === 'nl' ? 'netto' : 'net'}</Tx>
             <Pressable onPress={onInfo} hitSlop={8} style={styles.infoHit} accessibilityRole="button" accessibilityLabel="Pay details">
               <Ionicons name="information-circle-outline" size={20} color="#7C3AED" />
             </Pressable>
           </View>
-          <Tx style={styles.payRate}>€{money.rate.toFixed(2).replace('.', ',')} / h · €{money.instant} after the shift</Tx>
+          <Tx style={styles.payRate}>{lines.rateLine}</Tx>
+          <Tx style={styles.payWhy}>{lines.why}</Tx>
           <View style={styles.factRow}>
             {when ? <Tx style={styles.factChip}>{when}</Tx> : null}
             {spots ? <Tx style={styles.factChip}>{spots}</Tx> : null}
@@ -195,9 +202,6 @@ function IllustratedMap() {
 }
 
 export function MapThumb({ address }: { address: string }) {
-  const open = () => {
-    openGoogleMaps(address, 'car').catch(() => {});
-  };
   const [failed, setFailed] = React.useState(false);
   const [box, setBox] = React.useState({ w: 340, h: 120 });
   const geo = geocode(address);
@@ -215,7 +219,7 @@ export function MapThumb({ address }: { address: string }) {
     }
   }
   return (
-    <Pressable onPress={open} style={styles.map} accessibilityRole="button" accessibilityLabel="Open directions">
+    <View style={styles.map} accessibilityLabel="Route preview">
       <View
         style={styles.mapCanvas}
         onLayout={(event) => {
@@ -242,9 +246,8 @@ export function MapThumb({ address }: { address: string }) {
           <Tx style={styles.mapText} numberOfLines={2}>{address}</Tx>
           <Tx style={styles.mapCredit}>© OpenStreetMap</Tx>
         </View>
-        <Ionicons name="open-outline" size={14} color="#7C3AED" />
       </View>
-    </Pressable>
+    </View>
   );
 }
 
@@ -309,7 +312,6 @@ export function TravelPills({
             key={item.mode}
             onPress={() => {
               onSelect(item.mode);
-              openGoogleMaps(address, item.mode).catch(() => {});
             }}
             style={[styles.travelPill, on && styles.travelPillOn]}
             accessibilityRole="button"
@@ -325,7 +327,6 @@ export function TravelPills({
       <Pressable
         onPress={() => {
           onSelect('transit');
-          open9292(address);
         }}
         style={[styles.travelPill, selected === 'transit' && styles.travelPillOn]}
         accessibilityRole="button"
@@ -426,7 +427,7 @@ export function JoinConfirmBody({
           {card.address || `${card.company}, ${card.city}`}
         </Tx>
       </View>
-      <Pressable onPress={onConfirm} style={styles.confirmBtn} accessibilityRole="button">
+      <Pressable onPress={onConfirm} style={({ pressed }) => [styles.confirmBtn, pressed && { opacity: 0.86 }]} accessibilityRole="button">
         <View style={styles.confirmBtnRow}>
           <Tx style={[styles.confirmBtnText, poppinsTextStyle(16)]}>Jump in</Tx>
           <View style={iconSlotStyle(16)}>
@@ -443,13 +444,12 @@ export function JumpInSheetScreen() {
   const route = useRoute<RouteProp<RootStackParamList, 'JumpIn'>>();
   const card = route.params.card;
   const pay = useLiveQuote(card);
-  const { state, ensureShift } = useApp();
+  const { ensureShift } = useApp();
   if (!pay) return null;
   const confirm = () => {
     const shift = shiftFromCard(card);
     ensureShift(shift);
-    const name = workerReady(state.profile) ? 'ContractPreview' : 'JoinOnboarding';
-    navigation.dispatch(StackActions.replace(name, { shiftId: shift.id }));
+    navigation.dispatch(StackActions.replace('ContractPreview', { shiftId: shift.id }));
   };
   return <JoinConfirmBody card={card} pay={pay} onConfirm={confirm} onClose={() => navigation.goBack()} />;
 }
@@ -492,14 +492,16 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
   },
   heroBadge: { position: 'absolute', right: 16 },
-  heroBadgeLit: {
+  heroBadgeClean: {
     backgroundColor: '#fff',
-    borderRadius: 18,
-    padding: 6,
-    shadowColor: '#fff',
-    shadowOpacity: 0.85,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 0 },
+    borderRadius: 16,
+    padding: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.9)',
+    shadowColor: '#15131F',
+    shadowOpacity: 0.16,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
   },
   heroCopy: { paddingHorizontal: 20, paddingBottom: 18 },
   heroKicker: {
@@ -540,6 +542,7 @@ const styles = StyleSheet.create({
   payNet: { color: '#5B21B6', fontFamily: 'Poppins_700Bold', fontSize: 28 },
   payNetLabel: { color: '#6B6880', fontFamily: 'Poppins_600SemiBold', fontSize: 14, marginLeft: 4 },
   payRate: { color: '#3A3748', fontFamily: 'Poppins_500Medium', fontSize: 13 },
+  payWhy: { color: '#5C5870', fontFamily: 'Poppins_400Regular', fontSize: 12, lineHeight: 17 },
   factRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
   factChip: {
     backgroundColor: '#F4F0FE',

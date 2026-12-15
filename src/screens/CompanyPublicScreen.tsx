@@ -9,6 +9,7 @@ import { FULL_TIME_JOBS } from '../data/homeCatalog';
 import { formatEuro, formatShortDate } from '../i18n';
 import { useApp } from '../state/AppContext';
 import { BrandLogo } from '../components/home/BrandLogo';
+import { ExtraShiftLogo } from '../components/ExtraShiftLogo';
 import type { RootStackParamList } from '../navigation/types';
 
 const ABOUT: Record<string, { en: string; nl: string }> = {
@@ -56,10 +57,23 @@ export const CompanyPublicScreen: React.FC = () => {
     }),
     [state.shifts, name]
   );
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const todayISO = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
   const shifts = useMemo(
-    () => matching.slice().sort((a, b) => a.dateISO.localeCompare(b.dateISO) || a.startTime.localeCompare(b.startTime)).slice(0, 6),
-    [matching]
+    () => matching
+      .filter((shift) => shift.dateISO >= todayISO && shift.spotsLeft > 0)
+      .slice()
+      .sort((a, b) => a.dateISO.localeCompare(b.dateISO) || a.startTime.localeCompare(b.startTime))
+      .slice(0, 6),
+    [matching, todayISO]
   );
+  const rated = state.applications.filter(
+    (app) => typeof app.workerRating === 'number' && matching.some((shift) => shift.id === app.shiftId)
+  );
+  const rating = rated.length
+    ? rated.reduce((sum, app) => sum + (app.workerRating || 0), 0) / rated.length
+    : 0;
   const sample = matching[0];
   const jobs = FULL_TIME_JOBS.filter((job) => job.company.toLowerCase().includes(name.toLowerCase().slice(0, 6)) || job.company === name);
 
@@ -72,17 +86,22 @@ export const CompanyPublicScreen: React.FC = () => {
               <Ionicons name="arrow-back" size={20} color="#15131F" />
             </Pressable>
           </SafeAreaView>
+          <View style={styles.coverMark} pointerEvents="none">
+            <ExtraShiftLogo variant="dark" size="md" showWordmark={false} />
+          </View>
           <View style={styles.logoWrap}>
-            <BrandLogo name={name} size={72} />
+            <BrandLogo name={name} size={64} />
           </View>
         </LinearGradient>
         <View style={styles.body}>
           <Text style={styles.name}>{name}</Text>
           <View style={styles.factRow}>
-            <View style={styles.fact}>
-              <Ionicons name="star" size={14} color="#F5C400" />
-              <Text style={styles.factText}>{sample && sample.companyRating > 0 ? `${sample.companyRating.toFixed(1)} ★` : nl ? 'Nieuw' : 'New'}</Text>
-            </View>
+            {rating > 0 ? (
+              <View style={styles.fact}>
+                <Ionicons name="star" size={14} color="#F5C400" />
+                <Text style={styles.factText}>{rating.toFixed(1)}</Text>
+              </View>
+            ) : null}
             <View style={styles.fact}>
               <Ionicons name="location" size={14} color="#7C3AED" />
               <Text style={styles.factText}>{sample?.city || 'Tilburg'}</Text>
@@ -101,13 +120,13 @@ export const CompanyPublicScreen: React.FC = () => {
             <Pressable key={shift.id} onPress={() => navigation.navigate('HomeShift', { shiftId: shift.id })} style={styles.card}>
               <BrandLogo name={shift.companyName} size={42} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.cardTitle} numberOfLines={1}>{shift.title[state.language]}</Text>
+                <Text style={styles.cardTitle}>{shift.title[state.language]}</Text>
                 <Text style={styles.cardMeta}>
                   {formatShortDate(shift.dateISO, state.language)} · {shift.startTime}–{shift.endTime}
                 </Text>
                 <Text style={styles.cardMeta}>{shift.city} · {shift.distanceKm.toFixed(1).replace('.', ',')} km</Text>
               </View>
-              <Text style={styles.pay}>{formatEuro(shift.hourlyRate)}</Text>
+              <Text style={styles.pay}>{formatEuro(shift.hourlyRate)}/h</Text>
             </Pressable>
           ))}
           {jobs.map((job) => (
@@ -138,6 +157,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     marginTop: 8,
   },
+  coverMark: { position: 'absolute', right: 24, bottom: 28, opacity: 0.9 },
   logoWrap: {
     position: 'absolute',
     left: 20,

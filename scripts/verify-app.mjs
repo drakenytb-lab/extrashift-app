@@ -127,14 +127,14 @@ for (const [assetName, expectedSize] of [
   assert.equal(height, expectedSize, `${assetName} height must be ${expectedSize}`);
 }
 
-console.log('3. Verifying 5-language i18n order (EN first) & 100% key parity...');
+console.log('3. Verifying worker languages (EN, NL) and translation key parity...');
 const i18n = transpileAndLoadTS('src/i18n/index.ts');
-const expectedOrder = ['en', 'nl', 'ro', 'hu', 'pl'];
 assert.deepEqual(
   i18n.LANGUAGES.map((l) => l.code),
-  expectedOrder,
-  'Languages must be in exact order: EN, NL, RO, HU, PL'
+  ['en', 'nl'],
+  'Worker languages must be EN then NL only'
 );
+const expectedOrder = ['en', 'nl', 'ro', 'hu', 'pl'];
 
 const nlLeaves = collectLeafPaths(i18n.translations.nl);
 for (const code of expectedOrder) {

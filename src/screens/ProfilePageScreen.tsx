@@ -18,14 +18,16 @@ export const ProfilePageScreen: React.FC = () => {
   const { state, t, setLanguage, updateProfile, toggleCertificate, toggleSpokenLanguage } = useApp();
   const page = route.params.page;
   const nl = state.language === 'nl';
-  const [fullName, setFullName] = useState(state.profile.fullName);
   const [city, setCity] = useState(state.profile.city);
   const [phone, setPhone] = useState(state.profile.phone);
   const [email, setEmail] = useState(state.profile.email);
+  const [skill, setSkill] = useState('');
+  const [nextIban, setNextIban] = useState('');
   const worked = state.profile.completedShiftsCount > 0;
 
   const title =
-    page === 'personal' ? (nl ? 'Persoonlijke gegevens' : 'Personal details')
+    page === 'iban' ? 'IBAN'
+    : page === 'personal' ? (nl ? 'Persoonlijke gegevens' : 'Personal details')
     : page === 'language' ? t.profile.languageSection
     : page === 'work' ? t.profile.workModeSection
     : page === 'identity' ? (nl ? 'Identiteit' : 'Identity')
@@ -35,10 +37,18 @@ export const ProfilePageScreen: React.FC = () => {
 
   const savePersonal = () => {
     updateProfile({
-      fullName: fullName.trim() || state.profile.fullName,
       city: city.trim() || state.profile.city,
       phone: phone.trim(),
       email: email.trim(),
+    });
+    navigation.goBack();
+  };
+
+  const requestIban = () => {
+    const clean = nextIban.replace(/\s/g, '').toUpperCase();
+    if (clean.length < 15) return;
+    updateProfile({
+      ibanChange: { iban: clean, requestedAt: new Date().toISOString(), status: 'pending' },
     });
     navigation.goBack();
   };
@@ -55,11 +65,38 @@ export const ProfilePageScreen: React.FC = () => {
       <ScrollView contentContainerStyle={styles.body}>
         {page === 'personal' ? (
           <View style={styles.card}>
-            <Field label={t.profile.name} value={fullName} onChangeText={setFullName} />
+            <Text style={styles.field}>{t.profile.name}</Text>
+            <View style={styles.locked}>
+              <Text style={styles.lockedText}>{state.profile.fullName || '—'}</Text>
+              <Ionicons name="lock-closed" size={14} color="#7C3AED" />
+            </View>
+            <Text style={styles.hint}>
+              {nl
+                ? 'Je naam wijzig je alleen via ES Support, op info@extrashift.nl.'
+                : 'Your name can only be changed through ES Support, at info@extrashift.nl.'}
+            </Text>
             <Field label={t.profile.city} value={city} onChangeText={setCity} />
             <Field label={t.profile.phone} value={phone} onChangeText={setPhone} />
             <Field label={t.profile.email} value={email} onChangeText={setEmail} />
             <PrimaryButton label={t.profile.saveChanges} onPress={savePersonal} />
+          </View>
+        ) : null}
+        {page === 'iban' ? (
+          <View style={styles.card}>
+            <Text style={styles.lead}>
+              {nl
+                ? `Huidige IBAN: ${state.profile.iban || 'nog geen'}. Een wijziging is een verzoek. Wij keuren het goed als de rekening op dezelfde naam staat als jij: ${state.profile.fullName || 'jouw naam'}.`
+                : `Current IBAN: ${state.profile.iban || 'none yet'}. A change is a request. We approve it when the account is in the same name as you: ${state.profile.fullName || 'your name'}.`}
+            </Text>
+            {state.profile.ibanChange?.status === 'pending' ? (
+              <Text style={styles.hint}>
+                {nl
+                  ? `Verzoek ontvangen voor ${state.profile.ibanChange.iban}. Je huidige IBAN blijft staan tot wij het goedkeuren.`
+                  : `Request received for ${state.profile.ibanChange.iban}. Your current IBAN stays until we approve it.`}
+              </Text>
+            ) : null}
+            <Field label={nl ? 'Nieuwe IBAN' : 'New IBAN'} value={nextIban} onChangeText={setNextIban} />
+            <PrimaryButton label={nl ? 'Wijziging aanvragen' : 'Request change'} onPress={requestIban} />
           </View>
         ) : null}
         {page === 'language' ? (
@@ -101,7 +138,27 @@ export const ProfilePageScreen: React.FC = () => {
         ) : null}
         {page === 'certificates' ? (
           <View style={styles.card}>
-            <Text style={styles.lead}>{t.profile.certificatesHint}</Text>
+            <Text style={styles.lead}>{nl ? 'Schrijf je eigen vaardigheden, of tik een suggestie aan.' : 'Write your own skills, or tap a suggestion.'}</Text>
+            <View style={styles.skillRow}>
+              <TextInput
+                value={skill}
+                onChangeText={setSkill}
+                placeholder={nl ? 'Bijvoorbeeld heftruck of barista' : 'For example forklift or barista'}
+                placeholderTextColor="#8A8799"
+                style={[styles.input, { flex: 1 }]}
+              />
+              <Pressable
+                onPress={() => {
+                  const next = skill.trim();
+                  if (next.length < 2 || state.profile.certificates.includes(next)) return;
+                  toggleCertificate(next);
+                  setSkill('');
+                }}
+                style={styles.addSkill}
+              >
+                <Text style={styles.addSkillText}>{nl ? 'Voeg toe' : 'Add'}</Text>
+              </Pressable>
+            </View>
             <View style={styles.wrap}>
               {AVAILABLE_CERTIFICATES.map((cert) => {
                 const on = state.profile.certificates.includes(cert);
@@ -114,7 +171,7 @@ export const ProfilePageScreen: React.FC = () => {
             </View>
             <Text style={[styles.lead, { marginTop: 12 }]}>{t.market.languagesSpoken}</Text>
             <View style={styles.wrap}>
-              {['Dutch', 'English', 'Romanian', 'Hungarian', 'Polish'].map((language) => {
+              {['Dutch', 'English'].map((language) => {
                 const on = (state.profile.languagesSpoken ?? []).includes(language);
                 return (
                   <Pressable key={language} onPress={() => toggleSpokenLanguage(language)} style={[styles.chip, on && styles.chipOn]}>
@@ -169,7 +226,13 @@ const styles = StyleSheet.create({
   rowOn: { backgroundColor: '#F7F3FF', borderRadius: 12, paddingHorizontal: 10 },
   rowLabel: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: '#15131F' },
   field: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: '#6B6880', marginBottom: 4 },
-  input: { backgroundColor: '#F7F5FB', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: '#15131F' },
+  input: { backgroundColor: '#F7F5FB', borderRadius: 14, borderWidth: 1, borderColor: '#E7D9FF', paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, color: '#15131F' },
+  locked: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#F4F0FE', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12 },
+  lockedText: { flex: 1, fontFamily: 'PlusJakartaSans_700Bold', fontSize: 16, color: '#15131F' },
+  hint: { fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, lineHeight: 18, color: '#6B6880' },
+  skillRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  addSkill: { backgroundColor: '#7C3AED', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12 },
+  addSkillText: { color: '#fff', fontFamily: 'PlusJakartaSans_700Bold' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { borderRadius: 999, borderWidth: 1, borderColor: '#E7D9FF', paddingHorizontal: 12, paddingVertical: 8, backgroundColor: '#fff' },
   chipOn: { backgroundColor: '#7C3AED', borderColor: '#7C3AED' },

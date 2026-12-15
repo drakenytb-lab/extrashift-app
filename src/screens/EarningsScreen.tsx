@@ -13,6 +13,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { formatEuro, formatShortDate, interpolate } from '../i18n';
+import { workerSeesApplication } from '../lib/ownership';
 import { useApp } from '../state/AppContext';
 import { BrandLogo } from '../components/home/BrandLogo';
 import { getShot } from '../shot/iosShot';
@@ -54,9 +55,13 @@ export const EarningsScreen: React.FC = () => {
   );
 
   const metrics = useMemo(() => {
-    const approvedApps = state.applications.filter((a) => a.status === 'approved');
-    const submittedApps = state.applications.filter((a) => a.status === 'submitted');
-    const paidApps = state.applications.filter((a) => a.status === 'paid');
+    const mine = (status: string) =>
+      state.applications.filter(
+        (a) => a.status === status && workerSeesApplication(a, state.sessionEmail || state.profile.email)
+      );
+    const approvedApps = mine('approved');
+    const submittedApps = mine('submitted');
+    const paidApps = mine('paid');
 
     const sumApp = (list: typeof approvedApps) =>
       list.reduce(
@@ -78,13 +83,14 @@ export const EarningsScreen: React.FC = () => {
       thisMonth,
       totalHours: (totalMinutes / 60).toFixed(1),
     };
-  }, [state.applications]);
+  }, [state.applications, state.sessionEmail, state.profile.email]);
 
   const directPayFee = 0;
   const netDirectPay = metrics.available;
 
   const historyItems = useMemo(() => {
     const completedApps = state.applications
+      .filter((a) => workerSeesApplication(a, state.sessionEmail || state.profile.email))
       .filter(
         (a) => a.status === 'submitted' || a.status === 'approved' || a.status === 'paid'
       )
@@ -95,7 +101,7 @@ export const EarningsScreen: React.FC = () => {
         return true;
       });
     return completedApps;
-  }, [state.applications, filter]);
+  }, [state.applications, filter, state.sessionEmail, state.profile.email]);
 
   const handleConfirmDirectPay = () => {
     const payout = requestDirectPay();
@@ -162,15 +168,10 @@ export const EarningsScreen: React.FC = () => {
           </View> : null}
 
           <Pressable
-            onPress={() => {
-              if (metrics.available <= 0) return;
-              setDirectPayOpen(true);
-            }}
-            disabled={metrics.available <= 0}
+            onPress={() => setDirectPayOpen(true)}
             style={({ pressed }) => [
               styles.dpWhiteBtn,
-              metrics.available <= 0 && styles.dpWhiteBtnDisabled,
-              pressed && metrics.available > 0 && styles.dpWhiteBtnPressed,
+              pressed && styles.dpWhiteBtnPressed,
             ]}
           >
             <Ionicons name="arrow-forward-circle-outline" size={18} color="#FFFFFF" />
@@ -355,15 +356,32 @@ export const EarningsScreen: React.FC = () => {
                 <Text style={styles.dpLabel}>{t.earnings.directPayFee}</Text>
                 <Text style={styles.dpFee}>{formatEuro(directPayFee)}</Text>
               </View>
+              <Text style={styles.modalBody}>
+                {state.language === 'nl'
+                  ? 'Het lagere bedrag “direct na de shift” is 90% van het geschatte netto. Dat is een voorschot, geen fee.'
+                  : 'The lower “instant after shift” amount is 90% of the estimated net. That is a wage advance, not a fee.'}
+              </Text>
               <View style={styles.dpDivider} />
               <View style={styles.dpRow}>
                 <Text style={styles.dpNetLabel}>{t.earnings.netPayout}</Text>
                 <Text style={styles.dpNetValue}>{formatEuro(netDirectPay)}</Text>
               </View>
             </View>
-            <View style={styles.ibanBox}>
-              <Text style={styles.ibanValue}>{t.earnings.destinationIban}</Text>
-            </View>
+            {metrics.available <= 0 ? (
+              <Text style={styles.modalBody}>
+                {state.language === 'nl'
+                  ? 'Er is nog geen goedgekeurd bedrag. Na een shift keurt het bedrijf de uren goed, daarna kun je uitbetalen.'
+                  : 'There is no approved balance yet. After a shift the company approves the hours, then you can pay out.'}
+              </Text>
+            ) : (
+              <Text style={styles.ibanValue}>
+                {state.profile.iban
+                  ? `${state.language === 'nl' ? 'Naar' : 'To'} ${state.profile.iban}`
+                  : state.language === 'nl'
+                    ? 'Voeg eerst een IBAN toe bij Profiel.'
+                    : 'Add an IBAN on Profile first.'}
+              </Text>
+            )}
             <View style={styles.modalFooter}>
               <PrimaryButton
                 label={t.common.cancel}
@@ -375,6 +393,7 @@ export const EarningsScreen: React.FC = () => {
                 label={t.earnings.confirmDirectPay}
                 icon="wallet-outline"
                 onPress={handleConfirmDirectPay}
+                disabled={metrics.available <= 0 || !state.profile.iban}
                 style={styles.flex2}
               />
             </View>
@@ -797,7 +816,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingHorizontal: 20,
-    paddingBottom: 28,
+    paddingBottom: 128,
   },
   handle: {
     width: 42,

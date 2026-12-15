@@ -5,17 +5,13 @@ export function googleMapsUrl(address: string, mode: 'walk' | 'bike' | 'car' | '
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}&travelmode=${travelmode}`;
 }
 
-/** Opens the Google Maps app when it is installed, otherwise the web directions. */
-export async function openGoogleMaps(address: string, mode: 'walk' | 'bike' | 'car' | 'transit' = 'car'): Promise<void> {
+/**
+ * Opens Google Maps directions in the browser. On iPhone, https://www.google.com/maps
+ * hands off to the Google Maps app when it is installed, without a canOpenURL prompt.
+ */
+export function openGoogleMaps(address: string, mode: 'walk' | 'bike' | 'car' | 'transit' = 'car'): void {
   const web = googleMapsUrl(address, mode);
-  const appMode = mode === 'walk' ? 'walking' : mode === 'bike' ? 'bicycling' : mode === 'transit' ? 'transit' : 'driving';
-  const app = `comgooglemaps://?daddr=${encodeURIComponent(address)}&directionsmode=${appMode}`;
-  try {
-    const can = await Linking.canOpenURL(app);
-    await Linking.openURL(can ? app : web);
-  } catch {
-    await Linking.openURL(web).catch(() => {});
-  }
+  Linking.openURL(web).catch(() => {});
 }
 
 /** 9292 universal link: the app opens when it is installed, otherwise 9292.nl. */
