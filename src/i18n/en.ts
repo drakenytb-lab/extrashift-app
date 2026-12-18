@@ -420,7 +420,7 @@ export const en: TranslationSchema = {
     activeListings: 'Your active shift listings',
     filledOf: '{filled}/{total} filled',
     newApplicantsBadge: '{count} new',
-    previewAsWorker: 'Preview as worker',
+    previewAsWorker: 'Open the worker view',
     directPayEnabled: 'Same-day pay offered',
     statusEmpty: 'No applicants',
     statusAction: 'Action needed',

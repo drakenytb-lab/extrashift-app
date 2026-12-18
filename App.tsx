@@ -16,7 +16,6 @@ import {
   Poppins_700Bold,
   Poppins_800ExtraBold_Italic,
 } from '@expo-google-fonts/poppins';
-import { DemoModeBanner } from './src/components/DemoModeBanner';
 import { AppProvider } from './src/state/AppContext';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { applyShotUrl } from './src/shot/iosShot';
@@ -37,6 +36,9 @@ applyDefaultFont(TextInput);
 
 export default function App({ shot }: { shot?: string }) {
   if (shot) applyShotUrl(`extrashift://shot?${shot}`);
+  if (!shot && typeof window !== 'undefined' && window.location?.search.includes('screen=')) {
+    applyShotUrl(`extrashift://shot?${window.location.search.slice(1)}`);
+  }
   const [loaded] = useFonts({
     PlusJakartaSans_500Medium,
     PlusJakartaSans_600SemiBold,
@@ -54,10 +56,7 @@ export default function App({ shot }: { shot?: string }) {
       <AppProvider>
         <StatusBar style="dark" />
         <View style={{ flex: 1, backgroundColor: '#F4F6F8' }}>
-          <DemoModeBanner />
-          <View style={{ flex: 1 }}>
-            <RootNavigator />
-          </View>
+          <RootNavigator />
         </View>
       </AppProvider>
     </SafeAreaProvider>

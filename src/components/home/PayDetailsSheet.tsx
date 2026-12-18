@@ -14,6 +14,7 @@ import {
   type LivePay,
 } from './livePay';
 import { useLiveQuote } from './useLiveQuote';
+import { useApp } from '../../state/AppContext';
 
 const POSTNL_LOGO = require('../../../assets/postnl-logo.png');
 
@@ -25,19 +26,22 @@ function Tx(props: React.ComponentProps<typeof Text>) {
 export function PaySheetScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, 'PaySheet'>>();
+  const { state } = useApp();
   const card = route.params.card;
   const pay = useLiveQuote(card);
   if (!pay) return null;
-  return <PayDetailsBody card={card} pay={pay} onClose={() => navigation.goBack()} />;
+  return <PayDetailsBody card={card} pay={pay} dutch={state.language === 'nl'} onClose={() => navigation.goBack()} />;
 }
 
 function PayDetailsBody({
   card,
   pay,
+  dutch,
   onClose,
 }: {
   card: LiveCardInput;
   pay: LivePay;
+  dutch?: boolean;
   onClose: () => void;
 }) {
 
@@ -67,7 +71,8 @@ function PayDetailsBody({
       value: `€${pay.instant}`,
       kind: 'instant',
     },
-    { label: 'Later, with payroll', value: `€${pay.rest}` },
+    { label: dutch ? 'Later, met de loonstrook' : 'Later, with the payslip', value: `€${pay.rest}` },
+    { label: dutch ? 'Extra Shift fee' : 'Extra Shift fee', value: '€0,00' },
   ];
 
   return (
@@ -112,9 +117,13 @@ function PayDetailsBody({
           ))}
         </View>
         <Tx style={styles.words}>
-          You get €{pay.instant} right after the shift, €{pay.rest} later.
+          {dutch
+            ? `Direct is 90% van het geschatte netto, als voorschot. De andere 10% volgt met de loonstrook. Extra Shift rekent €0,00.`
+            : `Instant is 90% of the estimated net, paid as a wage advance. The other 10% follows with the payslip. The Extra Shift fee is €0,00.`}
         </Tx>
-        <Tx style={styles.disclaimer}>Estimate. The final amount is on your payslip.</Tx>
+        <Tx style={styles.disclaimer}>
+          {dutch ? 'Schatting. Het eindbedrag staat op je loonstrook.' : 'Estimate. The final amount is on your payslip.'}
+        </Tx>
     </FittedSheet>
   );
 }

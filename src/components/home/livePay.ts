@@ -28,7 +28,15 @@ export type LiveCardInput = {
   address?: string;
   requirements?: string[];
   dateLabel?: string;
+  spotsLeft?: number;
 };
+
+/** Red at 10 or fewer, orange above 10, green above 20. */
+export function spotsAppearance(spots: number): { background: string; color: string } {
+  if (spots > 20) return { background: '#DCFCE7', color: '#166534' };
+  if (spots > 10) return { background: '#FFEDD5', color: '#C2410C' };
+  return { background: '#FEE2E2', color: '#B91C1C' };
+}
 
 export type LivePay = {
   rate: number;
@@ -349,6 +357,7 @@ const DEMO_BASE: LiveCardInput[] = [
     breakMin: 30,
     eor: 'Tempo-Team',
     variant: 'postnl',
+    spotsLeft: 2,
   },
   {
     id: 'demo-mcdonalds',
@@ -368,6 +377,7 @@ const DEMO_BASE: LiveCardInput[] = [
     breakMin: 30,
     eor: "McDonald's",
     variant: 'mcdonalds',
+    spotsLeft: 14,
   },
 ];
 

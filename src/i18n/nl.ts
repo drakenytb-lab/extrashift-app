@@ -418,7 +418,7 @@ export const nl = {
     activeListings: 'Jouw geplaatste shifts',
     filledOf: '{filled}/{total} bezet',
     newApplicantsBadge: '{count} nieuw',
-    previewAsWorker: 'Bekijk als flexer',
+    previewAsWorker: 'Open de weergave voor werkenden',
     directPayEnabled: 'Zelfde dag betalen',
     statusEmpty: 'Geen aanmeldingen',
     statusAction: 'Actie nodig',

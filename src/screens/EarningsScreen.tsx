@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   Animated,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -18,6 +19,8 @@ import { BrandLogo } from '../components/home/BrandLogo';
 import { getShot } from '../shot/iosShot';
 import { EmptyState } from '../components/EmptyState';
 import { PrimaryButton } from '../components/PrimaryButton';
+import { LanguageButton } from '../components/LanguageButton';
+import { LanguagePickerModal } from '../components/LanguagePickerModal';
 import { ShiftTimeline } from '../components/ShiftTimeline';
 import type { RootStackParamList } from '../navigation/types';
 import { AppBackground } from '../components/home/ScreenChrome';
@@ -39,7 +42,8 @@ function InstantPayIcon() {
 
 export const EarningsScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { state, t, requestDirectPay } = useApp();
+  const { state, t, requestDirectPay, setLanguage } = useApp();
+  const [langOpen, setLangOpen] = useState(false);
   const [filter, setFilter] = useState<HistoryFilter>('all');
   const [directPayOpen, setDirectPayOpen] = useState(false);
   const [sentAmount, setSentAmount] = useState<number | null>(null);
@@ -110,8 +114,9 @@ export const EarningsScreen: React.FC = () => {
   return (
     <View style={styles.root}>
       <AppBackground />
-      <SafeAreaView edges={['top']} style={styles.header}>
+      <SafeAreaView edges={['top']} style={[styles.header, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
         <Text style={styles.screenTitle}>{t.earnings.title}</Text>
+        <LanguageButton language={state.language === 'nl' ? 'nl' : 'en'} onPress={() => setLangOpen(true)} />
       </SafeAreaView>
 
       <ScrollView
@@ -162,15 +167,10 @@ export const EarningsScreen: React.FC = () => {
           </View> : null}
 
           <Pressable
-            onPress={() => {
-              if (metrics.available <= 0) return;
-              setDirectPayOpen(true);
-            }}
-            disabled={metrics.available <= 0}
+            onPress={() => setDirectPayOpen(true)}
             style={({ pressed }) => [
               styles.dpWhiteBtn,
-              metrics.available <= 0 && styles.dpWhiteBtnDisabled,
-              pressed && metrics.available > 0 && styles.dpWhiteBtnPressed,
+              pressed && styles.dpWhiteBtnPressed,
             ]}
           >
             <Ionicons name="arrow-forward-circle-outline" size={18} color="#FFFFFF" />
@@ -280,7 +280,7 @@ export const EarningsScreen: React.FC = () => {
                   <View style={styles.itemTop}>
                     <BrandLogo name={shift.companyName} size={42} />
                     <View style={styles.itemLeft}>
-                      <Text style={styles.itemTitle} numberOfLines={1}>
+                      <Text style={styles.itemTitle}>
                         {shift.title[state.language]}
                       </Text>
                       <Text style={styles.itemSub}>
@@ -339,7 +339,14 @@ export const EarningsScreen: React.FC = () => {
         </View>
       </ScrollView>
 
-      {directPayOpen ? (
+      <LanguagePickerModal
+        visible={langOpen}
+        activeLanguage={state.language === 'nl' ? 'nl' : 'en'}
+        title={state.language === 'nl' ? 'Taal' : 'Language'}
+        onSelect={(code) => setLanguage(code, true)}
+        onClose={() => setLangOpen(false)}
+      />
+      <Modal visible={directPayOpen} transparent animationType="slide" onRequestClose={() => setDirectPayOpen(false)}>
         <View style={styles.sheetLayer}>
           <Pressable style={styles.sheetDim} onPress={() => setDirectPayOpen(false)} />
           <View style={styles.modalSheet}>
@@ -362,7 +369,7 @@ export const EarningsScreen: React.FC = () => {
               </View>
             </View>
             <View style={styles.ibanBox}>
-              <Text style={styles.ibanValue}>{t.earnings.destinationIban}</Text>
+              <Text style={styles.ibanValue}>{state.profile.iban || (state.language === 'nl' ? 'Voeg een IBAN toe' : 'Add an IBAN')}</Text>
             </View>
             <View style={styles.modalFooter}>
               <PrimaryButton
@@ -380,7 +387,7 @@ export const EarningsScreen: React.FC = () => {
             </View>
           </View>
         </View>
-      ) : null}
+      </Modal>
 
       {sentAmount != null ? (
         <View style={styles.successLayer}>
@@ -391,7 +398,7 @@ export const EarningsScreen: React.FC = () => {
             <Text style={styles.successTitle}>{t.earnings.payoutSuccessTitle}</Text>
             <Text style={styles.successAmount}>{formatEuro(sentAmount)}</Text>
             <Text style={styles.successBody}>{t.earnings.payoutSuccessBody}</Text>
-            <Text style={styles.successBank}>{t.earnings.destinationIban}</Text>
+            <Text style={styles.successBank}>{state.profile.iban || (state.language === 'nl' ? 'Naar je IBAN' : 'To your IBAN')}</Text>
             <PrimaryButton label={t.common.done || 'Done'} onPress={() => setSentAmount(null)} />
           </View>
         </View>

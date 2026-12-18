@@ -268,18 +268,6 @@ export const ShiftDetailScreen: React.FC = () => {
                 variant="detailed"
                 workerRating={existingApplication.workerRating}
               />
-              {existingApplication.status === 'pending' && (
-                <PrimaryButton
-                  label={t.schedule.demoClientSelect}
-                  variant="secondary"
-                  icon="sparkles-outline"
-                  compact
-                  onPress={() => {
-                    hapticSelection();
-                    simulateClientSelected(existingApplication.id);
-                  }}
-                />
-              )}
               {existingApplication.status === 'confirmed' && (
                 <PrimaryButton
                   label={t.schedule.checkIn}

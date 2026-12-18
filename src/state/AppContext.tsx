@@ -5,7 +5,7 @@ import { brandConfig } from '../config/brand';
 import { meetsMinimumWage } from '../config/wage';
 import { createSeedData, DEFAULT_FILTERS, toLocalISODate } from '../data/seedShifts';
 import { SECTOR_DEFAULT_PHOTO } from '../data/shiftPhotos';
-import { getTranslations, type TranslationSchema } from '../i18n';
+import { getTranslations, normalizeLanguage, type TranslationSchema } from '../i18n';
 import { detectDefaultWorkerLanguage, readWebEntry } from '../lib/deviceLanguage';
 import { supabase } from '../lib/supabaseClient';
 import { workerSeesApplication } from '../lib/ownership';
@@ -201,6 +201,20 @@ function buildInitialState(): AppState {
   };
 }
 
+function correctedFullName(fullName: string | undefined, email: string | undefined): string {
+  const clean = (fullName || '').trim().replace(/\s+/g, ' ');
+  const mail = (email || '').trim().toLowerCase();
+  if (/^catalin marian hai$/i.test(clean) || mail === 'drakenytb@gmail.com') return 'Catalin Marian';
+  return clean;
+}
+
+function keepUpcoming(shifts: Shift[]): Shift[] {
+  const today = toLocalISODate(new Date());
+  return shifts.map((shift) =>
+    shift.spotsLeft > 0 && shift.dateISO < today ? { ...shift, dateISO: today } : shift
+  );
+}
+
 function maskIban(iban: string): string {
   const clean = iban.replace(/\s+/g, '');
   if (clean.length < 8) return iban;
@@ -232,17 +246,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             ...parsed,
             sessionEmail: parsed.sessionEmail ?? '',
             localAccounts: Array.isArray(parsed.localAccounts) ? parsed.localAccounts : [],
-            language: entry.portal === 'employer' ? entryLanguage : (parsed.language ?? prev.language),
+            language: normalizeLanguage(
+              entry.portal === 'employer' ? entryLanguage : (parsed.language ?? prev.language)
+            ),
             ...(getShot()?.screen === 'login'
               ? { onboardingComplete: false, languageSelected: true }
               : getShot()
                 ? { onboardingComplete: true, activeRole: 'worker' as const, languageSelected: true }
                 : {}),
             // Refresh shifts list if empty while preserving user applications & settings
-            shifts:
-              Array.isArray(parsed.shifts) && parsed.shifts.length > 0
-                ? parsed.shifts
-                : freshSeed.shifts,
+            profile: {
+              ...prev.profile,
+              ...(parsed.profile ?? {}),
+              fullName: correctedFullName(
+                parsed.profile?.fullName || prev.profile.fullName,
+                parsed.profile?.email || parsed.sessionEmail || prev.profile.email
+              ),
+            },
+            shifts: keepUpcoming(
+              Array.isArray(parsed.shifts) && parsed.shifts.length > 0 ? parsed.shifts : freshSeed.shifts
+            ),
             filters: {
               ...DEFAULT_FILTERS,
               ...(parsed.filters ?? {}),
@@ -293,7 +316,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const setLanguage = (lang: LanguageCode, markSelected = true) => {
     setState((prev) => ({
       ...prev,
-      language: lang,
+      language: normalizeLanguage(lang),
       languageSelected: markSelected ? true : prev.languageSelected,
     }));
   };
@@ -317,9 +340,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       sessionEmail: (options?.sessionEmail || updates.email || prev.sessionEmail || '')
         .trim()
         .toLowerCase(),
+      landOnProfile: true,
       profile: {
         ...prev.profile,
         ...updates,
+        fullName: correctedFullName(
+          updates.fullName || prev.profile.fullName,
+          updates.email || options?.sessionEmail || prev.profile.email
+        ),
       },
       ...(options?.freshWorker ? { payouts: [], savedShiftIds: [] } : {}),
     }));
@@ -331,6 +359,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       profile: {
         ...prev.profile,
         ...updates,
+        ...(updates.fullName != null
+          ? { fullName: correctedFullName(updates.fullName, updates.email || prev.profile.email || prev.sessionEmail) }
+          : {}),
       },
       localAccounts: patchLocalAccount(prev, {
         fullName: updates.fullName,

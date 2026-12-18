@@ -8,6 +8,7 @@ import { AppBackground, BackButton } from '../components/home/ScreenChrome';
 import { BrandLogo } from '../components/home/BrandLogo';
 import { AiAssistantMark, LiveAgentMark, SupportMark } from '../components/home/SupportMark';
 import { LanguageButton } from '../components/LanguageButton';
+import { LanguagePickerModal } from '../components/LanguagePickerModal';
 import type { RootStackParamList } from '../navigation/types';
 import {
   isOwnerEmail,
@@ -43,6 +44,7 @@ export const MessagesScreen: React.FC = () => {
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
   useEffect(() => { refresh(); }, [refresh]);
 
+  const [askAgent, setAskAgent] = useState(false);
   const openKind = async (kind: 'ai' | 'agent') => {
     const conversation = await openPinned({ email, name, kind, language });
     navigation.navigate('SupportChat', { conversationId: conversation.id, language });
@@ -60,7 +62,7 @@ export const MessagesScreen: React.FC = () => {
           {navigation.canGoBack() ? <BackButton onPress={() => navigation.goBack()} /> : null}
           <SupportMark size={40} />
           <View style={{ flex: 1 }}>
-            <Text style={styles.title}>Extra Shift Support</Text>
+            <Text style={styles.title}>ES Support</Text>
           </View>
           <LanguageButton language={language === 'nl' ? 'nl' : 'en'} onPress={() => setLangOpen(true)} />
         </View>
@@ -86,7 +88,7 @@ export const MessagesScreen: React.FC = () => {
               mark={<LiveAgentMark />}
               title="Live Agent"
               preview={agent?.messages[agent.messages.length - 1]?.body || 'A person, first come first served'}
-              onPress={() => openKind('agent')}
+              onPress={() => setAskAgent(true)}
             />
             {companies.length ? <Text style={styles.section}>Companies</Text> : null}
           </View>
@@ -104,9 +106,8 @@ export const MessagesScreen: React.FC = () => {
             >
               <BrandLogo name={meta.company} size={46} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.cardTitle} numberOfLines={1}>{meta.rep}</Text>
-                <Text style={styles.cardSub} numberOfLines={1}>{meta.company}</Text>
-                {last ? <Text style={styles.preview} numberOfLines={1}>{last.localizedText?.en || last.text}</Text> : null}
+                <Text style={styles.cardTitle}>{meta.company}</Text>
+                {last ? <Text style={styles.preview}>{(last.localizedText?.[state.language === 'nl' ? 'nl' : 'en'] || last.text).replace(/\{name\}/g, name.split(/\s+/)[0] || '')}</Text> : null}
               </View>
             </Pressable>
           );
@@ -119,18 +120,26 @@ export const MessagesScreen: React.FC = () => {
           </LinearGradient>
         </Pressable>
       </View>
-      <Modal visible={langOpen} transparent animationType="fade" onRequestClose={() => setLangOpen(false)}>
-        <Pressable style={styles.langBack} onPress={() => setLangOpen(false)}>
+      <Modal visible={askAgent} transparent animationType="fade" onRequestClose={() => setAskAgent(false)}>
+        <Pressable style={styles.langBack} onPress={() => setAskAgent(false)}>
           <View style={styles.langCard}>
-            {(['en', 'nl'] as const).map((code) => (
-              <Pressable key={code} onPress={() => { setLanguage(code); setLangOpen(false); }} style={styles.langRow}>
-                <Text style={styles.cardTitle}>{code === 'en' ? 'English' : 'Nederlands'}</Text>
-                {(code === 'nl' ? state.language === 'nl' : state.language !== 'nl') ? <Text style={styles.adminText}>Selected</Text> : null}
-              </Pressable>
-            ))}
+            <Text style={styles.cardTitle}>{language === 'nl' ? 'Wil je met een medewerker praten?' : 'Do you want to talk to an agent?'}</Text>
+            <Pressable onPress={() => { setAskAgent(false); void openKind('agent'); }} style={({ pressed }) => [styles.langRow, pressed && { opacity: 0.7 }]}>
+              <Text style={styles.cardTitle}>{language === 'nl' ? 'Ja' : 'Yes'}</Text>
+            </Pressable>
+            <Pressable onPress={() => setAskAgent(false)} style={({ pressed }) => [styles.langRow, pressed && { opacity: 0.7 }]}>
+              <Text style={styles.cardTitle}>{language === 'nl' ? 'Nee' : 'No'}</Text>
+            </Pressable>
           </View>
         </Pressable>
       </Modal>
+      <LanguagePickerModal
+        visible={langOpen}
+        activeLanguage={state.language === 'nl' ? 'nl' : 'en'}
+        title={language === 'nl' ? 'Taal' : 'Language'}
+        onSelect={(code) => setLanguage(code)}
+        onClose={() => setLangOpen(false)}
+      />
     </View>
   );
 };
@@ -141,7 +150,7 @@ function PinnedRow({ mark, title, preview, onPress }: { mark: React.ReactNode; t
       {mark}
       <View style={{ flex: 1 }}>
         <Text style={styles.cardTitle}>{title}</Text>
-        <Text style={styles.preview} numberOfLines={1}>{preview}</Text>
+        <Text style={styles.preview}>{preview}</Text>
       </View>
     </Pressable>
   );

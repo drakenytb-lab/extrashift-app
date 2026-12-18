@@ -30,15 +30,63 @@ export type SupportConversation = {
 const TOKEN_KEY = 'extrashift_support_token_v1';
 const LOCAL_KEY = 'extrashift_support_local_v1';
 
-const FALLBACK_EN = 'AI assistant is coming soon, a live agent can help';
-const FALLBACK_NL = 'De AI-assistent komt eraan. Een live medewerker kan je helpen.';
+const GREETING_EN = 'Hello. I can help with shifts, contracts, pay, the 90% advance, your IBAN, verification and cancellations.';
 
 export function isOwnerEmail(email: string | undefined | null): boolean {
   return (email || '').trim().toLowerCase() === OWNER_EMAIL;
 }
 
+export function assistantGreeting(): string {
+  return GREETING_EN;
+}
+
+function wantsDutch(message: string): boolean {
+  return /\b(ik|niet|een|het|van|voor|graag|bedankt|hoe|wat|waarom|mijn|jullie|alsjeblieft|shift|salaris|loon|annuleren)\b/i.test(message);
+}
+
+/** Answers without a model. A hosted model needs OPENAI_API_KEY on the support-ai function. */
+export function localAssistantReply(message: string): string {
+  const nl = wantsDutch(message);
+  const text = message.toLowerCase();
+  if (/iban|bank/.test(text)) {
+    return nl
+      ? 'Je vult je IBAN in bij registratie. Daarna wijzig je hem via de IBAN-rij. Dat is een verzoek dat Extra Shift goedkeurt, en de rekening moet op dezelfde naam staan.'
+      : 'You add your IBAN when you register. After that, change it from the IBAN row. That is a request Extra Shift approves, and the account must be in the same name.';
+  }
+  if (/cancel|annul/.test(text)) {
+    return nl
+      ? 'Annuleer via de shift waar je je voor hebt aangemeld, voordat die begint. Is de shift al begonnen, schrijf dan naar info@extrashift.nl.'
+      : 'Cancel from the shift you joined, before it starts. If it has already started, email info@extrashift.nl.';
+  }
+  if (/verif|bsn|ident|id\b|paspoort|document/.test(text)) {
+    return nl
+      ? 'Verificatie is optioneel en kan vooraf via Profiel. Een document uploaden geeft een badge. Het blokkeert Jump in niet.'
+      : 'Verification is optional and can be done in advance from Profile. Uploading a document adds a badge. It does not block Jump in.';
+  }
+  if (/pay|loon|salaris|netto|instant|voorschot|90/.test(text)) {
+    return nl
+      ? 'Netto is een schatting na loonbelasting. Direct is 90% daarvan, als loonvoorschot. De andere 10% volgt met de loonstrook. De Extra Shift-fee is €0,00.'
+      : 'Net is an estimate after wage tax. Instant is 90% of that net, paid as a wage advance. The other 10% follows with the payslip. The Extra Shift fee is €0,00.';
+  }
+  if (/contract|verzek|belasting|tax|insur/.test(text)) {
+    return nl
+      ? 'Elke shift heeft een contract. Je werkt voor het bedrijf of het bureau op het contract. Loonbelasting wordt ingehouden en de verzekering hoort bij het dienstverband.'
+      : 'Every shift comes with a contract. You work for the company or the agency on that contract. Wage tax is withheld and insurance sits with the employment.';
+  }
+  if (/contact|support|mail|email|agent/.test(text)) {
+    return nl
+      ? 'Je bereikt ES Support hier, of via info@extrashift.nl. Een live medewerker is er niet altijd. Je kunt een bericht achterlaten.'
+      : 'You can reach ES Support here, or at info@extrashift.nl. A live agent is not always online. You can leave a message.';
+  }
+  return nl
+    ? 'Ik help met shifts, het contract, betaling en het voorschot van 90%, je IBAN, verificatie en annuleren. Waar gaat het om?'
+    : 'I can help with shifts, the contract, pay and the 90% advance, your IBAN, verification and cancellations. What do you need?';
+}
+
 export function fallbackReply(language: SupportLang): string {
-  return language === 'nl' ? FALLBACK_NL : FALLBACK_EN;
+  return language === 'nl'
+    ? 'Ik help met shifts, het contract, betaling en het voorschot van 90%, je IBAN, verificatie en annuleren.'
+    : GREETING_EN;
 }
 
 async function clientToken(): Promise<string> {
@@ -140,8 +188,23 @@ export async function createConversation(input: {
     language: input.language,
     status: 'open',
     createdAt: new Date().toISOString(),
-    messages: [],
+    messages: input.kind === 'ai'
+      ? [{
+          id: `greet-${Date.now()}`,
+          conversationId: 'pending',
+          sender: 'ai' as const,
+          body: GREETING_EN,
+          createdAt: new Date().toISOString(),
+        }]
+      : [{
+          id: `intro-${Date.now()}`,
+          conversationId: 'pending',
+          sender: 'agent' as const,
+          body: 'Hello. Tell us what you need and we will keep the message. An agent replies when someone is free.',
+          createdAt: new Date().toISOString(),
+        }],
   };
+  draft.messages = draft.messages.map((message) => ({ ...message, conversationId: draft.id }));
   if (supabase) {
     const { data, error } = await supabase
       .from('support_conversations')
@@ -155,7 +218,13 @@ export async function createConversation(input: {
       })
       .select('*')
       .single();
-    if (!error && data) return rowToConversation(data as Record<string, unknown>, []);
+    if (!error && data) {
+      const created = rowToConversation(data as Record<string, unknown>, []);
+      return {
+        ...created,
+        messages: draft.messages.map((message) => ({ ...message, conversationId: created.id })),
+      };
+    }
   }
   const local = await readLocal();
   await writeLocal([draft, ...local]);
@@ -186,17 +255,18 @@ export async function sendUserMessage(conversation: SupportConversation, body: s
 }
 
 export async function askAssistant(message: string, language: SupportLang): Promise<string> {
-  const dutch = language === 'nl' || /[àáéëï]|\b(ik|niet|een|het|van|voor|graag|bedankt|shift|salaris)\b/i.test(message);
-  const lang: SupportLang = dutch ? 'nl' : language;
-  if (!supabase) return fallbackReply(lang);
+  const spoken: SupportLang = wantsDutch(message) ? 'nl' : 'en';
+  if (!supabase) return localAssistantReply(message);
   try {
     const { data, error } = await supabase.functions.invoke('support-ai', {
-      body: { message, language: lang },
+      body: { message, language: spoken },
     });
-    if (error || !data || typeof (data as { reply?: string }).reply !== 'string') return fallbackReply(lang);
-    return (data as { reply: string }).reply;
+    if (error || !data || typeof (data as { reply?: string }).reply !== 'string') return localAssistantReply(message);
+    const reply = (data as { reply: string }).reply;
+    if (/komt eraan|coming soon/i.test(reply)) return localAssistantReply(message);
+    return reply;
   } catch {
-    return fallbackReply(lang);
+    return localAssistantReply(message);
   }
 }
 

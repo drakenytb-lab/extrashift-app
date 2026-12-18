@@ -42,6 +42,7 @@ import { CompanyApplicantsScreen } from '../screens/company/CompanyApplicantsScr
 import { CompanyProfileScreen } from '../screens/company/CompanyProfileScreen';
 import { CompanyPublicScreen } from '../screens/CompanyPublicScreen';
 import { ProfilePageScreen } from '../screens/ProfilePageScreen';
+import { LegalScreen } from '../screens/LegalScreen';
 import { PaySheetScreen } from '../components/home/PayDetailsSheet';
 import { JumpInSheetScreen } from '../components/home/ShiftExperience';
 import type {
@@ -71,6 +72,7 @@ const MainTabs: React.FC = () => {
 
   return (
     <WorkerTab.Navigator
+      initialRouteName={state.landOnProfile ? 'Profile' : 'Shifts'}
       tabBar={(props) => <FloatingTabBar {...props} />}
       screenOptions={({ route }) => ({
         headerShown: false,
@@ -93,17 +95,17 @@ const MainTabs: React.FC = () => {
       <WorkerTab.Screen
         name="Shifts"
         component={ShiftsHomeScreen}
-        options={{ tabBarLabel: 'Shifts' }}
+        options={{ tabBarLabel: state.language === 'nl' ? 'Diensten' : 'Shifts' }}
       />
       <WorkerTab.Screen
         name="Money"
         component={EarningsScreen}
-        options={{ tabBarLabel: 'Money' }}
+        options={{ tabBarLabel: state.language === 'nl' ? 'Geld' : 'Money' }}
       />
       <WorkerTab.Screen
         name="Profile"
         component={ProfileScreen}
-        options={{ tabBarLabel: 'Profile' }}
+        options={{ tabBarLabel: state.language === 'nl' ? 'Profiel' : 'Profile' }}
       />
     </WorkerTab.Navigator>
   );
@@ -215,6 +217,7 @@ export const RootNavigator: React.FC = () => {
         <Stack.Screen name="ShiftDetail" component={ShiftDetailScreen} />
         <Stack.Screen name="CompanyPublic" component={CompanyPublicScreen} />
         <Stack.Screen name="ProfilePage" component={ProfilePageScreen} />
+        <Stack.Screen name="Legal" component={LegalScreen} />
         <Stack.Screen name="HomeInbox" component={HomeInboxScreen} />
         <Stack.Screen name="Messages" component={MessagesScreen} />
         <Stack.Screen name="ChatDetail" component={ChatDetailScreen} />

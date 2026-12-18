@@ -1769,10 +1769,10 @@ export function createSeedData(): Pick<
         {
           id: 'msg-1',
           sender: 'counterparty',
-          text: 'Welcome to Extra Shift. Companies hire and pay you directly. Message us in EN, NL, RO, HU or PL.',
+          text: 'Welcome to Extra Shift. Companies hire and pay you directly. Write to us in English or Dutch.',
           localizedText: l(
-            'Welkom bij Extra Shift. Bedrijven nemen je aan en betalen je direct. Stuur een bericht in NL, EN, RO, HU of PL.',
-            'Welcome to Extra Shift. Companies hire and pay you directly. Message us in EN, NL, RO, HU or PL.',
+            'Welkom bij Extra Shift. Bedrijven nemen je aan en betalen je direct. Schrijf ons in het Nederlands of Engels.',
+            'Welcome to Extra Shift. Companies hire and pay you directly. Write to us in English or Dutch.',
             'Bine ai venit la Extra Shift. Firmele te angajează și te plătesc direct. Scrie-ne în RO, EN, NL, HU sau PL.',
             'Üdv az Extra Shiftben. A cégek foglalkoztatnak és fizetnek közvetlenül. Írj EN, NL, RO, HU vagy PL nyelven.',
             'Witamy w Extra Shift. Firmy zatrudniają i płacą bezpośrednio. Napisz po PL, EN, NL, RO lub HU.'
@@ -1799,10 +1799,10 @@ export function createSeedData(): Pick<
         {
           id: 'msg-2',
           sender: 'counterparty',
-          text: 'Hi Alex! Your Thuisbezorgd.nl delivery shift starts at 17:00 from Spoorlaan 348. Pick up your thermal backpack 10 mins before start!',
+          text: 'Hi {name}! Your Thuisbezorgd.nl delivery shift starts at 17:00 from Spoorlaan 348. Pick up your thermal backpack 10 mins before start!',
           localizedText: l(
-            'Hoi Alex! Jouw Thuisbezorgd.nl bezorgshift start om 17:00 bij Spoorlaan 348. Haal je thermotas 10 min voor start op!',
-            'Hi Alex! Your Thuisbezorgd.nl delivery shift starts at 17:00 from Spoorlaan 348. Pick up your thermal backpack 10 mins before start!',
+            'Hoi {name}! Jouw Thuisbezorgd.nl bezorgshift start om 17:00 bij Spoorlaan 348. Haal je thermotas 10 min voor start op!',
+            'Hi {name}! Your Thuisbezorgd.nl delivery shift starts at 17:00 from Spoorlaan 348. Pick up your thermal backpack 10 mins before start!',
             'Salut Alex! Tura ta Thuisbezorgd.nl începe la 17:00 din Spoorlaan 348. Ridică rucsacul termoizolant cu 10 min înainte!',
             'Szia Alex! A Thuisbezorgd.nl műszakod 17:00-kor indul a Spoorlaan 348 alól. Vedd fel a táskád 10 perccel előtte!',
             'Cześć Alex! Twoja zmiana Thuisbezorgd.nl zaczyna się o 17:00 ze Spoorlaan 348. Odbierz plecak 10 min wcześniej!'

@@ -127,13 +127,14 @@ for (const [assetName, expectedSize] of [
   assert.equal(height, expectedSize, `${assetName} height must be ${expectedSize}`);
 }
 
-console.log('3. Verifying 5-language i18n order (EN first) & 100% key parity...');
+console.log('3. Verifying English and Dutch only, with matching keys...');
 const i18n = transpileAndLoadTS('src/i18n/index.ts');
-const expectedOrder = ['en', 'nl', 'ro', 'hu', 'pl'];
+const expectedOrder = ['en', 'nl'];
+const seedLangs = ['en', 'nl', 'ro', 'hu', 'pl'];
 assert.deepEqual(
   i18n.LANGUAGES.map((l) => l.code),
   expectedOrder,
-  'Languages must be in exact order: EN, NL, RO, HU, PL'
+  'The language selector offers English and Dutch only'
 );
 
 const nlLeaves = collectLeafPaths(i18n.translations.nl);
@@ -258,7 +259,7 @@ assert.ok(seed.companyApplicants.some((a) => a.status === 'hours_submitted'));
 
 for (const applicant of seed.companyApplicants) {
   assert.ok(applicant.localizedNote, `Missing localizedNote on ${applicant.id}`);
-  for (const lang of expectedOrder) {
+  for (const lang of seedLangs) {
     assert.ok(
       applicant.localizedNote[lang]?.trim().length > 0,
       `Missing localizedNote[${lang}] on ${applicant.id}`
@@ -270,7 +271,7 @@ assert.ok(seed.threads.length >= 3, 'Should have seeded chat threads');
 for (const thread of seed.threads) {
   for (const msg of thread.messages) {
     assert.ok(msg.localizedText, `Missing localizedText on message ${msg.id}`);
-    for (const lang of expectedOrder) {
+    for (const lang of seedLangs) {
       assert.ok(
         msg.localizedText[lang]?.trim().length > 0,
         `Missing localizedText[${lang}] on message ${msg.id}`
@@ -295,7 +296,7 @@ for (const sector of expectedSectors) {
 for (const shift of seed.shifts) {
   assert.ok(shift.hourlyRate > 0, `Invalid rate on ${shift.id}`);
   assert.equal(typeof shift.dutchRequired, 'boolean', `Missing boolean dutchRequired on ${shift.id}`);
-  for (const lang of expectedOrder) {
+  for (const lang of seedLangs) {
     assert.ok(shift.title[lang]?.trim().length > 0, `Missing title[${lang}] on ${shift.id}`);
     assert.ok(shift.summary[lang]?.trim().length > 0, `Missing summary[${lang}] on ${shift.id}`);
     assert.ok(

@@ -21,6 +21,8 @@ import { getShot, subscribeShot } from '../shot/iosShot';
 import { iconSlotStyle, poppinsLineHeight, poppinsTextStyle } from '../components/home/poppinsAlign';
 import { AmberBolt, BuildingMark } from '../components/home/tabMarks';
 import { TravelMark } from '../components/home/ShiftExperience';
+import { LanguageButton } from '../components/LanguageButton';
+import { LanguagePickerModal } from '../components/LanguagePickerModal';
 import MaskedViewBase from '@react-native-masked-view/masked-view';
 
 const MaskedView = MaskedViewBase as React.ComponentType<{
@@ -45,7 +47,7 @@ import { DUTCH_CITIES } from '../data/dutchCities';
 import { distanceKmBetween } from '../lib/geo';
 import { FilterPanel, LocationFinder, type PlaceHit } from '../components/home/HomeFindSheets';
 import { PRESET_CATEGORIES, categoryMatch, inferCategories } from '../components/home/jobCategories';
-import { FULL_TIME_JOBS, appleMapsUrl, loadNotices, shiftFromCard, workerReady } from '../data/homeCatalog';
+import { FULL_TIME_JOBS, appleMapsUrl, loadNotices, shiftFromCard } from '../data/homeCatalog';
 import { pushNotice } from '../data/homeCatalog';
 import { isDemoMode } from '../lib/supabaseClient';
 import { shiftsForWorkerBrowse } from '../lib/ownership';
@@ -66,6 +68,7 @@ import {
   formatHoursLabel,
   fullShiftMoney,
   parseHM,
+  spotsAppearance,
   quoteFor,
   shortRole,
   startsInLabel,
@@ -189,6 +192,7 @@ function homePhrases(language: string) {
       arrive: 'Aankomst om',
       jump: 'Doe mee',
       instant: 'direct na de shift',
+      spots: 'plekken vrij',
     };
   }
   return {
@@ -208,6 +212,7 @@ function homePhrases(language: string) {
     arrive: 'Arrive at',
     jump: 'Jump in',
     instant: 'instant after shift',
+    spots: 'spots left',
   };
 }
 
@@ -221,7 +226,7 @@ function PlaceLine({ company, city, distance }: { company: string; city: string;
   const nudge = Platform.OS === 'ios' ? { transform: [{ translateY: 2 }] } : null;
   return (
     <View style={styles.placeText}>
-      <Tx pointerEvents="none" numberOfLines={1} style={[styles.placeLine, styles.placeName, nudge]}>
+      <Tx pointerEvents="none" style={[styles.placeLine, styles.placeName, nudge]}>
         {company} · {city}
       </Tx>
       <Tx pointerEvents="none" style={[styles.placeLine, styles.placeKm, nudge]}>
@@ -254,6 +259,7 @@ function fromShift(shift: Shift, language: LanguageCode): LiveCardInput {
     breakMin: shift.breakMinutes || 30,
     eor: name,
     variant,
+    spotsLeft: shift.spotsLeft,
   };
 }
 
@@ -276,9 +282,10 @@ export const HomeMockScreen: React.FC<{
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
   const topInset = homeTopInset(insets.top);
-  const { state, refreshRemote, updateProfile, setFilters, ensureShift, joinShiftNow } = useApp();
+  const { state, refreshRemote, updateProfile, setFilters, ensureShift, joinShiftNow, setLanguage } = useApp();
   const phrases = homePhrases(state.language);
   const [tab, setTab] = useState<BoardTab>(getShot()?.tab ?? 'live');
+  const [langOpen, setLangOpen] = useState(false);
   const shotDetailOpened = React.useRef(false);
   const listRef = React.useRef<{ scrollTo: (options: { y: number; animated?: boolean }) => void } | null>(null);
   const [headerHeight, setHeaderHeight] = useState(0);
@@ -573,6 +580,7 @@ export const HomeMockScreen: React.FC<{
             <Tx style={styles.liveTitle}>{heading}</Tx>
             <Tx style={styles.liveCount}>{headingCount}</Tx>
           </View>
+          <LanguageButton language={state.language === 'nl' ? 'nl' : 'en'} onPress={() => setLangOpen(true)} />
           <Pressable onPress={() => setLocOpen(true)} style={styles.locPill} accessibilityRole="button">
             <View style={styles.inlineIcon}>
               <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
@@ -602,32 +610,30 @@ export const HomeMockScreen: React.FC<{
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#7A2CF5" />}
         contentContainerStyle={{
           paddingTop: (headerHeight || topInset + 180) + 8,
-          paddingBottom: insets.bottom + 64 + 72,
+          paddingBottom: insets.bottom + 64 + 150,
         }}
       >
-      <Pressable onPress={() => navigation.navigate('ContractExplainer')} style={styles.info} accessibilityRole="button">
-        <View style={styles.infoIcon}>
-          <Svg width={25} height={25} viewBox="0 0 24 24" fill="none">
-            <Path
-              d="M12 3l7 2.8v5.4c0 4.6-3 8.1-7 9.8-4-1.7-7-5.2-7-9.8V5.8z"
-              stroke="#7C3AED"
-              strokeWidth={1.9}
-              strokeLinejoin="round"
-            />
-            <Path d="M9 12l2.2 2.2L15.5 10" stroke="#7C3AED" strokeWidth={1.9} strokeLinecap="round" />
+      <Pressable
+        onPress={() => navigation.navigate('ContractExplainer')}
+        style={({ pressed }) => [styles.promise, pressed && { opacity: 0.92, transform: [{ scale: 0.985 }] }]}
+        accessibilityRole="button"
+      >
+        <LinearGradient colors={['#3B0764', '#6D28D9', '#8B5CF6']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.promiseFill}>
+          <View style={styles.promiseMark}>
+            <Svg width={26} height={26} viewBox="0 0 24 24" fill="none">
+              <Path d="M12 2.5l7.2 2.9v5.6c0 4.8-3.1 8.4-7.2 10.2C8 19.4 4.8 15.8 4.8 11V5.4z" fill="#fff" />
+              <Path d="M8.6 12.1l2.2 2.2 4.6-4.8" stroke="#5B21B6" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+            </Svg>
+          </View>
+          <View style={styles.promiseText}>
+            <Tx style={styles.promiseKicker}>{state.language === 'nl' ? 'DE BELOFTE' : 'THE PROMISE'}</Tx>
+            <Tx style={styles.promiseTitle}>{phrases.contractTitle}</Tx>
+            <Tx style={styles.promiseSub}>{phrases.contractSub}</Tx>
+          </View>
+          <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+            <Path d="M9 5l7 7-7 7" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
           </Svg>
-        </View>
-        <View style={styles.infoText}>
-            <Tx style={styles.infoTitle} numberOfLines={1}>
-              {phrases.contractTitle}
-            </Tx>
-            <Tx style={styles.infoSub} numberOfLines={1}>
-              {phrases.contractSub}
-            </Tx>
-        </View>
-        <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-          <Path d="M9 5l7 7-7 7" stroke="#7C3AED" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
-        </Svg>
+        </LinearGradient>
       </Pressable>
 
       {toast ? <Tx style={styles.toast}>{toast}</Tx> : null}
@@ -699,8 +705,8 @@ export const HomeMockScreen: React.FC<{
       <LinearGradient
         pointerEvents="none"
         colors={['rgba(255,255,255,0)', '#FFFFFF']}
-        locations={[0, 0.8]}
-        style={styles.fade}
+        locations={[0, 1]}
+        style={[styles.fade, { bottom: insets.bottom + 70, height: 28 }]}
       />
 
       <ChoiceSheet
@@ -751,6 +757,13 @@ export const HomeMockScreen: React.FC<{
           onSort={setSort}
         />
       </ChoiceSheet>
+      <LanguagePickerModal
+        visible={langOpen}
+        activeLanguage={state.language === 'nl' ? 'nl' : 'en'}
+        title={state.language === 'nl' ? 'Taal' : 'Language'}
+        onSelect={(code) => setLanguage(code, true)}
+        onClose={() => setLangOpen(false)}
+      />
       <BottomSheet
         visible={contractCard != null}
         onClose={() => setContractCard(null)}
@@ -773,11 +786,6 @@ export const HomeMockScreen: React.FC<{
             if (!contractCard || !contractAgreed) return;
             const shift = shiftFromCard(contractCard);
             ensureShift(shift);
-            if (!workerReady(state.profile)) {
-              setContractCard(null);
-              navigation.navigate('JoinOnboarding', { shiftId: shift.id });
-              return;
-            }
             const applicationId = joinShiftNow(shift);
             if (!applicationId) return;
             pushNotice({
@@ -816,6 +824,8 @@ const LiveCardView: React.FC<{
   const pay = tone === 'asap' ? quoteFor(card, nowMin, nowSec) : computeLivePay(card, nowMin, nowSec);
   const money = fullShiftMoney(card);
   const words = homePhrases(state.language);
+  const spots = card.spotsLeft ?? 2;
+  const spotTone = spotsAppearance(spots);
   const ring = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.8] });
   const ringOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] });
   const travelMins = pay.mode === 'walk' ? card.walkMin : pay.mode === 'bike' ? card.bikeMin : card.carMin;
@@ -937,6 +947,11 @@ const LiveCardView: React.FC<{
             {instantText ?? `€${money.instant} ${words.instant}`}
           </Tx>
         </View>
+      </View>
+      <View style={styles.spotsRow} pointerEvents="none">
+        <Tx style={[styles.spotsPill, { backgroundColor: spotTone.background, color: spotTone.color }]}>
+          {spots} {words.spots}
+        </Tx>
       </View>
       <View style={styles.cardFoot}>
       <View style={styles.arriveWrap} pointerEvents="none">
@@ -1377,6 +1392,46 @@ const styles = StyleSheet.create({
     bottom: 4,
     backgroundColor: '#fff',
     borderRadius: 8,
+  },
+  promise: {
+    marginHorizontal: 20,
+    marginTop: 14,
+    borderRadius: 22,
+    shadowColor: '#4C1D95',
+    shadowOpacity: 0.28,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 4,
+  },
+  promiseFill: {
+    borderRadius: 22,
+    minHeight: 92,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  promiseMark: {
+    width: 46,
+    height: 46,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  promiseText: { flex: 1, gap: 2 },
+  promiseKicker: { fontFamily: 'Poppins_600SemiBold', fontSize: 10, letterSpacing: 1.2, color: 'rgba(255,255,255,0.72)' },
+  promiseTitle: { fontFamily: 'Poppins_700Bold', fontSize: 15, lineHeight: 20, color: '#fff' },
+  promiseSub: { fontFamily: 'Poppins_400Regular', fontSize: 12, lineHeight: 17, color: 'rgba(255,255,255,0.88)' },
+  spotsRow: { marginTop: 8, marginHorizontal: 16, flexDirection: 'row' },
+  spotsPill: {
+    overflow: 'hidden',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    fontFamily: 'Poppins_600SemiBold',
+    fontSize: 12,
   },
   info: {
     marginHorizontal: 20,

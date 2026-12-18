@@ -8,7 +8,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { FULL_TIME_JOBS } from '../data/homeCatalog';
 import { formatEuro, formatShortDate } from '../i18n';
 import { useApp } from '../state/AppContext';
-import { BrandLogo } from '../components/home/BrandLogo';
+import { BrandLogo, brandKey } from '../components/home/BrandLogo';
+import { ExtraShiftLogo } from '../components/ExtraShiftLogo';
 import type { RootStackParamList } from '../navigation/types';
 
 const ABOUT: Record<string, { en: string; nl: string }> = {
@@ -56,9 +57,15 @@ export const CompanyPublicScreen: React.FC = () => {
     }),
     [state.shifts, name]
   );
+  const today = new Date().toISOString().slice(0, 10);
+  const nowHM = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Amsterdam' });
   const shifts = useMemo(
-    () => matching.slice().sort((a, b) => a.dateISO.localeCompare(b.dateISO) || a.startTime.localeCompare(b.startTime)).slice(0, 6),
-    [matching]
+    () => matching
+      .filter((shift) => shift.spotsLeft > 0 && (shift.dateISO > today || (shift.dateISO === today && shift.endTime > nowHM)))
+      .slice()
+      .sort((a, b) => a.dateISO.localeCompare(b.dateISO) || a.startTime.localeCompare(b.startTime))
+      .slice(0, 4),
+    [matching, today, nowHM]
   );
   const sample = matching[0];
   const jobs = FULL_TIME_JOBS.filter((job) => job.company.toLowerCase().includes(name.toLowerCase().slice(0, 6)) || job.company === name);
@@ -66,30 +73,35 @@ export const CompanyPublicScreen: React.FC = () => {
   return (
     <View style={styles.root}>
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
-        <LinearGradient colors={['#4C1D95', '#7C3AED']} style={styles.cover}>
+        <LinearGradient colors={['#3B0764', '#6D28D9']} style={styles.cover}>
           <SafeAreaView edges={['top']}>
-            <Pressable onPress={() => navigation.goBack()} hitSlop={8} style={styles.back}>
+            <Pressable onPress={() => navigation.goBack()} hitSlop={8} style={({ pressed }) => [styles.back, pressed && { opacity: 0.75 }]}>
               <Ionicons name="arrow-back" size={20} color="#15131F" />
             </Pressable>
           </SafeAreaView>
+          <View style={styles.coverMark} pointerEvents="none">
+            <ExtraShiftLogo variant="dark" size="lg" showWordmark={false} />
+          </View>
           <View style={styles.logoWrap}>
-            <BrandLogo name={name} size={72} />
+            {brandKey(name) === 'other' ? <ExtraShiftLogo variant="light" size="md" showWordmark={false} /> : <BrandLogo name={name} size={64} />}
           </View>
         </LinearGradient>
         <View style={styles.body}>
           <Text style={styles.name}>{name}</Text>
           <View style={styles.factRow}>
+            {sample && sample.reviewCount > 0 ? (
             <View style={styles.fact}>
               <Ionicons name="star" size={14} color="#F5C400" />
-              <Text style={styles.factText}>{sample && sample.companyRating > 0 ? `${sample.companyRating.toFixed(1)} ★` : nl ? 'Nieuw' : 'New'}</Text>
+              <Text style={styles.factText}>{sample.companyRating.toFixed(1)}</Text>
             </View>
+            ) : null}
             <View style={styles.fact}>
               <Ionicons name="location" size={14} color="#7C3AED" />
               <Text style={styles.factText}>{sample?.city || 'Tilburg'}</Text>
             </View>
             <View style={styles.fact}>
               <Ionicons name="briefcase" size={14} color="#7C3AED" />
-              <Text style={styles.factText}>{shifts.length + jobs.length} {nl ? 'open' : 'open'}</Text>
+              <Text style={styles.factText}>{shifts.length} {nl ? 'open' : 'open'}</Text>
             </View>
           </View>
           <Text style={styles.about}>{aboutFor(name, state.language)}</Text>
@@ -101,13 +113,13 @@ export const CompanyPublicScreen: React.FC = () => {
             <Pressable key={shift.id} onPress={() => navigation.navigate('HomeShift', { shiftId: shift.id })} style={styles.card}>
               <BrandLogo name={shift.companyName} size={42} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.cardTitle} numberOfLines={1}>{shift.title[state.language]}</Text>
+                <Text style={styles.cardTitle}>{shift.title[state.language] || shift.title.en}</Text>
                 <Text style={styles.cardMeta}>
                   {formatShortDate(shift.dateISO, state.language)} · {shift.startTime}–{shift.endTime}
                 </Text>
                 <Text style={styles.cardMeta}>{shift.city} · {shift.distanceKm.toFixed(1).replace('.', ',')} km</Text>
               </View>
-              <Text style={styles.pay}>{formatEuro(shift.hourlyRate)}</Text>
+              <Text style={styles.pay}>{formatEuro(shift.hourlyRate)}{nl ? '/u' : '/h'}</Text>
             </Pressable>
           ))}
           {jobs.map((job) => (
@@ -117,7 +129,7 @@ export const CompanyPublicScreen: React.FC = () => {
                 <Text style={styles.cardTitle}>{job.title}</Text>
                 <Text style={styles.cardMeta}>{nl ? 'Vast' : 'Full-time'} · {job.city}</Text>
               </View>
-              <Text style={styles.pay}>{formatEuro(job.salaryMonth)}</Text>
+              <Text style={styles.pay}>{formatEuro(job.salaryMonth)}{nl ? '/mnd' : '/mo'}</Text>
             </Pressable>
           ))}
         </View>
@@ -128,7 +140,8 @@ export const CompanyPublicScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#F7F5FB' },
-  cover: { height: 168, paddingHorizontal: 16 },
+  cover: { height: 150, paddingHorizontal: 16 },
+  coverMark: { position: 'absolute', right: 18, bottom: 18, opacity: 0.35 },
   back: {
     width: 36,
     height: 36,
@@ -153,7 +166,7 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
   },
-  body: { paddingHorizontal: 20, paddingTop: 40, gap: 10 },
+  body: { paddingHorizontal: 20, paddingTop: 36, paddingBottom: 24, gap: 8 },
   name: { fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 28, letterSpacing: -0.6, color: '#15131F' },
   factRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   fact: {
@@ -181,5 +194,5 @@ const styles = StyleSheet.create({
   },
   cardTitle: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: '#15131F' },
   cardMeta: { marginTop: 2, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: '#6B6880' },
-  pay: { fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 16, color: '#5B21B6' },
+  pay: { fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 13, color: '#5B21B6', maxWidth: 92, textAlign: 'right' },
 });

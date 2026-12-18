@@ -234,6 +234,8 @@ export interface WorkerProfile {
   email: string;
   avatarUri?: string;
   iban: string;
+  /** Requested IBAN waiting for Extra Shift to approve. The current IBAN stays until then. */
+  ibanPending?: string;
   kvkNumber: string;
   btwNumber: string;
   workMode: WorkMode;
@@ -296,6 +298,8 @@ export interface AppState {
   language: LanguageCode;
   languageSelected: boolean;
   onboardingComplete: boolean;
+  /** Set only for the session that just signed in, so the first screen is Profile. */
+  landOnProfile?: boolean;
   activeRole: UserRole;
   sessionEmail: string;
   localAccounts: LocalAccount[];

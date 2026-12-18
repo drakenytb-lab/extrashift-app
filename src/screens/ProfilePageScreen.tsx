@@ -1,41 +1,43 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
-import { AVAILABLE_CERTIFICATES } from '../data/seedShifts';
-import { LANGUAGES } from '../i18n';
 import { useApp } from '../state/AppContext';
-import { WorkerAvatar } from '../components/WorkerAvatar';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { AppBackground } from '../components/home/ScreenChrome';
 import type { RootStackParamList } from '../navigation/types';
+import { pickLibraryImage } from '../utils/pickImage';
 
 export const ProfilePageScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, 'ProfilePage'>>();
-  const { state, t, setLanguage, updateProfile, toggleCertificate, toggleSpokenLanguage } = useApp();
+  const { state, t, updateProfile } = useApp();
   const page = route.params.page;
   const nl = state.language === 'nl';
-  const [fullName, setFullName] = useState(state.profile.fullName);
   const [city, setCity] = useState(state.profile.city);
   const [phone, setPhone] = useState(state.profile.phone);
   const [email, setEmail] = useState(state.profile.email);
-  const worked = state.profile.completedShiftsCount > 0;
+  const [skill, setSkill] = useState('');
+  const [iban, setIban] = useState('');
+  const [focus, setFocus] = useState('');
+
+  useEffect(() => {
+    if (page === 'language' || page === 'work' || page === 'preview' || page === 'documents') {
+      navigation.goBack();
+    }
+  }, [page, navigation]);
 
   const title =
     page === 'personal' ? (nl ? 'Persoonlijke gegevens' : 'Personal details')
-    : page === 'language' ? t.profile.languageSection
-    : page === 'work' ? t.profile.workModeSection
-    : page === 'identity' ? (nl ? 'Identiteit' : 'Identity')
-    : page === 'certificates' ? t.profile.certificatesSection
-    : page === 'documents' ? (nl ? 'ID, BSN en contract' : 'ID, BSN and contract')
-    : t.profile.previewCompany;
+    : page === 'identity' ? (nl ? 'Verificatie' : 'Verification')
+    : page === 'certificates' ? (nl ? 'Certificaten en vaardigheden' : 'Certificates and skills')
+    : page === 'iban' ? 'IBAN'
+    : '';
 
   const savePersonal = () => {
     updateProfile({
-      fullName: fullName.trim() || state.profile.fullName,
       city: city.trim() || state.profile.city,
       phone: phone.trim(),
       email: email.trim(),
@@ -43,104 +45,126 @@ export const ProfilePageScreen: React.FC = () => {
     navigation.goBack();
   };
 
+  const requestIban = () => {
+    const next = iban.replace(/\s/g, '').toUpperCase();
+    if (next.length < 8) return;
+    updateProfile({ ibanPending: next });
+    navigation.goBack();
+  };
+
   return (
     <View style={styles.root}>
       <AppBackground />
       <SafeAreaView edges={['top']} style={styles.bar}>
-        <Pressable onPress={() => navigation.goBack()} style={styles.back}>
+        <Pressable onPress={() => navigation.goBack()} style={({ pressed }) => [styles.back, pressed && { opacity: 0.7 }]}>
           <Ionicons name="arrow-back" size={20} color="#15131F" />
         </Pressable>
         <Text style={styles.title}>{title}</Text>
       </SafeAreaView>
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         {page === 'personal' ? (
           <View style={styles.card}>
-            <Field label={t.profile.name} value={fullName} onChangeText={setFullName} />
-            <Field label={t.profile.city} value={city} onChangeText={setCity} />
-            <Field label={t.profile.phone} value={phone} onChangeText={setPhone} />
-            <Field label={t.profile.email} value={email} onChangeText={setEmail} />
+            <Text style={styles.field}>{t.profile.name}</Text>
+            <View style={styles.locked}>
+              <Text style={styles.lockedText}>{state.profile.fullName}</Text>
+            </View>
+            <Text style={styles.hint}>
+              {nl
+                ? 'Je volledige naam kan alleen via support worden gewijzigd.'
+                : 'Your full name can only be changed through support.'}
+            </Text>
+            <Field label={nl ? 'Stad' : 'City'} value={city} onChangeText={setCity} placeholder={nl ? 'Bijv. Tilburg' : 'e.g. Tilburg'} focused={focus === 'city'} onFocus={() => setFocus('city')} />
+            <Field label={nl ? 'Telefoon' : 'Phone'} value={phone} onChangeText={setPhone} placeholder="+31 6 12345678" keyboardType="phone-pad" focused={focus === 'phone'} onFocus={() => setFocus('phone')} />
+            <Field label="Email" value={email} onChangeText={setEmail} placeholder="name@email.com" keyboardType="email-address" focused={focus === 'email'} onFocus={() => setFocus('email')} />
             <PrimaryButton label={t.profile.saveChanges} onPress={savePersonal} />
-          </View>
-        ) : null}
-        {page === 'language' ? (
-          <View style={styles.card}>
-            {LANGUAGES.map((lang) => {
-              const on = state.language === lang.code;
-              return (
-                <Pressable key={lang.code} onPress={() => setLanguage(lang.code, true)} style={[styles.row, on && styles.rowOn]}>
-                  <Text style={styles.rowLabel}>{lang.nativeName}</Text>
-                  {on ? <Ionicons name="checkmark" size={18} color="#7C3AED" /> : null}
-                </Pressable>
-              );
-            })}
-          </View>
-        ) : null}
-        {page === 'work' ? (
-          <View style={styles.card}>
-            {(['flex', 'direct'] as const).map((mode) => {
-              const on = state.profile.workMode === mode;
-              const label = mode === 'flex' ? t.onboarding.flexModeTitle : t.onboarding.directModeTitle;
-              return (
-                <Pressable key={mode} onPress={() => updateProfile({ workMode: mode })} style={[styles.row, on && styles.rowOn]}>
-                  <Text style={styles.rowLabel}>{label}</Text>
-                  {on ? <Ionicons name="checkmark" size={18} color="#7C3AED" /> : null}
-                </Pressable>
-              );
-            })}
           </View>
         ) : null}
         {page === 'identity' ? (
           <View style={styles.card}>
             <Text style={styles.lead}>
-              {state.profile.idVerified
-                ? t.profile.idVerifiedLabel.replace('{last4}', state.profile.idDocumentLast4 || state.profile.bsnLast4 || '0000')
-                : t.profile.idPendingLabel}
+              {nl
+                ? 'Verificatie is optioneel en kan vooraf. Je kunt een shift doen zonder dit. Na een geüpload document zie je een badge.'
+                : 'Verification is optional and can be done in advance. You can join a shift without it. A badge appears after you upload a document.'}
             </Text>
-            <Text style={styles.lead}>{worked ? `${state.profile.rating.toFixed(1)} ★` : t.profile.noRating}</Text>
+            {state.profile.idVerified ? (
+              <View style={styles.badge}>
+                <Ionicons name="checkmark-circle" size={16} color="#7C3AED" />
+                <Text style={styles.badgeText}>{t.profile.verifiedBadge}</Text>
+              </View>
+            ) : null}
+            <Pressable
+              onPress={async () => {
+                const uri = await pickLibraryImage(
+                  [3, 2],
+                  0.8,
+                  nl ? 'Toegang tot foto’s' : 'Photo access',
+                  nl ? 'Sta foto’s toe om je document te uploaden.' : 'Allow photos so you can upload your document.'
+                );
+                if (!uri) return;
+                updateProfile({ idPhotoUri: uri, idVerified: true });
+              }}
+              style={({ pressed }) => [styles.upload, pressed && { opacity: 0.85 }]}
+            >
+              <Ionicons name={state.profile.idPhotoUri ? 'checkmark-circle' : 'cloud-upload-outline'} size={20} color="#7C3AED" />
+              <Text style={styles.uploadText}>
+                {state.profile.idPhotoUri
+                  ? (nl ? 'Document geüpload' : 'Document uploaded')
+                  : (nl ? 'Upload identiteitsdocument' : 'Upload identity document')}
+              </Text>
+            </Pressable>
           </View>
         ) : null}
         {page === 'certificates' ? (
           <View style={styles.card}>
-            <Text style={styles.lead}>{t.profile.certificatesHint}</Text>
+            <Text style={styles.lead}>
+              {nl ? 'Typ je eigen vaardigheden. Er is geen vaste lijst.' : 'Type your own skills. There is no fixed list.'}
+            </Text>
+            <Field label={nl ? 'Vaardigheid' : 'Skill'} value={skill} onChangeText={setSkill} placeholder={nl ? 'Bijv. EPT, HACCP, barista' : 'e.g. EPT, HACCP, barista'} focused={focus === 'skill'} onFocus={() => setFocus('skill')} />
+            <PrimaryButton
+              label={nl ? 'Toevoegen' : 'Add'}
+              onPress={() => {
+                const next = skill.trim();
+                if (next.length < 2 || state.profile.certificates.includes(next)) return;
+                updateProfile({ certificates: [...state.profile.certificates, next] });
+                setSkill('');
+              }}
+            />
             <View style={styles.wrap}>
-              {AVAILABLE_CERTIFICATES.map((cert) => {
-                const on = state.profile.certificates.includes(cert);
-                return (
-                  <Pressable key={cert} onPress={() => toggleCertificate(cert)} style={[styles.chip, on && styles.chipOn]}>
-                    <Text style={[styles.chipText, on && styles.chipTextOn]}>{cert}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-            <Text style={[styles.lead, { marginTop: 12 }]}>{t.market.languagesSpoken}</Text>
-            <View style={styles.wrap}>
-              {['Dutch', 'English', 'Romanian', 'Hungarian', 'Polish'].map((language) => {
-                const on = (state.profile.languagesSpoken ?? []).includes(language);
-                return (
-                  <Pressable key={language} onPress={() => toggleSpokenLanguage(language)} style={[styles.chip, on && styles.chipOn]}>
-                    <Text style={[styles.chipText, on && styles.chipTextOn]}>{language}</Text>
-                  </Pressable>
-                );
-              })}
+              {state.profile.certificates.map((cert) => (
+                <Pressable key={cert} onPress={() => updateProfile({ certificates: state.profile.certificates.filter((item) => item !== cert) })} style={styles.chipOn}>
+                  <Text style={styles.chipTextOn}>{cert}  ×</Text>
+                </Pressable>
+              ))}
             </View>
           </View>
         ) : null}
-        {page === 'documents' ? (
+        {page === 'iban' ? (
           <View style={styles.card}>
-            <Text style={styles.lead}>{t.profile.incompleteBody}</Text>
-            <Pressable onPress={() => navigation.navigate('JoinOnboarding', {})} style={styles.row}>
-              <Text style={styles.rowLabel}>{nl ? 'Documenten bijwerken' : 'Update documents'}</Text>
-              <Ionicons name="chevron-forward" size={16} color="#8A8799" />
-            </Pressable>
-          </View>
-        ) : null}
-        {page === 'preview' ? (
-          <View style={styles.preview}>
-            {state.profile.coverUri ? null : <View style={styles.cover} />}
-            <WorkerAvatar avatarUri={state.profile.avatarUri} size={84} borderRadius={28} borderWidth={3} borderColor="#fff" backgroundColor="#F4F0FE" />
-            <Text style={styles.previewName}>{state.profile.fullName || state.profile.email}</Text>
-            <Text style={styles.lead}>{worked ? `${state.profile.rating.toFixed(1)} ★ · ${state.profile.city}` : `${t.profile.noRating} · ${state.profile.city}`}</Text>
-            <Text style={styles.lead}>{nl ? 'Zo zien bedrijven je profiel.' : 'This is how companies see your profile.'}</Text>
+            <Text style={styles.lead}>
+              {nl
+                ? 'Een IBAN-wijziging is een verzoek. Extra Shift keurt het goed. Het IBAN moet op dezelfde naam staan als het account en kan niet op een andere naam staan.'
+                : 'An IBAN change is a request that Extra Shift approves. The IBAN must be in the same name as the account, and cannot be in another name.'}
+            </Text>
+            <Text style={styles.field}>{nl ? 'Huidig IBAN' : 'Current IBAN'}</Text>
+            <View style={styles.locked}>
+              <Text style={styles.lockedText}>{state.profile.iban || (nl ? 'Nog geen IBAN' : 'No IBAN yet')}</Text>
+            </View>
+            {state.profile.ibanPending ? (
+              <View style={styles.pending}>
+                <Text style={styles.pendingTitle}>{nl ? 'In behandeling' : 'Pending'}</Text>
+                <Text style={styles.lead}>{state.profile.ibanPending}</Text>
+                <Text style={styles.hint}>
+                  {nl
+                    ? 'We gebruiken je huidige IBAN tot dit verzoek is goedgekeurd.'
+                    : 'Your current IBAN stays in use until this request is approved.'}
+                </Text>
+              </View>
+            ) : (
+              <>
+                <Field label={nl ? 'Nieuw IBAN' : 'New IBAN'} value={iban} onChangeText={setIban} placeholder="NL00 BANK 0000 0000 00" autoCapitalize="characters" focused={focus === 'iban'} onFocus={() => setFocus('iban')} />
+                <PrimaryButton label={nl ? 'Verzoek indienen' : 'Submit request'} onPress={requestIban} />
+              </>
+            )}
           </View>
         ) : null}
       </ScrollView>
@@ -148,11 +172,38 @@ export const ProfilePageScreen: React.FC = () => {
   );
 };
 
-function Field({ label, value, onChangeText }: { label: string; value: string; onChangeText: (value: string) => void }) {
+function Field({
+  label,
+  value,
+  onChangeText,
+  placeholder,
+  focused,
+  onFocus,
+  keyboardType,
+  autoCapitalize,
+}: {
+  label: string;
+  value: string;
+  onChangeText: (value: string) => void;
+  placeholder?: string;
+  focused?: boolean;
+  onFocus?: () => void;
+  keyboardType?: 'default' | 'email-address' | 'phone-pad';
+  autoCapitalize?: 'none' | 'characters';
+}) {
   return (
-    <View style={{ marginBottom: 10 }}>
+    <View style={{ marginBottom: 12 }}>
       <Text style={styles.field}>{label}</Text>
-      <TextInput value={value} onChangeText={onChangeText} style={styles.input} />
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor="#A7A3B5"
+        onFocus={onFocus}
+        keyboardType={keyboardType}
+        autoCapitalize={autoCapitalize || 'sentences'}
+        style={[styles.input, focused && styles.inputOn]}
+      />
     </View>
   );
 }
@@ -162,20 +213,31 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingBottom: 8 },
   back: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   title: { flex: 1, fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 22, color: '#15131F' },
-  body: { padding: 16, paddingBottom: 40 },
+  body: { padding: 16, paddingBottom: 48 },
   card: { backgroundColor: '#fff', borderRadius: 20, padding: 16, borderWidth: 1, borderColor: '#EFEBF8', gap: 8 },
-  lead: { fontFamily: 'PlusJakartaSans_500Medium', fontSize: 14, lineHeight: 20, color: '#3A3748' },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#F3F0F8' },
-  rowOn: { backgroundColor: '#F7F3FF', borderRadius: 12, paddingHorizontal: 10 },
-  rowLabel: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: '#15131F' },
-  field: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: '#6B6880', marginBottom: 4 },
-  input: { backgroundColor: '#F7F5FB', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: '#15131F' },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderRadius: 999, borderWidth: 1, borderColor: '#E7D9FF', paddingHorizontal: 12, paddingVertical: 8, backgroundColor: '#fff' },
-  chipOn: { backgroundColor: '#7C3AED', borderColor: '#7C3AED' },
-  chipText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: '#15131F' },
-  chipTextOn: { color: '#fff' },
-  preview: { backgroundColor: '#fff', borderRadius: 24, padding: 20, alignItems: 'center', gap: 8 },
-  cover: { alignSelf: 'stretch', height: 110, borderRadius: 18, backgroundColor: '#EDE4FF', marginBottom: 8 },
-  previewName: { fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 22, color: '#15131F' },
+  lead: { fontFamily: 'PlusJakartaSans_500Medium', fontSize: 14, lineHeight: 21, color: '#3A3748' },
+  hint: { fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, lineHeight: 17, color: '#6B6880', marginBottom: 8 },
+  field: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: '#5B21B6', marginBottom: 6 },
+  input: {
+    backgroundColor: '#F7F5FB',
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#E7D9FF',
+    paddingHorizontal: 14,
+    minHeight: 48,
+    fontSize: 16,
+    color: '#15131F',
+  },
+  inputOn: { borderColor: '#7C3AED', backgroundColor: '#fff' },
+  locked: { backgroundColor: '#F4F0FE', borderRadius: 14, minHeight: 48, justifyContent: 'center', paddingHorizontal: 14 },
+  lockedText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 16, color: '#15131F' },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: '#F3ECFF', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
+  badgeText: { fontFamily: 'PlusJakartaSans_800ExtraBold', color: '#7C3AED', fontSize: 12 },
+  upload: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#F7F3FF', borderRadius: 14, padding: 14 },
+  uploadText: { fontFamily: 'PlusJakartaSans_700Bold', color: '#5B21B6', fontSize: 15 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+  chipOn: { backgroundColor: '#7C3AED', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
+  chipTextOn: { color: '#fff', fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13 },
+  pending: { backgroundColor: '#FFF7ED', borderRadius: 14, padding: 12, gap: 4 },
+  pendingTitle: { fontFamily: 'PlusJakartaSans_800ExtraBold', color: '#C2410C', fontSize: 14 },
 });

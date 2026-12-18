@@ -337,33 +337,10 @@ export const ScheduleScreen: React.FC = () => {
         {isPending && (
           <View style={styles.actionsRow}>
             <PrimaryButton
-              label={t.schedule.demoClientSelect}
-              variant="secondary"
-              icon="sparkles-outline"
-              compact
-              onPress={() => simulateClientSelected(app.id)}
-              style={styles.flex2}
-            />
-            <PrimaryButton
               label={t.common.cancel}
               variant="danger"
               compact
               onPress={() => handleConfirmCancel(app)}
-              style={styles.flex1}
-            />
-          </View>
-        )}
-
-        {isSubmitted && (
-          <View style={styles.actionsRow}>
-            <PrimaryButton
-              label={t.schedule.demoApproveHours}
-              variant="secondary"
-              icon="checkmark-circle-outline"
-              compact
-              onPress={() => {
-                demoApproveHours(app.id);
-              }}
               style={styles.flex1}
             />
           </View>

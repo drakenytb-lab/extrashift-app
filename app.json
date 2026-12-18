@@ -18,7 +18,8 @@
       "infoPlist": {
         "CFBundleDisplayName": "Extra Shift",
         "ITSAppUsesNonExemptEncryption": false,
-        "NSPhotoLibraryUsageDescription": "Allow ExtraShift to choose a profile photo or company shift cover banner.",
+        "NSPhotoLibraryUsageDescription": "Allow Extra Shift to choose a profile photo or an identity document.",
+        "NSCameraUsageDescription": "Allow Extra Shift to take a profile photo.",
         "NSLocationWhenInUseUsageDescription": "Extra Shift uses your location only to check you in at the shift.",
         "LSApplicationQueriesSchemes": ["comgooglemaps", "googlemaps"]
       }

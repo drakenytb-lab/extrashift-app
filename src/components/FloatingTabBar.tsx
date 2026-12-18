@@ -15,6 +15,9 @@ function TabIcon({ name, active }: { name: string; active: boolean }) {
         <Path
           d="M13 2 4.5 13.2h6.2L10.2 22 20 9.6h-6.4L13 2z"
           fill={active ? '#F5C400' : '#6B6880'}
+          stroke="#111111"
+          strokeWidth={1.15}
+          strokeLinejoin="round"
         />
       </Svg>
     );

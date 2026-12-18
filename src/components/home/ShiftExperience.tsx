@@ -9,8 +9,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton, FittedSheet, SheetCloseButton } from './ScreenChrome';
 import { iconSlotStyle, poppinsTextStyle } from './poppinsAlign';
 import { AmberBolt } from './tabMarks';
-import { shiftFromCard, workerReady } from '../../data/homeCatalog';
-import { open9292, openGoogleMaps } from './placeLinks';
+import { shiftFromCard } from '../../data/homeCatalog';
+import { openGoogleMaps } from './placeLinks';
 import { useApp } from '../../state/AppContext';
 import { useLiveQuote } from './useLiveQuote';
 import type { RootStackParamList } from '../../navigation/types';
@@ -20,6 +20,7 @@ import {
   formatHM,
   formatPaidHours,
   fullShiftMoney,
+  spotsAppearance,
   type LiveCardInput,
   type LivePay,
   type TravelMode,
@@ -69,51 +70,76 @@ export function ShiftHero({
   onLogo?: () => void;
 }) {
   const insets = useSafeAreaInsets();
-  const money = fullShiftMoney(card);
-  const wash = card.variant === 'mcdonalds' ? '#C8000A' : card.variant === 'plain' ? '#4C1D95' : '#3A2218';
+  const wash: readonly [string, string, string] =
+    card.variant === 'mcdonalds'
+      ? ['#3D0610', '#8E1220', '#C41E2A']
+      : card.variant === 'plain'
+        ? ['#2E1065', '#5B21B6', '#7C3AED']
+        : ['#24140E', '#4A2A1C', '#7A4630'];
   return (
     <View style={styles.hero}>
-      <View style={[styles.heroImage, { backgroundColor: wash }]} />
+      <LinearGradient colors={wash} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={StyleSheet.absoluteFill} />
+      <View style={styles.heroHighlight} />
       {card.variant === 'postnl' ? (
         <Image source={POSTNL_COVER} style={styles.heroMark} resizeMode="cover" />
       ) : null}
-      <LinearGradient
-        colors={['rgba(18,10,6,0.2)', 'rgba(18,10,6,0.55)', 'rgba(18,10,6,0.88)']}
-        style={StyleSheet.absoluteFill}
-      />
       <View style={{ position: 'absolute', left: 16, top: Math.max(insets.top, 16) + 6, zIndex: 2 }}>
         <BackButton onPress={onBack} />
       </View>
       <Pressable
         onPress={onLogo}
-        style={[styles.heroBadge, styles.heroBadgeLit, { top: Math.max(insets.top, 16) + 6 }]}
+        style={({ pressed }) => [styles.heroBadge, { top: Math.max(insets.top, 16) + 6 }, pressed && { opacity: 0.86, transform: [{ scale: 0.97 }] }]}
         accessibilityRole="button"
         accessibilityLabel={`${card.company} shifts`}
       >
         <CompanyBadge variant={card.variant} company={card.company} size={56} />
       </Pressable>
       <View style={styles.heroCopy}>
-        <Tx style={styles.heroKicker} numberOfLines={1}>
+        <Tx style={styles.heroKicker}>
           {card.company}{card.via ? ` · via ${card.via}` : ''} · {card.city}
         </Tx>
-        <Tx style={styles.heroTitle} numberOfLines={2}>
+        <Tx style={styles.heroTitle}>
           {card.title}
         </Tx>
-        <View style={styles.payCard}>
-          <View style={styles.heroNetRow}>
-            <Tx style={styles.payNet} numberOfLines={1}>€{money.net}</Tx>
-            <Tx style={styles.payNetLabel}>net</Tx>
-            <Pressable onPress={onInfo} hitSlop={8} style={styles.infoHit} accessibilityRole="button" accessibilityLabel="Pay details">
-              <Ionicons name="information-circle-outline" size={20} color="#7C3AED" />
-            </Pressable>
-          </View>
-          <Tx style={styles.payRate}>€{money.rate.toFixed(2).replace('.', ',')} / h · €{money.instant} after the shift</Tx>
-          <View style={styles.factRow}>
-            {when ? <Tx style={styles.factChip}>{when}</Tx> : null}
-            {spots ? <Tx style={styles.factChip}>{spots}</Tx> : null}
-            <Tx style={styles.factChip}>{card.distanceKm.toFixed(1).replace('.', ',')} km</Tx>
-          </View>
-        </View>
+      </View>
+    </View>
+  );
+}
+
+export function ShiftPayCard({
+  card,
+  when,
+  spots,
+  onInfo,
+}: {
+  card: LiveCardInput;
+  when?: string;
+  spotsCount?: number;
+  spots?: string;
+  onInfo: () => void;
+}) {
+  const { state } = useApp();
+  const nl = state.language === 'nl';
+  const money = fullShiftMoney(card);
+  const count = card.spotsLeft ?? 2;
+  const tone = spotsAppearance(count);
+  const rate = money.rate.toFixed(2).replace('.', ',');
+  return (
+    <View style={styles.payCard}>
+      <View style={styles.heroNetRow}>
+        <Tx style={styles.payNet}>€{money.net}</Tx>
+        <Tx style={styles.payNetLabel}>{nl ? 'netto' : 'net'}</Tx>
+        <Pressable onPress={onInfo} hitSlop={8} style={styles.infoHit} accessibilityRole="button" accessibilityLabel="Pay details">
+          <Ionicons name="information-circle-outline" size={20} color="#7C3AED" />
+        </Pressable>
+      </View>
+      <Tx style={styles.payRate}>
+        {nl ? `€${rate} / u · €${money.instant} direct na de shift` : `€${rate} / h · €${money.instant} instant after shift`}
+      </Tx>
+      <View style={styles.factRow}>
+        {when ? <Tx style={styles.factChip}>{when}</Tx> : null}
+        <Tx style={[styles.factChip, { backgroundColor: tone.background, color: tone.color }]}>{spots || `${count} spots left`}</Tx>
+        <Tx style={styles.factChip}>{card.distanceKm.toFixed(1).replace('.', ',')} km</Tx>
       </View>
     </View>
   );
@@ -298,6 +324,11 @@ export function TravelPills({
   onSelect: (mode: TravelMode | 'transit') => void;
   address: string;
 }) {
+  const { state } = useApp();
+  const nl = state.language === 'nl';
+  const labels: Record<TravelMode, string> = nl
+    ? { walk: 'Lopen', bike: 'Fiets', car: 'Auto' }
+    : { walk: 'Walk', bike: 'Bike', car: 'Car' };
   const mins = { walk: card.walkMin, bike: card.bikeMin, car: card.carMin };
   const transitMin = Math.max(8, Math.round(card.distanceKm * 3));
   return (
@@ -307,26 +338,20 @@ export function TravelPills({
         return (
           <Pressable
             key={item.mode}
-            onPress={() => {
-              onSelect(item.mode);
-              openGoogleMaps(address, item.mode).catch(() => {});
-            }}
+            onPress={() => onSelect(item.mode)}
             style={[styles.travelPill, on && styles.travelPillOn]}
             accessibilityRole="button"
           >
             <View style={styles.travelMark}><TravelMark mode={item.mode} /></View>
             <View>
-              <Tx style={[styles.travelLabel, on && styles.travelLabelOn]}>{item.label}</Tx>
+              <Tx style={[styles.travelLabel, on && styles.travelLabelOn]}>{labels[item.mode]}</Tx>
               <Tx style={[styles.travelMins, on && styles.travelLabelOn]}>{formatDuration(mins[item.mode])}</Tx>
             </View>
           </Pressable>
         );
       })}
       <Pressable
-        onPress={() => {
-          onSelect('transit');
-          open9292(address);
-        }}
+        onPress={() => onSelect('transit')}
         style={[styles.travelPill, selected === 'transit' && styles.travelPillOn]}
         accessibilityRole="button"
       >
@@ -359,7 +384,7 @@ export function RequirementChips({
       {items.map((item) => (
         <Pressable key={item} onPress={() => onPress(item)} style={styles.chip} accessibilityRole="button">
           <Ionicons name={requirementIcon(item)} size={15} color="#7C3AED" />
-          <Tx style={styles.chipText} numberOfLines={1}>{item}</Tx>
+          <Tx style={styles.chipText}>{item}</Tx>
         </Pressable>
       ))}
     </View>
@@ -443,13 +468,12 @@ export function JumpInSheetScreen() {
   const route = useRoute<RouteProp<RootStackParamList, 'JumpIn'>>();
   const card = route.params.card;
   const pay = useLiveQuote(card);
-  const { state, ensureShift } = useApp();
+  const { ensureShift } = useApp();
   if (!pay) return null;
   const confirm = () => {
     const shift = shiftFromCard(card);
     ensureShift(shift);
-    const name = workerReady(state.profile) ? 'ContractPreview' : 'JoinOnboarding';
-    navigation.dispatch(StackActions.replace(name, { shiftId: shift.id }));
+    navigation.dispatch(StackActions.replace('ContractPreview', { shiftId: shift.id }));
   };
   return <JoinConfirmBody card={card} pay={pay} onConfirm={confirm} onClose={() => navigation.goBack()} />;
 }
@@ -467,15 +491,24 @@ const styles = StyleSheet.create({
     borderColor: '#EFEBF8',
   },
   badgeInitials: { fontFamily: 'Poppins_700Bold', color: '#7C3AED', fontSize: 14 },
-  hero: { minHeight: 360, justifyContent: 'flex-end' },
+  hero: { minHeight: 280, justifyContent: 'flex-end', paddingBottom: 28 },
   heroImage: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' },
+  heroHighlight: {
+    position: 'absolute',
+    top: -50,
+    right: -20,
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
   heroMark: {
     position: 'absolute',
     top: 0,
     right: -40,
-    width: '78%',
+    width: '70%',
     height: '100%',
-    opacity: 0.28,
+    opacity: 0.14,
   },
   back: {
     position: 'absolute',
@@ -491,15 +524,16 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },
   },
-  heroBadge: { position: 'absolute', right: 16 },
-  heroBadgeLit: {
+  heroBadge: {
+    position: 'absolute',
+    right: 16,
     backgroundColor: '#fff',
     borderRadius: 18,
     padding: 6,
-    shadowColor: '#fff',
-    shadowOpacity: 0.85,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 0 },
+    shadowColor: '#15131F',
+    shadowOpacity: 0.16,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
   },
   heroCopy: { paddingHorizontal: 20, paddingBottom: 18 },
   heroKicker: {
