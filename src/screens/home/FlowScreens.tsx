@@ -1246,7 +1246,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dateChipOn: { backgroundColor: '#5B21B6', borderColor: '#5B21B6' },
-  dateChipText: { fontFamily: 'Poppins_600SemiBold', fontSize: 11, letterSpacing: -0.2, color: '#5B21B6', textAlign: 'center' },
+  dateChipText: { fontFamily: 'Poppins_600SemiBold', fontSize: 10, letterSpacing: -0.3, color: '#5B21B6', textAlign: 'center' },
   dateChipTextOn: { color: '#fff' },
   slotRow: {
     marginTop: 8,

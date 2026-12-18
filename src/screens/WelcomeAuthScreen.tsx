@@ -496,21 +496,21 @@ export const WelcomeAuthScreen: React.FC = () => {
           </View>
 
           <View style={styles.heroCenter}>
-            <Pressable onLongPress={() => setDevAccounts(true)} delayLongPress={700} style={{ alignItems: 'center', justifyContent: 'center' }}>
+            <Pressable onLongPress={() => setDevAccounts(true)} delayLongPress={700} style={{ width: 112, height: 112, alignItems: 'center', justifyContent: 'center' }}>
               <Animated.View
                 pointerEvents="none"
                 style={{
                   position: 'absolute',
-                  width: 150,
-                  height: 150,
-                  borderRadius: 75,
+                  width: 112,
+                  height: 112,
+                  borderRadius: 56,
                   backgroundColor: '#DDD6FE',
                   opacity: logoGlow,
                 }}
               />
               <ExtraShiftLogo variant="light" size="lg" showWordmark={false} />
             </Pressable>
-            <Text style={[styles.authTitle, { marginTop: 36 }]}>{state.language === 'nl' ? 'Je e-mail' : 'Your email'}</Text>
+            <Text style={[styles.authTitle, { marginTop: 28 }]}>{state.language === 'nl' ? 'Je e-mail' : 'Your email'}</Text>
             <TextInput
               value={email}
               onChangeText={(txt) => {
