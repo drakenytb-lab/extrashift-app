@@ -342,11 +342,13 @@ export const WelcomeAuthScreen: React.FC = () => {
       });
       if (error) {
         setCodeSent(false);
+        const invalid = error.code === 'email_address_invalid';
         setErrorMsg(
-          state.language === 'nl'
-            ? 'De code kon niet worden verstuurd. Probeer het opnieuw.'
-            : 'The code could not be sent. Try again.'
+          invalid
+            ? (state.language === 'nl' ? 'Dit e-mailadres kan niet worden gebruikt.' : 'This email address cannot be used.')
+            : (state.language === 'nl' ? 'De code kon niet worden verstuurd. Probeer het opnieuw.' : 'The code could not be sent. Try again.')
         );
+        if (invalid) return;
       } else {
         setCodeSent(true);
       }
