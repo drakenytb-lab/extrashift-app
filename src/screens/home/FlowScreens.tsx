@@ -1232,12 +1232,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   wrapChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-  listingDays: { flexDirection: 'row', flexWrap: 'nowrap', gap: 6 },
+  listingDays: { flexDirection: 'row', flexWrap: 'nowrap', gap: 4 },
   dateChip: {
     flex: 1,
     minWidth: 0,
     height: 40,
-    paddingHorizontal: 4,
+    paddingHorizontal: 2,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: '#E7DFF4',
@@ -1246,7 +1246,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dateChipOn: { backgroundColor: '#5B21B6', borderColor: '#5B21B6' },
-  dateChipText: { fontFamily: 'Poppins_600SemiBold', fontSize: 12, color: '#5B21B6', textAlign: 'center' },
+  dateChipText: { fontFamily: 'Poppins_600SemiBold', fontSize: 11, letterSpacing: -0.2, color: '#5B21B6', textAlign: 'center' },
   dateChipTextOn: { color: '#fff' },
   slotRow: {
     marginTop: 8,

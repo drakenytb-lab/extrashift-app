@@ -510,7 +510,7 @@ export const WelcomeAuthScreen: React.FC = () => {
               />
               <ExtraShiftLogo variant="light" size="lg" showWordmark={false} />
             </Pressable>
-            <Text style={[styles.authTitle, { marginTop: 22 }]}>{state.language === 'nl' ? 'Je e-mail' : 'Your email'}</Text>
+            <Text style={[styles.authTitle, { marginTop: 36 }]}>{state.language === 'nl' ? 'Je e-mail' : 'Your email'}</Text>
             <TextInput
               value={email}
               onChangeText={(txt) => {
