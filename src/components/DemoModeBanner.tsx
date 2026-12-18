@@ -2,23 +2,25 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { isDemoMode } from '../lib/supabaseClient';
 import { useApp } from '../state/AppContext';
-/** Shown whenever the public Supabase keys are missing. Data stays on this device. */
+import { theme } from '../theme/tokens';
+
+/** Local-only notice when Supabase keys are missing. Not mounted in the app. */
 export const DemoModeBanner: React.FC = () => {
   const { t, syncError, clearSyncError } = useApp();
-  if (!isDemoMode && !syncError) return null;
   if (syncError) {
     return (
       <View style={styles.errorBar}>
-        <Text style={styles.kicker}>Supabase</Text>
-        <Text style={styles.body} onPress={clearSyncError}>
+        <Text style={styles.errorKicker}>Supabase</Text>
+        <Text style={styles.errorBody} onPress={clearSyncError}>
           {syncError}
         </Text>
       </View>
     );
   }
+  if (!isDemoMode) return null;
   return (
     <View style={styles.bar}>
-      <Text style={styles.kicker}>{t.market.demoBanner}</Text>
+      <Text style={styles.kickerPlain}>{t.market.demoBanner}</Text>
       <Text style={styles.body}>{t.market.demoBannerBody}</Text>
     </View>
   );
@@ -26,27 +28,52 @@ export const DemoModeBanner: React.FC = () => {
 
 const styles = StyleSheet.create({
   bar: {
-    backgroundColor: '#111114',
+    backgroundColor: theme.colors.deep,
     paddingHorizontal: 16,
-    paddingVertical: 8,
-    gap: 2,
+    paddingVertical: 10,
+    gap: 6,
+  },
+  kickerPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: theme.colors.primary,
+    borderRadius: theme.radius.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
   },
   kicker: {
-    color: '#FFFFFF',
+    color: theme.colors.white,
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 11,
+    letterSpacing: 0.6,
+  },
+  kickerPlain: {
+    color: theme.colors.white,
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     fontSize: 11,
     letterSpacing: 0.6,
   },
   body: {
-    color: '#D4D4D8',
-    fontFamily: 'PlusJakartaSans_500Medium',
-    fontSize: 12,
-    lineHeight: 16,
+    color: '#E4E4E7',
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    fontSize: 13,
+    lineHeight: 18,
   },
   errorBar: {
     backgroundColor: '#9F1239',
     paddingHorizontal: 16,
     paddingVertical: 8,
     gap: 2,
+  },
+  errorKicker: {
+    color: '#FFFFFF',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 11,
+    letterSpacing: 0.6,
+  },
+  errorBody: {
+    color: '#D4D4D8',
+    fontFamily: 'PlusJakartaSans_500Medium',
+    fontSize: 12,
+    lineHeight: 16,
   },
 });

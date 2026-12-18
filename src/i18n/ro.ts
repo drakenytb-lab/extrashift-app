@@ -536,6 +536,13 @@ export const ro: TranslationSchema = {
     demoWorkerVerified: 'Verificat · Gata de aplicare',
     autofillCode: 'Folosește {code}',
     highlightRates: '18–27 €/h transparent',
+    highlightRatesPreview: 'Exemplu: plătit rapid după orele aprobate (demo)',
+    signupClosedTitle: 'Înregistrarea este închisă',
+    signupClosedBody:
+      'Această previzualizare nu creează un cont. Aplicația nu este încă live, deci nu există ture sau plăți reale. Intră cu un cont exemplu ca să te uiți.',
+    signupClosedBtn: 'Înregistrare închisă',
+    previewLoginHint: 'Doar previzualizare. Nu se creează un cont real.',
+    previewSampleBtn: 'Uită-te cu o firmă exemplu',
     highlightLanguages: '5 limbi • Toată NL',
     loginBtn: 'AUTENTIFICARE',
     signupBtn: 'ÎNREGISTRARE',
@@ -572,6 +579,9 @@ export const ro: TranslationSchema = {
   market: {
     demoBanner: 'MOD DEMO',
     demoBannerBody: 'Nu sunt setate cheile Supabase. Conturile, turele și aplicațiile rămân în acest browser.',
+    preLaunchBanner: 'PREVIZUALIZARE',
+    preLaunchBannerBody:
+      'Doar demo. Aplicația nu este încă live. Nu există ture sau plăți reale. Pornim când un partener recunoscut este semnat.',
     passwordTooShort: 'Folosește cel puțin 6 caractere.',
     wrongPassword: 'E-mailul sau parola nu se potrivesc.',
     accountExists: 'Există deja un cont cu acest e-mail pe acest dispozitiv.',

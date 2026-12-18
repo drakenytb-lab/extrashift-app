@@ -28,7 +28,9 @@ npx expo start --web
 
 The public project URL and anon key in `src/config/supabasePublic.ts` are used when `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` are missing, so the website talks to Supabase without GitHub Actions secrets. Set the env vars to point a build at a different project. The anon key is public. Never commit the service-role key.
 
-Demo mode remains only if both values are blank.
+A separate local-only mode remains only if both Supabase values are blank.
+
+The worker app is live. Sign-up is open. Pushing `main` runs `.github/workflows/deploy-web.yml`, which publishes the site.
 
 ### Create the Supabase project
 
@@ -55,7 +57,7 @@ GitHub Actions (the website workflow `.github/workflows/deploy-web.yml` reads th
 2. Add `EXPO_PUBLIC_SUPABASE_URL`.
 3. Add `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
 
-If the secrets are empty, the deployed site stays in demo mode. That is intentional.
+If the secrets are empty, the app cannot reach Supabase. The public site still stays in the pre-launch preview until `EXPO_PUBLIC_PRE_LAUNCH` is set to `0`.
 
 Row-level security:
 
@@ -69,7 +71,7 @@ The statutory minimum hourly wage for age 21+ lives in `src/config/wage.ts` (`DU
 
 ## Website
 
-The marketing site lives in `landing/` (root of the published site, custom domain `extrashifts.nl`, `landing/CNAME` must stay). The Expo web export is copied to `/app`.
+The marketing site lives in `landing/` (root of the published site, custom domain `extrashift.nl`, `landing/CNAME` must stay). The Expo web export is copied to `/app`.
 
 ```bash
 npx expo export --platform web
@@ -82,7 +84,7 @@ Publish `site/` to the `gh-pages` branch. Pushing `main` runs `.github/workflows
 
 Demo mode stores a password on the device. No email is sent. Built-in sample addresses still accept the on-screen prototype code `000000` when the password field is left empty.
 
-Workers can sign up with any email. These demo addresses are built in:
+While the pre-launch preview is on, sign-up is closed. Log in still opens the local preview. These demo addresses are built in:
 
 - `ana@demo.extrashift.app` — new worker. Name, phone, ID/BSN, IBAN and skills are asked on the first application.
 - `marc@demo.extrashift.app` — returning worker with a completed profile.

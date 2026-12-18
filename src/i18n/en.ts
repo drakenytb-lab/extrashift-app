@@ -536,6 +536,13 @@ export const en: TranslationSchema = {
     demoWorkerVerified: 'Verified · Ready to apply',
     autofillCode: 'Use {code}',
     highlightRates: 'From €14,99/h · paid right after',
+    highlightRatesPreview: 'Example: paid quickly after approved hours (demo)',
+    signupClosedTitle: 'Sign-up is closed',
+    signupClosedBody:
+      'This preview does not create an account. The app is not live yet, so there are no real shifts or payments. Log in with a sample account to look around.',
+    signupClosedBtn: 'Sign-up closed',
+    previewLoginHint: 'Preview only. This does not create a real account.',
+    previewSampleBtn: 'Look around with a sample company',
     highlightLanguages: '5 languages • All NL',
     loginBtn: 'Log in',
     signupBtn: 'Sign up',
@@ -572,6 +579,9 @@ export const en: TranslationSchema = {
   market: {
     demoBanner: 'DEMO MODE',
     demoBannerBody: 'Supabase keys are not set. Accounts, shifts and applications stay in this browser.',
+    preLaunchBanner: 'PREVIEW',
+    preLaunchBannerBody:
+      'This is a demo. The app is not live yet. No real shifts or payments. We start once a recognised partner is signed.',
     passwordTooShort: 'Use at least 6 characters.',
     wrongPassword: 'That email or password does not match.',
     accountExists: 'An account with this email is already on this device.',
