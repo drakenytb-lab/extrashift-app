@@ -10,7 +10,8 @@ on:
 jobs:
   build-unsigned-ipa:
     name: Build Unsigned iOS IPA
-    runs-on: macos-latest
+    # macos-latest is an arm64 image and was not acquired (capacity). Intel macos-13 still builds the arm64 IPA.
+    runs-on: macos-13
 
     steps:
       - name: Checkout repository
