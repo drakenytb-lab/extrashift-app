@@ -1215,6 +1215,7 @@ const styles = StyleSheet.create({
   listingDays: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   dateChip: {
     minHeight: 40,
+    flexBasis: '30%',
     flexGrow: 1,
     paddingHorizontal: 14,
     borderRadius: 999,
