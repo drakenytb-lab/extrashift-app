@@ -183,9 +183,12 @@ assert.ok(
   'WelcomeAuthScreen must include top-right LanguageButton on the landing page'
 );
 assert.ok(
-  welcomeSource.includes("openAuth('company', 'login')") &&
-    !welcomeSource.includes('companySignup'),
-  'WelcomeAuthScreen must route Are you a client directly to company login without companySignup'
+  !welcomeSource.includes('areYouClient'),
+  'The login screen must not ask Are you a client'
+);
+assert.ok(
+  !welcomeSource.includes('companySignup'),
+  'WelcomeAuthScreen must not offer company signup from the worker login'
 );
 const shiftsScreenSource = fs.readFileSync(path.join(ROOT, 'src/screens/ShiftsScreen.tsx'), 'utf8');
 assert.ok(

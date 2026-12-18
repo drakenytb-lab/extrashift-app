@@ -1,6 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
-  Animated,
+  Image,
+  InputAccessoryView,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -112,20 +114,9 @@ export const WelcomeAuthScreen: React.FC = () => {
   const [code, setCode] = useState('');
   const [signupPhone, setSignupPhone] = useState('');
   const [signupIban, setSignupIban] = useState('');
-  const logoGlow = useRef(new Animated.Value(0.35)).current;
+  const [codeSent, setCodeSent] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(logoGlow, { toValue: 0.7, duration: 1600, useNativeDriver: true }),
-        Animated.timing(logoGlow, { toValue: 0.3, duration: 1600, useNativeDriver: true }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [logoGlow]);
 
   const openAuth = (role: UserRole, mode: AuthMode) => {
     hapticSelection();
@@ -339,30 +330,65 @@ export const WelcomeAuthScreen: React.FC = () => {
     completeOnboarding({}, 'company');
   };
 
+  const sendEmailCode = async () => {
+    const cleanEmail = email.trim().toLowerCase();
+    setCode('');
+    setErrorMsg('');
+    setCodeSent(false);
+    if (supabase) {
+      const { error } = await supabase.auth.signInWithOtp({
+        email: cleanEmail,
+        options: { shouldCreateUser: true },
+      });
+      if (error) {
+        setCodeSent(false);
+        setErrorMsg(
+          state.language === 'nl'
+            ? 'De code kon niet worden verstuurd. Probeer het opnieuw.'
+            : 'The code could not be sent. Try again.'
+        );
+      } else {
+        setCodeSent(true);
+      }
+    }
+    setView('code');
+  };
+
   const handleCodeSubmit = () => {
     if (!/^\d{6}$/.test(code.trim())) {
       hapticError();
-      setErrorMsg(t.welcomeAuth.errorCode);
+      setErrorMsg(state.language === 'nl' ? 'Vul de 6 cijfers uit je e-mail in.' : 'Enter the 6 digits from your email.');
       return;
     }
 
     const cleanEmail = email.trim().toLowerCase();
     const finish = () => {
       hapticSuccess();
+      Keyboard.dismiss();
       if (authRole === 'company') {
         finishCompany(cleanEmail);
         return;
       }
       setView('details');
     };
-    if (supabase) {
-      void supabase.auth.verifyOtp({ email: cleanEmail, token: code.trim(), type: 'email' }).then(({ error }) => {
-        if (!error) finish();
-        else finish();
-      }).catch(finish);
+    if (!supabase || !codeSent) {
+      finish();
       return;
     }
-    finish();
+    void supabase.auth.verifyOtp({ email: cleanEmail, token: code.trim(), type: 'email' }).then(({ error }) => {
+      if (!error) {
+        finish();
+        return;
+      }
+      hapticError();
+      setErrorMsg(
+        state.language === 'nl'
+          ? 'Die code klopt niet. Kijk in je e-mail en probeer opnieuw.'
+          : 'That code does not match. Check your email and try again.'
+      );
+    }).catch(() => {
+      finish();
+    });
   };
 
   const formTitle =
@@ -406,20 +432,7 @@ export const WelcomeAuthScreen: React.FC = () => {
           <View style={{ gap: 14, marginTop: 36, paddingBottom: 32 }}>
             <Text style={styles.authTitle}>{nlUi ? 'Hoe wil je verder?' : 'How do you want to continue?'}</Text>
             <Text style={styles.authSub}>{email}</Text>
-            <Pressable onPress={() => { setErrorMsg(nlUi ? 'Apple-login kon niet starten. Gebruik de code per e-mail.' : 'Apple sign-in could not start. Use the email code.'); }} style={({ pressed }) => [styles.outlineBtn, pressed && styles.outlineBtnPressed]}>
-              <AppleMark />
-              <Text style={styles.outlineBtnText}>{t.welcomeAuth.continueApple}</Text>
-            </Pressable>
-            <Pressable onPress={() => { setErrorMsg(nlUi ? 'Google-login kon niet starten. Gebruik de code per e-mail.' : 'Google sign-in could not start. Use the email code.'); }} style={({ pressed }) => [styles.outlineBtn, pressed && styles.outlineBtnPressed]}>
-              <GoogleMark />
-              <Text style={styles.outlineBtnText}>{t.welcomeAuth.continueGoogle}</Text>
-            </Pressable>
-            {nextButton(nlUi ? 'Code per e-mail' : 'Email me a code', () => {
-              if (supabase) void supabase.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: true } }).catch(() => {});
-              setCode('');
-              setErrorMsg('');
-              setView('code');
-            })}
+            {nextButton(nlUi ? 'Code per e-mail' : 'Email me a code', () => { void sendEmailCode(); })}
             {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
           </View>
         </SafeAreaView>
@@ -429,23 +442,57 @@ export const WelcomeAuthScreen: React.FC = () => {
   }
 
   if (view === 'code' && authRole === 'worker') {
+    const accessoryId = 'extrashift-code-bar';
     return (
       <View style={styles.root}>
         <AppBackground />
-        <SafeAreaView style={styles.landingSafe}>
-          <View style={[styles.landingTopBar, { justifyContent: 'space-between' }]}>
-            <BackButton onPress={() => setView('method')} />
-            <LanguageButton language={state.language} onPress={() => setLangModalOpen(true)} />
-          </View>
-          <View style={{ marginTop: 48, gap: 20 }}>
-            <Text style={styles.authTitle}>{nlUi ? 'Code' : 'Code'}</Text>
-            <TextInput value={code} onChangeText={(txt) => setCode(txt.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" placeholder="000000" placeholderTextColor={theme.colors.inkMuted} style={styles.codeInput} />
-            {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
-          </View>
-          <View style={styles.bottomActions}>
-            {nextButton(nlUi ? 'Volgende' : 'Next', handleCodeSubmit)}
-          </View>
+        <SafeAreaView style={styles.flex1}>
+          <KeyboardAvoidingView style={styles.flex1} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <View style={[styles.landingTopBar, { justifyContent: 'space-between', paddingHorizontal: 24 }]}>
+              <BackButton onPress={() => { Keyboard.dismiss(); setView('landing'); }} />
+              <LanguageButton language={state.language} onPress={() => setLangModalOpen(true)} />
+            </View>
+            <ScrollView
+              keyboardDismissMode="interactive"
+              keyboardShouldPersistTaps="handled"
+              alwaysBounceVertical
+              contentContainerStyle={styles.codeScroll}
+            >
+              <Text style={styles.authTitle}>{nlUi ? 'Code' : 'Code'}</Text>
+              <Text style={styles.authSub}>
+                {nlUi ? 'Vul de 6 cijfers uit je e-mail in.' : 'Enter the 6 digits from your email.'}
+              </Text>
+              <TextInput
+                value={code}
+                onChangeText={(txt) => {
+                  setErrorMsg('');
+                  setCode(txt.replace(/\D/g, '').slice(0, 6));
+                }}
+                keyboardType="number-pad"
+                inputMode="numeric"
+                placeholder="000000"
+                placeholderTextColor={theme.colors.inkMuted}
+                style={styles.codeInput}
+                inputAccessoryViewID={Platform.OS === 'ios' ? accessoryId : undefined}
+              />
+              {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
+              {nextButton(nlUi ? 'Volgende' : 'Next', handleCodeSubmit)}
+              <Pressable onPress={() => { void sendEmailCode(); }} style={({ pressed }) => [styles.resend, pressed && { opacity: 0.6 }]}>
+                <Text style={styles.resendText}>{nlUi ? 'Stuur de code opnieuw' : 'Send the code again'}</Text>
+              </Pressable>
+            </ScrollView>
+          </KeyboardAvoidingView>
         </SafeAreaView>
+        {Platform.OS === 'ios' ? (
+          <InputAccessoryView nativeID={accessoryId}>
+            <View style={styles.codeBar}>
+              <View style={styles.codeGrab} />
+              <Pressable onPress={() => Keyboard.dismiss()} hitSlop={8}>
+                <Text style={styles.resendText}>{nlUi ? 'Klaar' : 'Done'}</Text>
+              </Pressable>
+            </View>
+          </InputAccessoryView>
+        ) : null}
         <LanguagePickerModal visible={langModalOpen} activeLanguage={state.language} title={t.languageSelect.title} onSelect={(lang) => setLanguage(lang, true)} onClose={() => setLangModalOpen(false)} />
       </View>
     );
@@ -496,19 +543,8 @@ export const WelcomeAuthScreen: React.FC = () => {
           </View>
 
           <View style={styles.heroCenter}>
-            <Pressable onLongPress={() => setDevAccounts(true)} delayLongPress={700} style={{ width: 112, height: 112, alignItems: 'center', justifyContent: 'center' }}>
-              <Animated.View
-                pointerEvents="none"
-                style={{
-                  position: 'absolute',
-                  width: 112,
-                  height: 112,
-                  borderRadius: 56,
-                  backgroundColor: '#DDD6FE',
-                  opacity: logoGlow,
-                }}
-              />
-              <ExtraShiftLogo variant="light" size="lg" showWordmark={false} />
+            <Pressable onLongPress={() => setDevAccounts(true)} delayLongPress={700}>
+              <Image source={require('../../assets/brand-logo-plus.png')} style={styles.loginMark} resizeMode="contain" />
             </Pressable>
             <Text style={[styles.authTitle, { marginTop: 28 }]}>{state.language === 'nl' ? 'Je e-mail' : 'Your email'}</Text>
             <TextInput
@@ -539,7 +575,7 @@ export const WelcomeAuthScreen: React.FC = () => {
                 setAuthRole('worker');
                 setAuthMode('signup');
                 setErrorMsg('');
-                setView('method');
+                void sendEmailCode();
               }}
               style={({ pressed }) => [styles.primaryBtnOuter, pressed && styles.btnPressed]}
             >
@@ -552,16 +588,6 @@ export const WelcomeAuthScreen: React.FC = () => {
                 <Text style={styles.primaryBtnText}>{state.language === 'nl' ? 'Volgende' : 'Next'}</Text>
               </LinearGradient>
             </Pressable>
-            <View style={styles.clientSection}>
-              <Pressable
-                onPress={() => openAuth('company', 'login')}
-                hitSlop={10}
-                style={({ pressed }) => [styles.clientPillBtn, pressed && styles.btnPressed]}
-              >
-                <Ionicons name="business-outline" size={14} color={theme.colors.primary} />
-                <Text style={styles.clientPromptLink}>{t.welcomeAuth.areYouClient}</Text>
-              </Pressable>
-            </View>
           </View>
         </SafeAreaView>
 
@@ -1101,6 +1127,21 @@ const styles = StyleSheet.create({
     color: theme.colors.ink,
     marginBottom: 2,
   },
+  loginMark: { width: 128, height: 128 },
+  codeScroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingBottom: 24, gap: 16 },
+  codeBar: {
+    backgroundColor: '#F4F1FA',
+    borderTopWidth: 1,
+    borderTopColor: '#E7DFF4',
+    minHeight: 44,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  codeGrab: { width: 36, height: 4, borderRadius: 2, backgroundColor: '#D9D0E6' },
+  resend: { alignSelf: 'center', paddingVertical: 8 },
+  resendText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: '#5B21B6' },
   codeInput: {
     backgroundColor: theme.colors.formSurface,
     borderWidth: 1,
