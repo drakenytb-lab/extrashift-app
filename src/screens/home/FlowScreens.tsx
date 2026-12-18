@@ -633,12 +633,12 @@ export const HomeShiftScreen: React.FC = () => {
   const arriveAt = plannedArrival(shiftStart, travelMin);
   const chosen = { ...card, teamStart: slot.start, end: slot.end, id: slot.id, shiftId: slot.id };
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, { minHeight: 0 }]}>
       <AppBackground />
       <ScrollView
-        style={{ flex: 1 }}
+        style={{ flex: 1, minHeight: 0 }}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 12) + 140 }}
+        contentContainerStyle={{ paddingBottom: 28 }}
         ref={(node) => {
           if (getShot()?.screen === 'travel') {
             setTimeout(() => node?.scrollTo({ y: 640, animated: false }), 700);
@@ -655,17 +655,17 @@ export const HomeShiftScreen: React.FC = () => {
         <View style={styles.detailSheet}>
           <ShiftPayCard
             card={{ ...card, spotsLeft: slot.spots }}
-            when={`${state.language === 'nl' && slot.dateLabel === 'Today' ? 'Vandaag' : state.language === 'nl' && slot.dateLabel === 'Tomorrow' ? 'Morgen' : slot.dateLabel} · ${slot.start}–${slot.end}`}
+            when={`${slot.start}–${slot.end}`}
             spots={`${slot.spots} ${state.language === 'nl' ? 'plekken vrij' : 'spots left'}`}
             onInfo={() => navigation.navigate('PaySheet', { card })}
           />
         <View style={styles.detailBody}>
-          <SectionLabel>{state.language === 'nl' ? 'Kies je shift' : 'Choose your shift'}</SectionLabel>
-          <View style={styles.wrapChips}>
+          <Tx style={styles.listingHeading}>{state.language === 'nl' ? 'Kies je shift' : 'Choose your shift'}</Tx>
+          <View style={styles.listingDays}>
             {dates.map((date) => {
               const on = slot.dateLabel === date;
               return (
-                <Pressable key={date} onPress={() => setSlotId(slots.find((item) => item.dateLabel === date)?.id || null)} style={[styles.dateChip, on && styles.dateChipOn]}>
+                <Pressable key={date} onPress={() => setSlotId(slots.find((item) => item.dateLabel === date)?.id || null)} style={({ pressed }) => [styles.dateChip, on && styles.dateChipOn, pressed && { opacity: 0.86 }]}>
                   <Tx style={[styles.dateChipText, on && styles.dateChipTextOn]}>{state.language === 'nl' ? ({ Today: 'Vandaag', Tomorrow: 'Morgen', Wed: 'Wo', Thu: 'Do', Fri: 'Vr' } as Record<string, string>)[date] || date : date}</Tx>
                 </Pressable>
               );
@@ -680,13 +680,13 @@ export const HomeShiftScreen: React.FC = () => {
               </Pressable>
             );
           })}
-          <SectionLabel>{state.language === 'nl' ? 'Wat je doet' : "What you'll do"}</SectionLabel>
-          <View style={styles.card}>
+          <Tx style={styles.listingHeading}>{state.language === 'nl' ? 'Wat je doet' : "What you'll do"}</Tx>
+          <View style={styles.listingCard}>
             {tasksFor(card.title, state.language === 'nl').map((task) => (
               <Tx key={task} style={styles.bullet}>• {task}</Tx>
             ))}
           </View>
-          <SectionLabel>{state.language === 'nl' ? 'Voorwaarden' : 'Requirements'}</SectionLabel>
+          <Tx style={styles.listingHeading}>{state.language === 'nl' ? 'Voorwaarden' : 'Requirements'}</Tx>
           <RequirementChips
             items={(card.requirements ?? ['18+ Years']).map((item) => {
               if (state.language !== 'nl') return item;
@@ -700,14 +700,14 @@ export const HomeShiftScreen: React.FC = () => {
               if (guide) navigation.navigate('CertificateGuide', { cert: guide.cert });
             }}
           />
-          <SectionLabel>{state.language === 'nl' ? 'Deze shift' : 'This shift'}</SectionLabel>
-          <View style={styles.card}>
+          <Tx style={styles.listingHeading}>{state.language === 'nl' ? 'Deze shift' : 'This shift'}</Tx>
+          <View style={styles.listingCard}>
             <InfoRow icon="time-outline" label={state.language === 'nl' ? 'Shiftijd' : 'Shift time'} value={`${slot.start} – ${slot.end}`} />
             <InfoRow icon="cafe-outline" label={state.language === 'nl' ? 'Pauze' : 'Break'} value={`${card.breakMin} min`} />
             <InfoRow icon="navigate-outline" label={state.language === 'nl' ? 'Aankomst' : 'Arrive'} value={`${formatHM(arriveAt)} · ${mode === 'transit' ? '9292' : mode === 'walk' ? (state.language === 'nl' ? 'lopen' : 'walk') : mode === 'bike' ? (state.language === 'nl' ? 'fiets' : 'bike') : (state.language === 'nl' ? 'auto' : 'car')}`} />
           </View>
           <MapThumb address={address} />
-          <SectionLabel>{state.language === 'nl' ? 'Hoe je er komt' : 'How to get there'}</SectionLabel>
+          <Tx style={styles.listingHeading}>{state.language === 'nl' ? 'Hoe je er komt' : 'How to get there'}</Tx>
           <TravelPills card={card} selected={mode} onSelect={setTrip} address={address} />
           <Tx style={styles.routeSummary}>
             {mode === 'transit' ? '9292' : mode === 'walk' ? (state.language === 'nl' ? 'Lopen' : 'Walk') : mode === 'bike' ? (state.language === 'nl' ? 'Fiets' : 'Bike') : (state.language === 'nl' ? 'Auto' : 'Car')}
@@ -715,18 +715,18 @@ export const HomeShiftScreen: React.FC = () => {
           </Tx>
           <Pressable
             onPress={() => openGoogleMaps(address, mode === 'transit' ? 'car' : mode).catch(() => {})}
-            style={({ pressed }) => [styles.mapsBtn, pressed && { opacity: 0.86, transform: [{ scale: 0.98 }] }]}
+            style={({ pressed }) => [styles.mapsBtn, pressed && { opacity: 0.86, transform: [{ scale: 0.985 }] }]}
             accessibilityRole="button"
           >
-            <Ionicons name="map-outline" size={18} color="#fff" />
+            <Ionicons name="map-outline" size={18} color="#5B21B6" />
             <Tx style={styles.mapsBtnText}>{state.language === 'nl' ? 'Open in Google Maps' : 'Open in Google Maps'}</Tx>
           </Pressable>
-          <Pressable onPress={() => navigation.navigate('CompanyPublic', { companyName: card.company })} style={styles.linkRow}>
+          <Pressable onPress={() => navigation.navigate('CompanyPublic', { companyName: card.company })} style={({ pressed }) => [styles.linkRow, styles.listingLink, pressed && { opacity: 0.86 }]}>
             <BrandLogo name={card.company} size={28} />
             <Tx style={styles.linkText}>{state.language === 'nl' ? `Meer van ${card.company}` : `More from ${card.company}`}</Tx>
             <Ionicons name="chevron-forward" size={16} color="#8A8799" />
           </Pressable>
-          <Pressable onPress={() => navigation.navigate('ContractExplainer')} style={styles.linkRow}>
+          <Pressable onPress={() => navigation.navigate('ContractExplainer')} style={({ pressed }) => [styles.linkRow, styles.listingLink, pressed && { opacity: 0.86 }]}>
             <Ionicons name="document-text-outline" size={18} color="#7C3AED" />
             <Tx style={styles.linkText}>{state.language === 'nl' ? `Contract en betaling · in dienst bij ${card.eor}` : `Contract and pay · employed by ${card.eor}`}</Tx>
             <Ionicons name="chevron-forward" size={16} color="#8A8799" />
@@ -1113,12 +1113,43 @@ export const ActiveShiftScreen: React.FC = () => {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#fff' },
   detailSheet: {
-    marginTop: -18,
-    backgroundColor: '#F7F5FB',
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
-    paddingTop: 16,
-    paddingBottom: 12,
+    marginTop: -28,
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 36,
+    borderTopRightRadius: 36,
+    paddingTop: 8,
+    paddingBottom: 8,
+    shadowColor: '#15131F',
+    shadowOpacity: 0.06,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: -6 },
+  },
+  listingHeading: {
+    marginTop: 22,
+    marginBottom: 10,
+    fontFamily: 'Poppins_600SemiBold',
+    fontSize: 15,
+    letterSpacing: 0.2,
+    color: '#1C1726',
+  },
+  listingCard: {
+    backgroundColor: '#fff',
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderWidth: 1,
+    borderColor: '#EFEAF6',
+    shadowColor: '#15131F',
+    shadowOpacity: 0.04,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 4 },
+  },
+  listingLink: {
+    borderColor: '#EFEAF6',
+    shadowColor: '#15131F',
+    shadowOpacity: 0.04,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
   },
   detailBody: {
     paddingHorizontal: 16,
@@ -1132,16 +1163,22 @@ const styles = StyleSheet.create({
     color: '#3A3748',
   },
   mapsBtn: {
-    marginTop: 8,
-    minHeight: 48,
-    borderRadius: 16,
-    backgroundColor: '#15131F',
+    marginTop: 12,
+    minHeight: 52,
+    borderRadius: 18,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#E4D9F6',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
+    shadowColor: '#15131F',
+    shadowOpacity: 0.04,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
   },
-  mapsBtnText: { color: '#fff', fontFamily: 'Poppins_600SemiBold', fontSize: 14 },
+  mapsBtnText: { color: '#5B21B6', fontFamily: 'Poppins_600SemiBold', fontSize: 15, letterSpacing: 0.1 },
   footer: {
     paddingHorizontal: 16,
     paddingTop: 8,
@@ -1175,12 +1212,35 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   wrapChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-  dateChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: '#D9D0EE', backgroundColor: '#fff' },
-  dateChipOn: { backgroundColor: '#7C3AED', borderColor: '#7C3AED' },
-  dateChipText: { fontFamily: 'Poppins_600SemiBold', color: '#5B21B6' },
+  listingDays: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  dateChip: {
+    minHeight: 40,
+    flexGrow: 1,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#E7DFF4',
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dateChipOn: { backgroundColor: '#5B21B6', borderColor: '#5B21B6' },
+  dateChipText: { fontFamily: 'Poppins_600SemiBold', fontSize: 13, color: '#5B21B6' },
   dateChipTextOn: { color: '#fff' },
-  slotRow: { marginTop: 8, backgroundColor: '#fff', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: '#EFEBF8', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  slotOn: { borderColor: '#7C3AED' },
+  slotRow: {
+    marginTop: 8,
+    minHeight: 56,
+    backgroundColor: '#fff',
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: '#EFEAF6',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  slotOn: { borderColor: '#5B21B6', backgroundColor: '#F8F5FF' },
   bullet: { fontFamily: 'Poppins_500Medium', fontSize: 14, lineHeight: 22, color: '#3A3748' },
   primary: {
     backgroundColor: '#7C3AED',
