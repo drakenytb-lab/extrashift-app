@@ -664,9 +664,12 @@ export const HomeShiftScreen: React.FC = () => {
           <View style={styles.listingDays}>
             {dates.map((date) => {
               const on = slot.dateLabel === date;
+              const label = state.language === 'nl'
+                ? ({ Today: 'Vandaag', Tomorrow: 'Morgen', Wed: 'Wo', Thu: 'Do', Fri: 'Vr' } as Record<string, string>)[date] || date
+                : date;
               return (
                 <Pressable key={date} onPress={() => setSlotId(slots.find((item) => item.dateLabel === date)?.id || null)} style={({ pressed }) => [styles.dateChip, on && styles.dateChipOn, pressed && { opacity: 0.86 }]}>
-                  <Tx style={[styles.dateChipText, on && styles.dateChipTextOn]}>{state.language === 'nl' ? ({ Today: 'Vandaag', Tomorrow: 'Morgen', Wed: 'Wo', Thu: 'Do', Fri: 'Vr' } as Record<string, string>)[date] || date : date}</Tx>
+                  <Tx style={[styles.dateChipText, on && styles.dateChipTextOn]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72}>{label}</Tx>
                 </Pressable>
               );
             })}
@@ -683,7 +686,10 @@ export const HomeShiftScreen: React.FC = () => {
           <Tx style={styles.listingHeading}>{state.language === 'nl' ? 'Wat je doet' : "What you'll do"}</Tx>
           <View style={styles.listingCard}>
             {tasksFor(card.title, state.language === 'nl').map((task) => (
-              <Tx key={task} style={styles.bullet}>• {task}</Tx>
+              <View key={task} style={styles.taskRow}>
+                <View style={styles.taskMark} />
+                <Tx style={styles.taskText}>{task}</Tx>
+              </View>
             ))}
           </View>
           <Tx style={styles.listingHeading}>{state.language === 'nl' ? 'Voorwaarden' : 'Requirements'}</Tx>
@@ -709,10 +715,12 @@ export const HomeShiftScreen: React.FC = () => {
           <MapThumb address={address} />
           <Tx style={styles.listingHeading}>{state.language === 'nl' ? 'Hoe je er komt' : 'How to get there'}</Tx>
           <TravelPills card={card} selected={mode} onSelect={setTrip} address={address} />
-          <Tx style={styles.routeSummary}>
-            {mode === 'transit' ? '9292' : mode === 'walk' ? (state.language === 'nl' ? 'Lopen' : 'Walk') : mode === 'bike' ? (state.language === 'nl' ? 'Fiets' : 'Bike') : (state.language === 'nl' ? 'Auto' : 'Car')}
-            {` · ${card.distanceKm.toFixed(1).replace('.', ',')} km · ${formatDuration(travelMin)}`}
-          </Tx>
+          <View style={styles.routeSummary}>
+            <Tx style={styles.routeSummaryText}>
+              {mode === 'transit' ? '9292' : mode === 'walk' ? (state.language === 'nl' ? 'Lopen' : 'Walk') : mode === 'bike' ? (state.language === 'nl' ? 'Fiets' : 'Bike') : (state.language === 'nl' ? 'Auto' : 'Car')}
+              {` · ${card.distanceKm.toFixed(1).replace('.', ',')} km · ${formatDuration(travelMin)}`}
+            </Tx>
+          </View>
           <Pressable
             onPress={() => openGoogleMaps(address, mode === 'transit' ? 'car' : mode).catch(() => {})}
             style={({ pressed }) => [styles.mapsBtn, pressed && { opacity: 0.86, transform: [{ scale: 0.985 }] }]}
@@ -1125,12 +1133,13 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: -6 },
   },
   listingHeading: {
-    marginTop: 22,
-    marginBottom: 10,
+    marginTop: 26,
+    marginBottom: 12,
     fontFamily: 'Poppins_600SemiBold',
-    fontSize: 15,
-    letterSpacing: 0.2,
-    color: '#1C1726',
+    fontSize: 13,
+    letterSpacing: 1.1,
+    textTransform: 'uppercase',
+    color: '#6B6578',
   },
   listingCard: {
     backgroundColor: '#fff',
@@ -1157,11 +1166,22 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   routeSummary: {
-    marginTop: 8,
+    marginTop: 10,
+    alignSelf: 'flex-start',
+    backgroundColor: '#F6F3FB',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  routeSummaryText: {
     fontFamily: 'Poppins_500Medium',
     fontSize: 13,
     color: '#3A3748',
+    letterSpacing: 0.1,
   },
+  taskRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 7 },
+  taskMark: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#7C3AED', marginTop: 7 },
+  taskText: { flex: 1, fontFamily: 'Poppins_500Medium', fontSize: 15, lineHeight: 22, color: '#241F2E' },
   mapsBtn: {
     marginTop: 12,
     minHeight: 52,
@@ -1212,12 +1232,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   wrapChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-  listingDays: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  listingDays: { flexDirection: 'row', flexWrap: 'nowrap', gap: 6 },
   dateChip: {
-    minHeight: 40,
-    flexBasis: '30%',
-    flexGrow: 1,
-    paddingHorizontal: 14,
+    flex: 1,
+    minWidth: 0,
+    height: 40,
+    paddingHorizontal: 4,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: '#E7DFF4',
@@ -1226,7 +1246,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dateChipOn: { backgroundColor: '#5B21B6', borderColor: '#5B21B6' },
-  dateChipText: { fontFamily: 'Poppins_600SemiBold', fontSize: 13, color: '#5B21B6' },
+  dateChipText: { fontFamily: 'Poppins_600SemiBold', fontSize: 12, color: '#5B21B6', textAlign: 'center' },
   dateChipTextOn: { color: '#fff' },
   slotRow: {
     marginTop: 8,

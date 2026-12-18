@@ -153,6 +153,7 @@ export function ShiftPayCard({
           <Ionicons name="information-circle-outline" size={20} color="#7C3AED" />
         </Pressable>
       </View>
+      <View style={styles.payRule} />
       <Tx style={styles.payRate}>
         {nl ? `€${rate} / u · €${money.instant} direct na de shift` : `€${rate} / h · €${money.instant} instant after shift`}
       </Tx>
@@ -627,6 +628,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 6 },
   },
   payNet: { color: '#4C1D95', fontFamily: 'Poppins_700Bold', fontSize: 36, letterSpacing: -1, lineHeight: 42 },
+  payRule: { height: 1, backgroundColor: '#F0EBF8', marginTop: 2 },
   payNetLabel: { color: '#8A8499', fontFamily: 'Poppins_500Medium', fontSize: 14, marginLeft: 2, letterSpacing: 0.2 },
   payRate: { color: '#6B6880', fontFamily: 'Poppins_500Medium', fontSize: 13, letterSpacing: 0.1 },
   factRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2 },
