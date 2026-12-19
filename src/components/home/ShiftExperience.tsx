@@ -464,7 +464,7 @@ export function PayWords({ pay }: { pay: LivePay }) {
     <View style={styles.sheetPay}>
       <Tx style={styles.payTitle}>You get €{pay.instant} right after the shift, €{pay.rest} later.</Tx>
       <Tx style={styles.payBody}>
-        The employer pays you. €{pay.net} is the estimated net. 90% lands on your IBAN when you check out. The rest follows with payroll.
+        The employer pays you. €{pay.net} is the estimated net. After you check out and the employer approves your hours, 90% can go out as Instant Payment. The rest follows with payroll.
       </Tx>
     </View>
   );
@@ -536,9 +536,13 @@ export function JumpInSheetScreen() {
   const route = useRoute<RouteProp<RootStackParamList, 'JumpIn'>>();
   const card = route.params.card;
   const pay = useLiveQuote(card);
-  const { ensureShift } = useApp();
+  const { ensureShift, state } = useApp();
   if (!pay) return null;
   const confirm = () => {
+    if (!(state.profile.idVerified && state.profile.bsnLast4 && state.profile.rightToWorkNl)) {
+      navigation.dispatch(StackActions.replace('ProfilePage', { page: 'identity' }));
+      return;
+    }
     const shift = shiftFromCard(card);
     ensureShift(shift);
     navigation.dispatch(StackActions.replace('ContractPreview', { shiftId: shift.id }));

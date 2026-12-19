@@ -13,7 +13,7 @@ function TabIcon({ name, active }: { name: string; active: boolean }) {
       <Svg width={22} height={22} viewBox="0 0 24 24">
         <Path
           d="M13 2 4.5 13.2h6.2L10.2 22 20 9.6h-6.4L13 2z"
-          fill={active ? '#F5C400' : '#6B6880'}
+          fill="#FACC15"
           stroke="none"
           strokeWidth={0}
         />
@@ -96,6 +96,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     paddingHorizontal: 16,
+    backgroundColor: '#FFFFFF',
   },
   shadow: {
     borderRadius: 30,

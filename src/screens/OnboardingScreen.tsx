@@ -467,6 +467,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: 'PlusJakartaSans_600SemiBold',
     color: theme.colors.ink,
+    letterSpacing: 0,
   },
   modeRow: {
     flexDirection: 'row',

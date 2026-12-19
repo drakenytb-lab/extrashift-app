@@ -102,7 +102,7 @@ export const DEFAULT_PROFILE: WorkerProfile = {
   workMode: 'flex',
   preferredSectors: ['logistics', 'transport', 'hospitality'],
   certificates: ['EPT / Forklift Cert', 'S3 Safety Shoes', 'Driver License B'],
-  idVerified: true,
+  idVerified: false,
   rating: 4.9,
   reliabilityScore: 98,
   completedShiftsCount: 14,

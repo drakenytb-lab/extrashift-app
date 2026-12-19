@@ -23,6 +23,7 @@ import { AmberBolt, BuildingMark } from '../components/home/tabMarks';
 import { TravelMark } from '../components/home/ShiftExperience';
 import { LanguageButton } from '../components/LanguageButton';
 import { LanguagePickerModal } from '../components/LanguagePickerModal';
+import { CheckMarkBox } from '../components/CheckMarkBox';
 import MaskedViewBase from '@react-native-masked-view/masked-view';
 
 const MaskedView = MaskedViewBase as React.ComponentType<{
@@ -441,13 +442,22 @@ export const HomeMockScreen: React.FC<{
       const shot = getShot();
       if (!shot) return;
       setTab(shot.tab);
-      if (shot.screen === 'scrolled' || shot.screen === 'mcd') {
-        setTimeout(() => listRef.current?.scrollTo({ y: shot.screen === 'mcd' ? 340 : 520, animated: false }), 500);
+      if (shot.screen === 'scrolled' || shot.screen === 'mcd' || shot.screen === 'home-bottom') {
+        setTimeout(() => listRef.current?.scrollTo({ y: shot.screen === 'home-bottom' ? 980 : shot.screen === 'mcd' ? 340 : 520, animated: false }), 200);
+        setTimeout(() => listRef.current?.scrollTo({ y: shot.screen === 'home-bottom' ? 980 : shot.screen === 'mcd' ? 340 : 520, animated: false }), 900);
+      }
+      if (shot.screen === 'contract') {
+        const card = demoLiveCards(amsterdamClock().minutes, state.language).find((item) => item.id === 'demo-postnl')
+          || demoLiveCards(amsterdamClock().minutes, state.language)[0];
+        if (card) {
+          ensureShift(shiftFromCard(card));
+          navigation.navigate('ContractPreview', { shiftId: card.shiftId || card.id });
+        }
       }
       if (shot.screen === 'empty') setMinRate(999);
       if (shot.screen === 'filters') setFilterOpen(true);
       if (shot.screen === 'messages') navigation.navigate('Messages');
-      if (shot.screen === 'money' || shot.screen === 'payouts') navigation.navigate('MainTabs', { screen: 'Money' });
+      if (shot.screen === 'money' || shot.screen === 'money-sheet' || shot.screen === 'payouts') navigation.navigate('MainTabs', { screen: 'Money' });
       if (shot.screen === 'chat') navigation.navigate('SupportChat', { conversationId: 'shot', language: 'en' });
       if (shot.screen === 'company') navigation.navigate('CompanyPublic', { companyName: 'PostNL' });
       if (shot.screen === 'location') setLocOpen(true);
@@ -470,18 +480,26 @@ export const HomeMockScreen: React.FC<{
   }, [ensureShift, navigation]);
 
   const startJoin = (card: LiveCardInput) => {
+    if (!(state.profile.idVerified && state.profile.bsnLast4 && state.profile.rightToWorkNl)) {
+      navigation.navigate('ProfilePage', { page: 'identity' });
+      return;
+    }
     ensureShift(shiftFromCard(card));
     navigation.navigate('JumpIn', { card });
   };
 
   const onRefresh = () => {
     setRefreshing(true);
+    const started = Date.now();
     refreshRemote()
       .catch(() => {})
       .finally(() => {
-        setClock(Date.now());
-        refreshUnread();
-        setRefreshing(false);
+        const wait = Math.max(0, 650 - (Date.now() - started));
+        setTimeout(() => {
+          setClock(Date.now());
+          refreshUnread();
+          setRefreshing(false);
+        }, wait);
       });
   };
 
@@ -707,11 +725,16 @@ export const HomeMockScreen: React.FC<{
 
       </ScrollView>
 
-      <LinearGradient
+      <View
         pointerEvents="none"
-        colors={['rgba(255,255,255,0)', '#FFFFFF']}
-        locations={[0, 1]}
-        style={[styles.fade, { bottom: insets.bottom + 70, height: 28 }]}
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: insets.bottom + 88,
+          backgroundColor: '#FFFFFF',
+        }}
       />
 
       <ChoiceSheet
@@ -783,12 +806,17 @@ export const HomeMockScreen: React.FC<{
           </Tx>
         </ScrollView>
         <Pressable onPress={() => setContractAgreed((value) => !value)} style={styles.checkRow}>
-          <View style={[styles.checkBox, contractAgreed && styles.checkBoxOn]} />
+          <CheckMarkBox checked={contractAgreed} />
           <Tx style={styles.contractBody}>I have read this contract and I sign it.</Tx>
         </Pressable>
         <Pressable
           onPress={() => {
             if (!contractCard || !contractAgreed) return;
+            if (!(state.profile.idVerified && state.profile.bsnLast4 && state.profile.rightToWorkNl)) {
+              setContractCard(null);
+              navigation.navigate('ProfilePage', { page: 'identity' });
+              return;
+            }
             const shift = shiftFromCard(contractCard);
             ensureShift(shift);
             const applicationId = joinShiftNow(shift);
@@ -1260,9 +1288,9 @@ const styles = StyleSheet.create({
     zIndex: 5,
     paddingHorizontal: 20,
     paddingBottom: 10,
-    backgroundColor: 'transparent',
+    backgroundColor: '#FFFFFF',
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(255,255,255,0.6)',
+    borderBottomColor: '#F1ECFA',
     shadowColor: '#15131F',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.08,

@@ -238,7 +238,7 @@ export const ProfileScreen: React.FC = () => {
                 {state.profile.email}
               </Text>
               <View style={styles.badgeActionsRow}>
-                {state.profile.idVerified ? (
+                {state.profile.idVerified && state.profile.bsnLast4 && state.profile.rightToWorkNl ? (
                   <View style={styles.verifiedPill}>
                     <Ionicons name="checkmark-circle" size={13} color={theme.colors.primary} />
                     <Text style={styles.verifiedText}>{t.profile.verifiedBadge}</Text>
@@ -298,7 +298,9 @@ export const ProfileScreen: React.FC = () => {
             <SettingRow
               icon="shield-checkmark-outline"
               label={state.language === 'nl' ? 'Verificatie' : 'Verification'}
-              value={state.profile.idVerified ? (state.language === 'nl' ? 'Geverifieerd' : 'Verified') : (state.language === 'nl' ? 'Optioneel' : 'Optional')}
+              value={state.profile.idVerified && state.profile.bsnLast4 && state.profile.rightToWorkNl
+                ? (state.language === 'nl' ? 'Geverifieerd' : 'Verified')
+                : (state.language === 'nl' ? 'Vereist om te werken' : 'Required to work')}
               onPress={() => navigation.navigate('ProfilePage', { page: 'identity' })}
             />
             <SettingRow

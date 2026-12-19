@@ -59,6 +59,8 @@ import { useApp } from '../../state/AppContext';
 import type { Shift } from '../../types';
 import { pickLibraryImage } from '../../utils/pickImage';
 import { last4 } from '../../utils/profileReady';
+import { CheckMarkBox } from '../../components/CheckMarkBox';
+import { PhoneField } from '../../components/PhoneField';
 import { translateShiftTitle } from '../../i18n/shiftCopy';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -671,8 +673,8 @@ export const HomeShiftScreen: React.FC = () => {
             const on = item.id === slot.id;
             return (
               <Pressable key={item.id} onPress={() => setSlotId(item.id)} style={({ pressed }) => [styles.slotRow, on && styles.slotOn, pressed && { opacity: 0.86 }]}>
-                <Tx style={styles.cardTitle}>{item.start} – {item.end}</Tx>
-                <Tx style={[styles.meta, { color: spotsAppearance(item.spots).color }]}>{item.spots} {state.language === 'nl' ? 'plekken vrij' : 'spots left'}</Tx>
+                <Tx style={styles.slotTime}>{item.start} – {item.end}</Tx>
+                <Tx style={[styles.slotSpots, { color: spotsAppearance(item.spots).color }]}>{item.spots} {state.language === 'nl' ? 'plekken vrij' : 'spots left'}</Tx>
               </Pressable>
             );
           })}
@@ -736,7 +738,17 @@ export const HomeShiftScreen: React.FC = () => {
         </View>
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-        <Primary label={state.language === 'nl' ? 'Doe mee' : 'Jump in'} bolt onPress={() => navigation.navigate('JumpIn', { card: chosen })} />
+        <Primary
+          label={state.language === 'nl' ? 'Doe mee' : 'Jump in'}
+          bolt
+          onPress={() => {
+            if (!(state.profile.idVerified && state.profile.bsnLast4 && state.profile.rightToWorkNl)) {
+              navigation.navigate('ProfilePage', { page: 'identity' });
+              return;
+            }
+            navigation.navigate('JumpIn', { card: chosen });
+          }}
+        />
       </View>
     </View>
   );
@@ -749,7 +761,7 @@ export const ContractPreviewScreen: React.FC = () => {
   const shift = useShift(route.params.shiftId);
   const card = useMemo(() => (shift ? cardFromShift(shift, state.language) : null), [shift, state.language]);
   const live = useLiveQuote(card);
-  const [agreed, setAgreed] = useState(false);
+  const [agreed, setAgreed] = useState(getShot()?.screen === 'contract');
   if (!shift) {
     return (
       <Shell title="Contract">
@@ -781,7 +793,7 @@ export const ContractPreviewScreen: React.FC = () => {
       </View>
       {live ? <PayWords pay={live} /> : null}
       <Pressable onPress={() => setAgreed((value) => !value)} style={styles.checkRow}>
-        <View style={[styles.box, agreed && styles.boxOn]} />
+        <CheckMarkBox checked={agreed} />
         <Tx style={styles.checkLabel}>I have read this contract and I sign it.</Tx>
       </Pressable>
     </Shell>
@@ -811,6 +823,7 @@ export const JoinOnboardingScreen: React.FC = () => {
       idVerified: true,
       idPhotoUri: photo,
       bsnLast4: bsn.replace(/\D/g, '').length >= 4 ? last4(bsn) : state.profile.bsnLast4,
+      rightToWorkNl: true,
       frameworkSigned: true,
     });
     if (!shift) {
@@ -825,7 +838,10 @@ export const JoinOnboardingScreen: React.FC = () => {
       <View style={styles.card}>
         <Tx style={styles.body}>These details stay on this phone. Only the last 4 digits of your BSN are kept.</Tx>
         <Field label="Full name" value={name} onChangeText={setName} />
-        <Field label="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+        <View style={{ marginTop: 10 }}>
+          <Tx style={styles.meta}>Phone</Tx>
+          <PhoneField value={phone} onChange={setPhone} language={state.language} />
+        </View>
         <Field label="IBAN" value={iban} onChangeText={setIban} autoCapitalize="characters" />
         <View style={styles.bsnCard}>
           <Tx style={styles.cardTitle}>BSN</Tx>
@@ -844,7 +860,7 @@ export const JoinOnboardingScreen: React.FC = () => {
         <Tx style={styles.linkText}>{photo ? 'ID photo added' : 'Upload ID photo'}</Tx>
       </Pressable>
       <Pressable onPress={() => setSigned((value) => !value)} style={styles.checkRow}>
-        <View style={[styles.box, signed && styles.boxOn]} />
+        <CheckMarkBox checked={signed} />
         <Tx style={styles.checkLabel}>I sign the framework employment contract.</Tx>
       </Pressable>
     </Shell>
@@ -869,16 +885,20 @@ export const YoureInScreen: React.FC = () => {
   const card = useMemo(() => (shift ? cardFromShift(shift, state.language) : null), [shift, state.language]);
   const live = useLiveQuote(card);
   return (
-    <Shell title="You're in" footer={<Primary label="Check in" onPress={() => navigation.navigate('CheckIn', route.params)} />}>
+    <Shell title={state.language === 'nl' ? 'Geboekt' : 'Booked'} footer={<Primary label={state.language === 'nl' ? 'Check in als je er bent' : 'Check in when you arrive'} onPress={() => navigation.navigate('CheckIn', route.params)} />}>
       <View style={styles.successMark}>
         <Ionicons name="checkmark" size={28} color="#fff" />
       </View>
-      <Tx style={styles.successTitle}>{shift?.title.en ?? 'Shift confirmed'}</Tx>
-      <Tx style={styles.body}>No call needed. Go to the address, check in, then a short safety briefing. The timer starts after that.</Tx>
+      <Tx style={styles.successTitle}>{shift?.title.en ?? 'Shift booked'}</Tx>
+      <Tx style={styles.body}>
+        {state.language === 'nl'
+          ? 'Je shift staat op Geboekt / Aankomend. Er is nog geen geld bijgeschreven. Check in als je op locatie bent.'
+          : 'This shift is Booked / Upcoming. No money is credited yet. Check in when you arrive at the location.'}
+      </Tx>
       {live ? (
         <View style={styles.card}>
           <Tx style={styles.cardTitle}>Arrive at {formatHM(live.arriveMin)}</Tx>
-          <Tx style={styles.payLine}>€{live.net} net · €{live.instant} right after the shift</Tx>
+          <Tx style={styles.payLine}>€{live.net} net · €{live.instant} after employer approval</Tx>
         </View>
       ) : null}
       {shift?.address ? <MapThumb address={shift.address} /> : null}
@@ -986,7 +1006,7 @@ export const SafetyBriefingScreen: React.FC = () => {
       <Tx style={[styles.heroSub, { textAlign: 'center', marginBottom: 8 }]}>{slide.body}</Tx>
       {last ? (
         <Pressable onPress={() => setOk((value) => !value)} style={styles.checkCard}>
-          <View style={[styles.box, ok && styles.boxOn]} />
+          <CheckMarkBox checked={ok} />
           <Tx style={styles.checkLabel}>I understand the briefing.</Tx>
         </Pressable>
       ) : null}
@@ -997,7 +1017,7 @@ export const SafetyBriefingScreen: React.FC = () => {
 export const ActiveShiftScreen: React.FC = () => {
   const navigation = useNavigation<Nav>();
   const route = useRoute<RouteProp<RootStackParamList, 'ActiveShift'>>();
-  const { state, checkOutShift, demoApproveHours } = useApp();
+  const { state, checkOutShift } = useApp();
   const shift = useShift(route.params.shiftId);
   const card = useMemo(() => (shift ? cardFromShift(shift, state.language) : null), [shift, state.language]);
   const quote = useLiveQuote(card);
@@ -1031,12 +1051,11 @@ export const ActiveShiftScreen: React.FC = () => {
   const workedMin = Math.round((pay?.hours ?? 0) * 60);
   const finish = () => {
     checkOutShift(route.params.applicationId, workedMin, breakMin, rating);
-    demoApproveHours(route.params.applicationId);
     pushNotice({
       id: `pay-${route.params.applicationId}`,
       kind: 'pay',
-      title: 'Payment received',
-      body: '90% is on the way to your IBAN. The rest is pending with payroll.',
+      title: 'Hours submitted',
+      body: 'The employer must approve your hours before Instant Payment is available.',
       at: new Date().toISOString(),
       read: false,
     }).catch(() => {});
@@ -1047,7 +1066,7 @@ export const ActiveShiftScreen: React.FC = () => {
     <Shell
       title={done ? 'Shift summary' : 'On shift'}
       footer={done ? (
-        <Primary label="Open Money" onPress={() => navigation.navigate('MainTabs', { screen: 'Money' })} />
+        <Primary label={state.language === 'nl' ? 'Naar Geld' : 'Open Money'} onPress={() => navigation.navigate('MainTabs', { screen: 'Money' })} />
       ) : (
         <View>
           {breakMin > 0 ? (
@@ -1063,18 +1082,22 @@ export const ActiveShiftScreen: React.FC = () => {
             <View style={styles.successOrb}>
               <Ionicons name="checkmark" size={52} color="#fff" />
             </View>
-            <Tx style={styles.successTitle}>Checked out</Tx>
+            <Tx style={styles.successTitle}>{state.language === 'nl' ? 'Uitgecheckt' : 'Checked out'}</Tx>
           </View>
           <View style={styles.card}>
-            <Tx style={styles.meta}>Hours worked</Tx>
+            <Tx style={styles.meta}>{state.language === 'nl' ? 'Gewerkte uren' : 'Hours worked'}</Tx>
             <Tx style={styles.sumHours}>{workedLabel(workedMin)}</Tx>
             <Tx style={styles.body}>
               {formatHM(payStart)}–{formatHM(payEnd)}{breakMin > 0 ? ` minus ${breakMin} min break` : ''}
             </Tx>
             <View style={styles.sumRule} />
             <Tx style={styles.sumNet}>€{pay?.net ?? 0} net</Tx>
-            <Tx style={styles.body}>€{pay?.instant ?? 0} sent to your IBAN now</Tx>
-            <Tx style={styles.body}>€{pay?.rest ?? 0} with payroll</Tx>
+            <Tx style={styles.body}>
+              {state.language === 'nl'
+                ? 'Wacht op goedkeuring van de werkgever. Je saldo wordt nog niet bijgeschreven.'
+                : 'Pending employer approval. Your balance is not credited yet.'}
+            </Tx>
+            <Tx style={styles.body}>€{pay?.instant ?? 0} Instant Payment after approval · €{pay?.rest ?? 0} with payroll</Tx>
           </View>
           <View style={styles.card}>
             <Tx style={styles.cardTitle}>Rate the shift</Tx>
@@ -1244,17 +1267,19 @@ const styles = StyleSheet.create({
   dateChipTextOn: { color: '#fff' },
   slotRow: {
     marginTop: 8,
-    minHeight: 44,
+    minHeight: 48,
     backgroundColor: '#fff',
     borderRadius: 22,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderWidth: 1,
     borderColor: '#EFEAF6',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  slotTime: { fontFamily: 'Poppins_700Bold', fontSize: 16, lineHeight: 20, color: '#15131F', includeFontPadding: false },
+  slotSpots: { fontFamily: 'Poppins_500Medium', fontSize: 12, lineHeight: 16, includeFontPadding: false },
   slotOn: { borderColor: '#5B21B6', backgroundColor: '#F8F5FF' },
   bullet: { fontFamily: 'Poppins_500Medium', fontSize: 14, lineHeight: 22, color: '#3A3748' },
   primary: {
@@ -1279,6 +1304,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Poppins_500Medium',
     fontSize: 15,
     color: '#15131F',
+    letterSpacing: 0,
   },
   timerCard: {
     marginTop: 8,

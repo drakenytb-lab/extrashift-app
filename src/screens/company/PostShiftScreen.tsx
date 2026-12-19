@@ -913,6 +913,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: 'PlusJakartaSans_600SemiBold',
     color: theme.colors.ink,
+    letterSpacing: 0,
   },
   textArea: {
     minHeight: 74,

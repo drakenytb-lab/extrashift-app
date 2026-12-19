@@ -192,7 +192,7 @@ function buildInitialState(): AppState {
   return {
     language: 'en',
     languageSelected: true,
-    onboardingComplete: Boolean(shot) && shot?.screen !== 'login',
+    onboardingComplete: Boolean(shot) && shot?.screen !== 'login' && shot?.screen !== 'details' && shot?.screen !== 'country',
     activeRole: 'worker',
     sessionEmail: '',
     localAccounts: [],
@@ -845,9 +845,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     // Companies pay the worker directly. Extra Shift does not deduct a worker fee.
     const feeAmount = 0;
-    const netAmount = grossAmount;
+    const instantAmount = Number((grossAmount * 0.9).toFixed(2));
     const payoutId = `payout-${Date.now()}`;
-
     const createdPayout: PayoutRecord = {
       id: payoutId,
       createdAt: new Date().toISOString(),
@@ -855,9 +854,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       applicationIds: approvedApps.map((a) => a.id),
       grossAmount,
       feeAmount,
-      netAmount,
+      netAmount: instantAmount,
       ibanMasked: maskIban(state.profile.iban),
-      status: 'paid',
+      status: 'processing',
     };
 
     const appIdsSet = new Set(approvedApps.map((a) => a.id));

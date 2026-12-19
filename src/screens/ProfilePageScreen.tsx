@@ -10,6 +10,9 @@ import { AppBackground } from '../components/home/ScreenChrome';
 import type { RootStackParamList } from '../navigation/types';
 import { pickLibraryImage } from '../utils/pickImage';
 import { formatIban, workerDisplayName } from '../i18n/shiftCopy';
+import { PhoneField } from '../components/PhoneField';
+import { CheckMarkBox } from '../components/CheckMarkBox';
+import { last4 } from '../utils/profileReady';
 
 export const ProfilePageScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -23,6 +26,8 @@ export const ProfilePageScreen: React.FC = () => {
   const [skill, setSkill] = useState('');
   const [iban, setIban] = useState('');
   const [focus, setFocus] = useState('');
+  const [bsn, setBsn] = useState('');
+  const [rightToWork, setRightToWork] = useState(Boolean(state.profile.rightToWorkNl));
 
   useEffect(() => {
     if (page === 'language' || page === 'work' || page === 'preview' || page === 'documents') {
@@ -75,7 +80,8 @@ export const ProfilePageScreen: React.FC = () => {
                 : 'Your full name can only be changed through support.'}
             </Text>
             <Field label={nl ? 'Stad' : 'City'} value={city} onChangeText={setCity} placeholder={nl ? 'Bijv. Tilburg' : 'e.g. Tilburg'} focused={focus === 'city'} onFocus={() => setFocus('city')} />
-            <Field label={nl ? 'Telefoon' : 'Phone'} value={phone} onChangeText={setPhone} placeholder="+31 6 12345678" keyboardType="phone-pad" focused={focus === 'phone'} onFocus={() => setFocus('phone')} />
+            <Text style={styles.field}>{nl ? 'Telefoon' : 'Phone'}</Text>
+            <PhoneField value={phone} onChange={setPhone} language={state.language} />
             <Field label="Email" value={email} onChangeText={setEmail} placeholder="name@email.com" keyboardType="email-address" focused={focus === 'email'} onFocus={() => setFocus('email')} />
             <PrimaryButton label={t.profile.saveChanges} onPress={savePersonal} />
           </View>
@@ -84,15 +90,17 @@ export const ProfilePageScreen: React.FC = () => {
           <View style={styles.card}>
             <Text style={styles.lead}>
               {nl
-                ? 'Verificatie is optioneel en kan vooraf. Je kunt een shift doen zonder dit. Na een geüpload document zie je een badge.'
-                : 'Verification is optional and can be done in advance. You can join a shift without it. A badge appears after you upload a document.'}
+                ? 'Verificatie is vereist om te werken. Je kunt shifts bekijken zonder dit. Boeken vraagt een identiteitsdocument, BSN en het recht om in Nederland te werken.'
+                : 'Verification is required to work. You can browse shifts without it. Booking needs an identity document, BSN, and the right to work in the Netherlands.'}
             </Text>
-            {state.profile.idVerified ? (
+            {state.profile.idVerified && state.profile.bsnLast4 && state.profile.rightToWorkNl ? (
               <View style={styles.badge}>
                 <Ionicons name="checkmark-circle" size={16} color="#7C3AED" />
                 <Text style={styles.badgeText}>{t.profile.verifiedBadge}</Text>
               </View>
-            ) : null}
+            ) : (
+              <Text style={styles.hint}>{nl ? 'Niet geverifieerd' : 'Not verified'}</Text>
+            )}
             <Pressable
               onPress={async () => {
                 const uri = await pickLibraryImage(
@@ -102,7 +110,7 @@ export const ProfilePageScreen: React.FC = () => {
                   nl ? 'Sta foto’s toe om je document te uploaden.' : 'Allow photos so you can upload your document.'
                 );
                 if (!uri) return;
-                updateProfile({ idPhotoUri: uri, idVerified: true });
+                updateProfile({ idPhotoUri: uri });
               }}
               style={({ pressed }) => [styles.upload, pressed && { opacity: 0.85 }]}
             >
@@ -113,6 +121,32 @@ export const ProfilePageScreen: React.FC = () => {
                   : (nl ? 'Upload identiteitsdocument' : 'Upload identity document')}
               </Text>
             </Pressable>
+            <Field
+              label="BSN"
+              value={bsn}
+              onChangeText={setBsn}
+              placeholder={state.profile.bsnLast4 ? `••••${state.profile.bsnLast4}` : '123456789'}
+              keyboardType="phone-pad"
+              focused={focus === 'bsn'}
+              onFocus={() => setFocus('bsn')}
+            />
+            <Pressable onPress={() => setRightToWork((value) => !value)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+              <CheckMarkBox checked={rightToWork} />
+              <Text style={styles.lead}>{nl ? 'Ik heb het recht om in Nederland te werken.' : 'I have the right to work in the Netherlands.'}</Text>
+            </Pressable>
+            <PrimaryButton
+              label={nl ? 'Verificatie afronden' : 'Complete verification'}
+              onPress={() => {
+                const digits = bsn.replace(/\D/g, '');
+                const nextLast4 = digits.length >= 4 ? last4(digits) : state.profile.bsnLast4;
+                if (!state.profile.idPhotoUri || !nextLast4 || !rightToWork) return;
+                updateProfile({
+                  idVerified: true,
+                  bsnLast4: nextLast4,
+                  rightToWorkNl: true,
+                });
+              }}
+            />
           </View>
         ) : null}
         {page === 'certificates' ? (
@@ -241,6 +275,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
     fontSize: 16,
     color: '#15131F',
+    letterSpacing: 0,
   },
   inputOn: { borderColor: '#7C3AED', backgroundColor: '#fff' },
   ibanInput: { letterSpacing: 0, fontFamily: 'PlusJakartaSans_600SemiBold' },

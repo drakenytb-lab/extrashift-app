@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Modal,
@@ -8,7 +8,6 @@ import {
   Text,
   View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -52,6 +51,10 @@ export const EarningsScreen: React.FC = () => {
   const [openId, setOpenId] = useState<string | null>(null);
   const scrollRef = useRef<{ scrollTo: (options: { y: number; animated?: boolean }) => void } | null>(null);
 
+  useEffect(() => {
+    if (getShot()?.screen === 'money-sheet') setDirectPayOpen(true);
+  }, []);
+
   const shiftById = useMemo(
     () => new Map(state.shifts.map((s) => [s.id, s])),
     [state.shifts]
@@ -68,9 +71,10 @@ export const EarningsScreen: React.FC = () => {
         0
       );
 
-    const available = sumApp(approvedApps);
+    const approvedTotal = sumApp(approvedApps);
+    const available = Number((approvedTotal * 0.9).toFixed(2));
     const pending = sumApp(submittedApps);
-    const thisMonth = available + sumApp(paidApps);
+    const thisMonth = approvedTotal + sumApp(paidApps);
     const totalMinutes = [...approvedApps, ...paidApps, ...submittedApps].reduce(
       (acc, a) => acc + (a.workedMinutes ?? 0),
       0
@@ -128,12 +132,7 @@ export const EarningsScreen: React.FC = () => {
         contentContainerStyle={styles.scrollContent}
       >
         {/* Inset 24px ExtraShift Brand Gradient Wallet Card */}
-        <LinearGradient
-          colors={['#FFFFFF', '#F4F0FE']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.walletCard}
-        >
+        <View style={styles.walletCard}>
           <View style={styles.walletTop}>
             <Text style={styles.walletLabel}>{t.earnings.availableDirectPay}</Text>
             <View style={styles.instantPill}>
@@ -143,9 +142,11 @@ export const EarningsScreen: React.FC = () => {
           </View>
 
           <Text style={styles.walletAmount}>{formatEuro(metrics.available)}</Text>
-          <Pressable onPress={() => setShowStats((value) => !value)} style={{ marginTop: 14, marginBottom: 16 }}>
-            <Text style={styles.statLabel}>{showStats ? 'Hide details' : 'Details'}</Text>
-          </Pressable>
+          {directPayOpen ? null : (
+            <Pressable onPress={() => setShowStats((value) => !value)} style={{ marginTop: 14, marginBottom: 16 }}>
+              <Text style={styles.statLabel}>{showStats ? (state.language === 'nl' ? 'Verberg details' : 'Hide details') : (state.language === 'nl' ? 'Details' : 'Details')}</Text>
+            </Pressable>
+          )}
           {showStats ? <View style={styles.statsRow}>
             <View style={styles.statBox}>
               <Text style={styles.statLabel}>{t.earnings.pendingApproval}</Text>
@@ -180,7 +181,7 @@ export const EarningsScreen: React.FC = () => {
           {metrics.available <= 0 && (
             <Text style={styles.noBalanceHint}>{t.earnings.noBalanceHint}</Text>
           )}
-        </LinearGradient>
+        </View>
 
         <View
           style={{ gap: 16 }}
@@ -208,9 +209,13 @@ export const EarningsScreen: React.FC = () => {
               <View key={payout.id} style={styles.payoutCard}>
                 <InstantPayIcon />
                 <View style={styles.payoutInfo}>
-                  <Text style={styles.payoutTitle}>{t.earnings.directPayTag}</Text>
+                  <Text style={styles.payoutTitle}>
+                    {payout.status === 'processing'
+                      ? (state.language === 'nl' ? 'Aangevraagd / in behandeling' : 'Requested / Processing')
+                      : t.earnings.directPayTag}
+                  </Text>
                   <Text style={styles.payoutMeta}>
-                    {formatShortDate(payout.createdAt.slice(0, 10), state.language)} • {t.earnings.destinationIban}
+                    {formatShortDate(payout.createdAt.slice(0, 10), state.language)} • {payout.ibanMasked || state.profile.iban}
                   </Text>
                 </View>
                 <Text style={styles.payoutNet}>{formatEuro(payout.netAmount)}</Text>
@@ -346,7 +351,7 @@ export const EarningsScreen: React.FC = () => {
         onSelect={(code) => setLanguage(code, true)}
         onClose={() => setLangOpen(false)}
       />
-      <Modal visible={directPayOpen} transparent animationType="slide" onRequestClose={() => setDirectPayOpen(false)}>
+      <Modal visible={directPayOpen} transparent animationType="fade" presentationStyle="overFullScreen" onRequestClose={() => setDirectPayOpen(false)}>
         <View style={styles.sheetLayer}>
           <Pressable style={styles.sheetDim} onPress={() => setDirectPayOpen(false)} />
           <View style={styles.modalSheet}>
@@ -395,9 +400,13 @@ export const EarningsScreen: React.FC = () => {
             <Animated.View style={[styles.successBadge, { transform: [{ scale: sentScale }] }]}>
               <Ionicons name="checkmark" size={36} color="#fff" />
             </Animated.View>
-            <Text style={styles.successTitle}>{t.earnings.payoutSuccessTitle}</Text>
+            <Text style={styles.successTitle}>{state.language === 'nl' ? 'Uitbetaling aangevraagd' : 'Payout requested'}</Text>
             <Text style={styles.successAmount}>{formatEuro(sentAmount)}</Text>
-            <Text style={styles.successBody}>{t.earnings.payoutSuccessBody}</Text>
+            <Text style={styles.successBody}>
+              {state.language === 'nl'
+                ? 'Je aanvraag staat op Aangevraagd / in behandeling. Het bedrag is van je beschikbare saldo gehaald.'
+                : 'Your request is Requested / Processing. The amount has been taken from your available balance.'}
+            </Text>
             <Text style={styles.successBank}>{state.profile.iban || (state.language === 'nl' ? 'Naar je IBAN' : 'To your IBAN')}</Text>
             <PrimaryButton label={t.common.done || 'Done'} onPress={() => setSentAmount(null)} />
           </View>
@@ -435,6 +444,7 @@ const styles = StyleSheet.create({
     padding: 20,
     borderWidth: 1,
     borderColor: '#E7D9FF',
+    backgroundColor: '#FFFFFF',
     ...theme.shadow.floating,
   },
   walletTop: {
@@ -738,13 +748,13 @@ const styles = StyleSheet.create({
     color: theme.colors.warning,
   },
   sheetLayer: {
-    ...StyleSheet.absoluteFill,
+    flex: 1,
     justifyContent: 'flex-end',
-    zIndex: 20,
+    backgroundColor: 'rgba(0,0,0,0.45)',
   },
   sheetDim: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(21, 19, 31, 0.28)',
+    backgroundColor: 'rgba(0,0,0,0.45)',
   },
   successLayer: {
     ...StyleSheet.absoluteFill,

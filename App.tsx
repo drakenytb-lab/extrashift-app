@@ -29,7 +29,7 @@ function applyDefaultFont(Component: unknown) {
   if (typeof original !== 'function' || (C as { __jakarta?: boolean }).__jakarta) return;
   (C as { __jakarta?: boolean }).__jakarta = true;
   C.render = function patched(this: unknown, props: { style?: unknown }, ref: unknown) {
-    return original.call(this, { ...props, style: [{ fontFamily: 'PlusJakartaSans_500Medium' }, props.style] }, ref);
+    return original.call(this, { ...props, style: [{ fontFamily: 'PlusJakartaSans_500Medium', letterSpacing: 0 }, props.style] }, ref);
   };
 }
 applyDefaultFont(Text);

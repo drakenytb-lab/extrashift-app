@@ -10,8 +10,13 @@ export function workerCanApply(profile: WorkerProfile): boolean {
     profile.fullName.trim().length >= 2 &&
     digits(profile.phone).length >= 8 &&
     profile.iban.replace(/\s/g, '').length >= 8 &&
-    profile.idVerified
+    workerIsVerified(profile)
   );
+}
+
+/** Identity verification required before booking a real shift. */
+export function workerIsVerified(profile: WorkerProfile): boolean {
+  return Boolean(profile.idVerified && profile.bsnLast4 && profile.rightToWorkNl);
 }
 
 export function last4(value: string): string {

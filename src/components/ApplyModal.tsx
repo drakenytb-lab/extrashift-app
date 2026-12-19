@@ -153,6 +153,7 @@ export const ApplyModal: React.FC<ApplyModalProps> = ({
               city: city.trim(),
               iban: iban.replace(/\s/g, '').toUpperCase(),
               idVerified: true,
+              rightToWorkNl: true,
               idDocumentLast4: last4(idNumber),
               bsnLast4: last4(bsn.replace(/\D/g, '')),
               certificates: savedSkills,

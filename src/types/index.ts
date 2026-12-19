@@ -246,6 +246,8 @@ export interface WorkerProfile {
   idDocumentLast4?: string;
   /** Last 4 digits only. The full BSN is never stored. */
   bsnLast4?: string;
+  /** Confirmed right to work in the Netherlands. */
+  rightToWorkNl?: boolean;
   idPhotoUri?: string;
   frameworkSigned?: boolean;
   travelMode?: 'walk' | 'bike' | 'car';

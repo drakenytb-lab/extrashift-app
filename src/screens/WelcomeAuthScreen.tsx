@@ -38,6 +38,8 @@ import { theme } from '../theme/tokens';
 import type { UserRole, WorkerProfile } from '../types';
 import { hapticError, hapticSelection, hapticSuccess } from '../utils/haptics';
 import { workerCanApply } from '../utils/profileReady';
+import { PhoneField } from '../components/PhoneField';
+import { getShot } from '../shot/iosShot';
 
 type AuthView = 'landing' | 'email' | 'method' | 'details' | 'code';
 type AuthMode = 'login' | 'signup';
@@ -101,7 +103,9 @@ export const WelcomeAuthScreen: React.FC = () => {
   } = useApp();
 
   const employerEntry = readWebEntry().portal === 'employer';
-  const [view, setView] = useState<AuthView>(employerEntry ? 'email' : 'landing');
+  const [view, setView] = useState<AuthView>(
+    getShot()?.screen === 'details' || getShot()?.screen === 'country' ? 'details' : employerEntry ? 'email' : 'landing'
+  );
   const [devAccounts, setDevAccounts] = useState(false);
   const [authRole, setAuthRole] = useState<UserRole>(employerEntry ? 'company' : 'worker');
   const [authMode, setAuthMode] = useState<AuthMode>(employerEntry ? 'signup' : 'signup');
@@ -113,7 +117,7 @@ export const WelcomeAuthScreen: React.FC = () => {
   const [kvkNumber, setKvkNumber] = useState('');
   const [fullName, setFullName] = useState('');
   const [code, setCode] = useState('');
-  const [signupPhone, setSignupPhone] = useState('');
+  const [signupPhone, setSignupPhone] = useState('+31');
   const [signupIban, setSignupIban] = useState('');
   const [codeSent, setCodeSent] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -278,6 +282,9 @@ export const WelcomeAuthScreen: React.FC = () => {
           email: demo.email,
           iban: demo.iban,
           idVerified: true,
+          bsnLast4: '1234',
+          rightToWorkNl: true,
+          idPhotoUri: 'demo',
           certificates: demo.certificates,
           kvkNumber: '',
           btwNumber: '',
@@ -555,16 +562,16 @@ export const WelcomeAuthScreen: React.FC = () => {
           <View style={[styles.landingTopBar, { justifyContent: 'flex-end' }]}>
             <LanguageButton language={state.language} onPress={() => setLangModalOpen(true)} />
           </View>
-          <ScrollView contentContainerStyle={{ gap: 16, paddingTop: 28 }} keyboardShouldPersistTaps="handled">
+          <ScrollView contentContainerStyle={{ gap: 16, paddingTop: 28, width: '100%' }} keyboardShouldPersistTaps="handled">
             <Text style={styles.authTitle}>{nlUi ? 'Je gegevens' : 'Your details'}</Text>
-            <TextInput value={fullName} onChangeText={setFullName} placeholder={nlUi ? 'Volledige naam' : 'Full name'} placeholderTextColor={theme.colors.inkMuted} style={styles.input} />
-            <TextInput value={signupPhone} onChangeText={setSignupPhone} placeholder={nlUi ? 'Telefoon' : 'Phone'} placeholderTextColor={theme.colors.inkMuted} keyboardType="phone-pad" style={styles.input} />
-            <TextInput value={signupIban} onChangeText={setSignupIban} placeholder="IBAN" placeholderTextColor={theme.colors.inkMuted} autoCapitalize="characters" style={styles.input} />
+            <TextInput value={fullName} onChangeText={setFullName} placeholder={nlUi ? 'Volledige naam' : 'Full name'} placeholderTextColor={theme.colors.inkMuted} style={[styles.input, { letterSpacing: 0 }]} />
+            <PhoneField value={signupPhone} onChange={setSignupPhone} language={state.language} />
+            <TextInput value={signupIban} onChangeText={setSignupIban} placeholder="IBAN" placeholderTextColor={theme.colors.inkMuted} autoCapitalize="characters" style={[styles.input, { letterSpacing: 0 }]} />
             {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
           </ScrollView>
           <View style={styles.bottomActions}>
             {nextButton(nlUi ? 'Volgende' : 'Next', () => {
-              if (fullName.trim().length < 2 || signupPhone.trim().length < 8 || signupIban.replace(/\s/g, '').length < 8) {
+              if (fullName.trim().length < 2 || signupPhone.replace(/\D/g, '').length < 8 || signupIban.replace(/\s/g, '').length < 8) {
                 hapticError();
                 setErrorMsg(nlUi ? 'Vul naam, telefoon en IBAN in.' : 'Enter your name, phone and IBAN.');
                 return;
@@ -1193,6 +1200,7 @@ const styles = StyleSheet.create({
     fontFamily: 'PlusJakartaSans_600SemiBold',
     color: theme.colors.ink,
     marginBottom: 2,
+    letterSpacing: 0,
   },
   loginMark: { width: 108, height: 108 },
   loginHeader: {

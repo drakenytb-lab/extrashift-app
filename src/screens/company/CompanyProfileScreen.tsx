@@ -420,6 +420,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontFamily: 'PlusJakartaSans_600SemiBold',
     color: theme.colors.ink,
+    letterSpacing: 0,
   },
   cardTitle: {
     fontSize: 15,
