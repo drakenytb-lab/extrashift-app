@@ -587,16 +587,17 @@ function tasksFor(title: string, nl = false): string[] {
     : ['Follow the team lead on site', 'Do the tasks they assign', 'Take the break the company sets', 'Check out in the app when you finish'];
 }
 
-function jobSlots(card: { id: string; teamStart: string; end: string }) {
-  return [
-    { id: `${card.id}-0`, dateLabel: 'Today', start: card.teamStart, end: card.end, spots: 2 },
-    { id: `${card.id}-today-2`, dateLabel: 'Today', start: '16:00', end: '22:30', spots: 4 },
-    { id: `${card.id}-1`, dateLabel: 'Tomorrow', start: '07:30', end: '16:00', spots: 4 },
-    { id: `${card.id}-2`, dateLabel: 'Tomorrow', start: '14:00', end: '22:00', spots: 2 },
-    { id: `${card.id}-3`, dateLabel: 'Wed', start: '08:00', end: '16:30', spots: 3 },
-    { id: `${card.id}-4`, dateLabel: 'Thu', start: '16:00', end: '00:15', spots: 24 },
-    { id: `${card.id}-5`, dateLabel: 'Fri', start: '06:00', end: '14:30', spots: 1 },
-  ];
+function jobSlots(card: { id: string; shiftId?: string; teamStart: string; end: string; spotsLeft?: number }, nowMinutes: number) {
+  const shiftId = card.shiftId || card.id;
+  const start = parseHM(card.teamStart);
+  const end = parseHM(card.end);
+  const overnight = end <= start;
+  const slots = [];
+  if (overnight || end > nowMinutes) {
+    slots.push({ id: `${shiftId}-today`, dateLabel: 'Today', start: card.teamStart, end: card.end, spots: card.spotsLeft ?? 1 });
+  }
+  slots.push({ id: `${shiftId}-tomorrow`, dateLabel: 'Tomorrow', start: card.teamStart, end: card.end, spots: card.spotsLeft ?? 1 });
+  return slots;
 }
 
 export const HomeShiftScreen: React.FC = () => {
@@ -624,14 +625,24 @@ export const HomeShiftScreen: React.FC = () => {
     );
   }
   const address = card.address || shift.address;
-  const slots = jobSlots(card);
+  const slots = jobSlots(card, clock);
   const slot = slots.find((item) => item.id === slotId) || slots[0];
+  if (!slot) {
+    return (
+      <Shell title="Shift">
+        <View style={styles.card}>
+          <Tx style={styles.cardTitle}>This shift is no longer available</Tx>
+          <Tx style={styles.body}>Go back to the live list and pick another one.</Tx>
+        </View>
+      </Shell>
+    );
+  }
   const dates = [...new Set(slots.map((item) => item.dateLabel))];
   const mode = trip ?? live.mode;
   const travelMin = mode === 'walk' ? card.walkMin : mode === 'bike' ? card.bikeMin : mode === 'car' ? card.carMin : Math.max(8, Math.round(card.distanceKm * 3));
   const shiftStart = parseHM(slot.start);
   const arriveAt = plannedArrival(shiftStart, travelMin);
-  const chosen = { ...card, teamStart: slot.start, end: slot.end, id: slot.id, shiftId: slot.id };
+  const chosen = { ...card, teamStart: slot.start, end: slot.end, shiftId: card.shiftId || card.id };
   return (
     <View style={[styles.screen, { minHeight: 0 }]}>
       <AppBackground />
@@ -827,7 +838,6 @@ export const JoinOnboardingScreen: React.FC = () => {
 
   const save = () => {
     if (name.trim().length < 2 || phone.trim().length < 8 || iban.replace(/\s/g, '').length < 8) return;
-    if (bsn.replace(/\D/g, '').length < 8 && !state.profile.bsnLast4) return;
     if (!photo || !signed) return;
     updateProfile({
       fullName: name.trim(),
@@ -836,7 +846,7 @@ export const JoinOnboardingScreen: React.FC = () => {
       frameworkSigned: true,
     });
     void submitVerification({
-      bsnLast4: bsn.replace(/\D/g, '').length >= 4 ? last4(bsn) : (state.profile.bsnLast4 || ''),
+      bsnLast4: state.profile.bsnLast4 || '',
       rightToWorkNl: true,
       idPhotoUri: photo,
     });
@@ -853,11 +863,7 @@ export const JoinOnboardingScreen: React.FC = () => {
           <PhoneField value={phone} onChange={setPhone} language={state.language} />
         </View>
         <Field label="IBAN" value={iban} onChangeText={setIban} autoCapitalize="characters" />
-        <View style={styles.bsnCard}>
-          <Tx style={styles.cardTitle}>BSN</Tx>
-          <Tx style={styles.body}>Your citizen service number is only used to sign the contract. We keep the last 4 digits, never the full number.</Tx>
-          <Field label="9 digits" value={bsn} onChangeText={setBsn} keyboardType="number-pad" placeholder={state.profile.bsnLast4 ? `On file ••••${state.profile.bsnLast4}` : '123456789'} />
-        </View>
+        <Tx style={styles.body}>A BSN is not collected before employment. Identity is checked with Persona.</Tx>
       </View>
       <Pressable
         onPress={async () => {
@@ -1073,9 +1079,12 @@ export const ActiveShiftScreen: React.FC = () => {
   const checkedInMs = application?.checkedInAt ? Date.parse(application.checkedInAt) : startedAt;
   const elapsedMin = Math.max(1, Math.round((now - checkedInMs) / 60000));
   const scheduledMin = Math.round((pay?.hours ?? 0) * 60);
-  const workedMin = elapsedMin < 2 && scheduledMin > 0 ? scheduledMin : Math.min(scheduledMin || elapsedMin, elapsedMin);
+  const [breakStartedAt, setBreakStartedAt] = useState<number | null>(null);
+  const [breakTakenMin, setBreakTakenMin] = useState(0);
+  const liveBreakMin = breakStartedAt ? Math.max(0, Math.round((now - breakStartedAt) / 60000)) : 0;
+  const workedMin = Math.max(1, Math.min(scheduledMin || elapsedMin, elapsedMin - breakTakenMin - liveBreakMin));
   const finish = () => {
-    checkOutShift(route.params.applicationId, workedMin, breakMin, rating);
+    checkOutShift(route.params.applicationId, workedMin, breakTakenMin + liveBreakMin, rating);
     pushNotice({
       id: `pay-${route.params.applicationId}`,
       kind: 'pay',
@@ -1095,7 +1104,19 @@ export const ActiveShiftScreen: React.FC = () => {
       ) : (
         <View>
           {breakMin > 0 ? (
-            <Secondary label={onBreak ? (state.language === 'nl' ? 'Pauze beëindigen' : 'End break') : (state.language === 'nl' ? 'Pauze nemen' : 'Take break')} onPress={() => setOnBreak((value) => !value)} />
+            <Secondary
+              label={onBreak ? (state.language === 'nl' ? 'Pauze beëindigen' : 'End break') : (state.language === 'nl' ? 'Pauze nemen' : 'Take break')}
+              onPress={() => {
+                if (onBreak && breakStartedAt) {
+                  setBreakTakenMin((value) => value + Math.max(0, Math.round((Date.now() - breakStartedAt) / 60000)));
+                  setBreakStartedAt(null);
+                  setOnBreak(false);
+                  return;
+                }
+                setBreakStartedAt(Date.now());
+                setOnBreak(true);
+              }}
+            />
           ) : null}
           <Primary label={state.language === 'nl' ? 'Uitchecken' : 'Check out'} onPress={finish} />
         </View>
@@ -1171,7 +1192,7 @@ export const ActiveShiftScreen: React.FC = () => {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#fff' },
   detailSheet: {
-    marginTop: -28,
+    marginTop: -12,
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 36,
     borderTopRightRadius: 36,

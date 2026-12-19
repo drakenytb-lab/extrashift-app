@@ -112,7 +112,7 @@ function locList(items: string[]): LocalizedList {
 }
 
 export function workerReady(profile: WorkerProfile): boolean {
-  return workerCanApply(profile) && Boolean(profile.bsnLast4) && Boolean(profile.frameworkSigned);
+  return workerCanApply(profile) && Boolean(profile.frameworkSigned);
 }
 
 export function appleMapsUrl(address: string, mode: 'walk' | 'bike' | 'car'): string {
@@ -221,7 +221,7 @@ function seedNotices(): HomeNotice[] {
     { id: 'n-pay', kind: 'pay', title: 'Wage advance sent', body: 'Ninety percent of your estimated net was sent to your IBAN. The other ten percent follows with the payslip.', hoursAgo: 26 },
     { id: 'n-contract', kind: 'contract', title: 'Contract ready before you start', body: 'Every shift includes a contract, safe pay, wage tax and insurance. Extra Shift does not charge you a fee.', hoursAgo: 30, read: true },
     { id: 'n-iban', kind: 'pay', title: 'IBAN stays in your name', body: 'A change of IBAN is a request. Extra Shift approves it, and the account must be in the same name.', hoursAgo: 40 },
-    { id: 'n-verify', kind: 'contract', title: 'Verification is optional', body: 'You can upload your identity document in advance. It is not required before you jump in.', hoursAgo: 50, read: true },
+    { id: 'n-verify', kind: 'contract', title: 'Identity check before you work', body: 'Booking a shift needs Persona identity verification. A BSN is not collected at sign-up.', hoursAgo: 50, read: true },
     { id: 'n-cancel', kind: 'live', title: 'Cancelling a shift', body: 'Open the shift you joined and cancel before it starts. Support can help if the shift has already begun.', hoursAgo: 70 },
     { id: 'n-support', kind: 'live', title: 'ES Support is in the app', body: 'Write to the AI assistant, leave a message for an agent, or email info@extrashift.nl.', hoursAgo: 90, read: true },
     { id: 'n-spots', kind: 'live', title: 'Spots update as people join', body: 'Red means 10 or fewer spots, orange means more than 10, and green means more than 20.', hoursAgo: 110 },

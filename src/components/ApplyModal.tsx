@@ -123,8 +123,7 @@ export const ApplyModal: React.FC<ApplyModalProps> = ({
       }
     }
     if (step === 'identity') {
-      const bsnDigits = bsn.replace(/\D/g, '');
-      if (idNumber.trim().length < 6 || bsnDigits.length < 8 || bsnDigits.length > 9) {
+      if (idNumber.trim().length < 6) {
         setError(t.applyModal.missingFields);
         return;
       }
@@ -155,7 +154,7 @@ export const ApplyModal: React.FC<ApplyModalProps> = ({
               idVerified: true,
               rightToWorkNl: true,
               idDocumentLast4: last4(idNumber),
-              bsnLast4: last4(bsn.replace(/\D/g, '')),
+              bsnLast4: profile.bsnLast4,
               certificates: savedSkills,
             }
           : savedSkills.join('|') !== profile.certificates.join('|')

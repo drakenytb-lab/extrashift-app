@@ -374,21 +374,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
         })();
         if (parsed) {
-          const approved = parsed.status === 'approved' || parsed.status === 'completed';
           const rejected = parsed.status === 'failed' || parsed.status === 'declined';
-          const nextStatus = approved ? 'approved' : rejected ? 'rejected' : 'pending';
+          const nextStatus = rejected ? 'rejected' : 'pending';
           const currentProfile = profileRef.current;
-          if (currentProfile.bsnLast4) {
-            void pushVerification({
-              bsnLast4: currentProfile.bsnLast4,
-              rightToWorkNl: Boolean(currentProfile.rightToWorkNl),
-              personaInquiryId: parsed.inquiryId || currentProfile.personaInquiryId,
-              personaStatus: parsed.status || currentProfile.personaStatus,
-              status: nextStatus,
-            }).then((error) => {
-              if (error) setSyncError(error);
-            });
-          }
+          void pushVerification({
+            bsnLast4: currentProfile.bsnLast4 || '',
+            rightToWorkNl: Boolean(currentProfile.rightToWorkNl),
+            personaInquiryId: parsed.inquiryId || currentProfile.personaInquiryId,
+            personaStatus: parsed.status || currentProfile.personaStatus,
+            status: nextStatus,
+          }).then((error) => {
+            if (error) setSyncError(error);
+          });
           setState((prev) => ({
             ...prev,
             profile: {
@@ -396,7 +393,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               personaInquiryId: parsed.inquiryId || prev.profile.personaInquiryId,
               personaStatus: parsed.status || prev.profile.personaStatus,
               verificationStatus: nextStatus,
-              idVerified: approved,
+              idVerified: false,
             },
           }));
         }
@@ -718,6 +715,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (existing) {
       return existing;
     }
+    const cancelled = state.applications.find(
+      (a) => a.shiftId === shiftId && a.status === 'cancelled' && workerSeesApplication(a, state.sessionEmail || state.profile.email)
+    );
 
     const viewerEmail = (state.sessionEmail || state.profile.email).trim().toLowerCase();
     const displayName = state.profile.fullName.trim() || state.profile.email || 'Extra Shift';
@@ -729,7 +729,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         .map((part) => part[0]?.toUpperCase() ?? '')
         .join('') || 'ES';
     const created: ShiftApplication = {
-      id: `app-${Date.now()}-${options?.idSuffix ?? '0'}`,
+      id: cancelled?.id || `app-${Date.now()}-${options?.idSuffix ?? '0'}`,
       shiftId,
       status: 'pending',
       appliedAt: new Date().toISOString(),
@@ -813,8 +813,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return existing.id;
     }
 
+    const cancelled = state.applications.find(
+      (a) => a.shiftId === shift.id && a.status === 'cancelled' && workerSeesApplication(a, viewerEmail)
+    );
     const created: ShiftApplication = {
-      id: `app-${Date.now()}`,
+      id: cancelled?.id || `app-${Date.now()}`,
       shiftId: shift.id,
       status: 'confirmed',
       appliedAt: new Date().toISOString(),
@@ -858,8 +861,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     personaStatus?: string;
     status?: 'pending' | 'approved' | 'verified' | 'rejected';
   }): Promise<string | null> => {
-    const approved = input.status === 'approved' || input.status === 'verified' || input.personaStatus === 'approved' || input.personaStatus === 'completed';
-    const error = await pushVerification(input);
+    const error = await pushVerification({ ...input, status: input.status === 'rejected' ? 'rejected' : 'pending' });
     if (error) return error;
     setState((prev) => ({
       ...prev,
@@ -870,8 +872,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         idPhotoUri: input.idPhotoUri,
         personaInquiryId: input.personaInquiryId,
         personaStatus: input.personaStatus,
-        idVerified: approved,
-        verificationStatus: approved ? 'approved' : input.status === 'rejected' ? 'rejected' : 'pending',
+        idVerified: false,
+        verificationStatus: input.status === 'rejected' ? 'rejected' : 'pending',
       },
     }));
     return null;
@@ -1037,11 +1039,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         )
         .toFixed(2)
     );
+    const netAmount = Number((grossAmount * 0.85).toFixed(2));
 
-    // Companies pay the worker directly. Extra Shift does not deduct a worker fee.
+    // Instant pay is 90% of estimated net. The other 10% follows with payroll.
     const feeAmount = 0;
-    const instantAmount = Number((grossAmount * 0.9).toFixed(2));
-    const remainingAmount = Number((grossAmount - instantAmount).toFixed(2));
+    const instantAmount = Number((netAmount * 0.9).toFixed(2));
+    const remainingAmount = Number((netAmount - instantAmount).toFixed(2));
     const payoutId = `payout-${Date.now()}`;
     const createdPayout: PayoutRecord = {
       id: payoutId,

@@ -331,9 +331,12 @@ export const HomeMockScreen: React.FC<{
   const halfHour = Math.floor(amsterdamClock().minutes / 30);
   const liveCards = useMemo(() => {
     const today = toLocalISODate(new Date());
-    const real = shiftsForWorkerBrowse(state.shifts, isDemoMode).filter(
-      (shift) => shift.dateISO === today && shift.spotsLeft > 0 && !shift.id.startsWith('demo-')
-    );
+    const nowHM = formatHM(amsterdamClock().minutes);
+    const real = shiftsForWorkerBrowse(state.shifts, isDemoMode).filter((shift) => {
+      if (shift.dateISO !== today || shift.spotsLeft <= 0 || shift.id.startsWith('demo-')) return false;
+      if (shift.endTime <= shift.startTime) return true;
+      return shift.endTime > nowHM;
+    });
     if (real.length === 0) {
       if (state.sessionEmail && !isDemoMode) return [];
       return demoLiveCards(amsterdamClock().minutes, state.language);

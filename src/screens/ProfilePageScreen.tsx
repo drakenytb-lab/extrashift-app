@@ -188,23 +188,14 @@ export const ProfilePageScreen: React.FC = () => {
           <View style={styles.card}>
             <Text style={styles.lead}>
               {nl
-                ? 'Verificatie is vereist om te werken. Vul je BSN in, bevestig je werkrecht en rond ID en selfie af met Persona.'
-                : 'Verification is required to work. Enter your BSN, confirm your right to work, then complete ID and selfie with Persona.'}
+                ? 'Verificatie is vereist om te werken. Bevestig je werkrecht en rond ID en selfie af met Persona. Een BSN vragen we niet bij aanmelding.'
+                : 'Verification is required to work. Confirm your right to work, then complete ID and selfie with Persona. A BSN is not collected at sign-up.'}
             </Text>
             {state.profile.verificationStatus === 'rejected' ? (
               <Text style={styles.error}>{state.profile.verificationNote || (nl ? 'Verificatie is afgewezen. Probeer opnieuw met Persona.' : 'Verification was rejected. Retry with Persona.')}</Text>
             ) : (
               <Text style={styles.hint}>{nl ? 'Niet geverifieerd' : 'Not verified'}</Text>
             )}
-            <Field
-              label="BSN"
-              value={bsn}
-              onChangeText={setBsn}
-              placeholder="123456789"
-              keyboardType="phone-pad"
-              focused={focus === 'bsn'}
-              onFocus={() => setFocus('bsn')}
-            />
             <Pressable onPress={() => setRightToWork((value) => !value)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
               <CheckMarkBox checked={rightToWork} />
               <Text style={styles.lead}>{nl ? 'Ik heb het recht om in Nederland te werken.' : 'I have the right to work in the Netherlands.'}</Text>
@@ -213,11 +204,6 @@ export const ProfilePageScreen: React.FC = () => {
             <PrimaryButton
               label={verifyBusy ? (nl ? 'Persona openen…' : 'Opening Persona…') : (state.profile.verificationStatus === 'rejected' ? (nl ? 'Opnieuw met Persona' : 'Retry with Persona') : (nl ? 'Verifieer ID en selfie met Persona' : 'Verify ID & Selfie with Persona'))}
               onPress={() => {
-                const digits = bsn.replace(/\D/g, '');
-                if (!isValidBsn(digits)) {
-                  setVerifyError(nl ? 'BSN is ongeldig. Vul 9 cijfers in die de 11-proef halen.' : 'BSN is invalid. Enter 9 digits that pass the Dutch 11-proof check.');
-                  return;
-                }
                 if (!rightToWork) {
                   setVerifyError(nl ? 'Vink aan dat je in Nederland mag werken.' : 'Tick the box confirming you have the right to work in the Netherlands.');
                   return;
@@ -225,7 +211,7 @@ export const ProfilePageScreen: React.FC = () => {
                 setVerifyBusy(true);
                 setVerifyError('');
                 void (async () => {
-                  updateProfile({ bsnLast4: last4(digits), rightToWorkNl: true });
+                  updateProfile({ rightToWorkNl: true });
                   const referenceId = (await currentUserId()) || state.sessionEmail || 'local-worker';
                   const redirect = await openPersonaInquiry(referenceId);
                   if (!redirect) {
@@ -234,13 +220,12 @@ export const ProfilePageScreen: React.FC = () => {
                     return;
                   }
                   const failed = redirect.status === 'failed' || redirect.status === 'declined';
-                  const approved = redirect.status === 'approved' || redirect.status === 'completed';
                   const error = await submitVerification({
-                    bsnLast4: last4(digits),
+                    bsnLast4: state.profile.bsnLast4 || '',
                     rightToWorkNl: true,
                     personaInquiryId: redirect.inquiryId,
                     personaStatus: redirect.status || 'submitted',
-                    status: approved ? 'approved' : failed ? 'rejected' : 'pending',
+                    status: failed ? 'rejected' : 'pending',
                   });
                   setVerifyBusy(false);
                   if (error) setVerifyError(error);

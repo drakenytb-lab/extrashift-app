@@ -199,8 +199,10 @@ export function computeLivePay(input: LiveCardInput, nowMinutes: number, nowSeco
   const arrive = slot + travel;
   const paidStart = Math.ceil(arrive / 15) * 15;
   let end = parseHM(input.end);
-  if (end <= slot) end += 1440;
-  const hours = paidHoursBetween(paidStart, end, input.breakMin);
+  const startClock = parseHM(input.teamStart);
+  if (end <= startClock) end += 1440;
+  const ended = slot >= end;
+  const hours = ended ? 0 : paidHoursBetween(Math.max(paidStart, startClock), end, input.breakMin);
   const gross = Math.round(rate * hours * 100) / 100;
   const net = Math.round(gross * input.netRatio);
   const instant = Math.round(net * 0.9);
@@ -226,7 +228,7 @@ export function computeLivePay(input: LiveCardInput, nowMinutes: number, nowSeco
     hours,
     paidStartMin: paidStart,
     endMin: end,
-    arriveMin: plannedArrival(parseHM(input.teamStart), travel),
+    arriveMin: slot >= parseHM(input.teamStart) ? slot : plannedArrival(parseHM(input.teamStart), travel),
     remainMin,
     remainSec,
     mode: best.mode,

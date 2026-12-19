@@ -48,7 +48,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "verify": "node scripts/verify-app.mjs"
+    "verify": "node scripts/verify-app.mjs",
+    "test": "node scripts/test-v43.mjs"
   },
   "private": true
 }

@@ -60,8 +60,8 @@ export function localAssistantReply(message: string): string {
   }
   if (/verif|bsn|ident|id\b|paspoort|document/.test(text)) {
     return nl
-      ? 'Verificatie is optioneel en kan vooraf via Profiel. Een document uploaden geeft een badge. Het blokkeert Jump in niet.'
-      : 'Verification is optional and can be done in advance from Profile. Uploading a document adds a badge. It does not block Jump in.';
+      ? 'Verificatie is verplicht voordat je een shift boekt. Rond ID en selfie af met Persona. Een BSN vragen we niet bij aanmelding.'
+      : 'Verification is required before you book a shift. Complete ID and selfie with Persona. A BSN is not collected at sign-up.';
   }
   if (/pay|loon|salaris|netto|instant|voorschot|90/.test(text)) {
     return nl
@@ -206,9 +206,11 @@ export async function createConversation(input: {
   };
   draft.messages = draft.messages.map((message) => ({ ...message, conversationId: draft.id }));
   if (supabase) {
+    const { data: auth } = await supabase.auth.getUser();
     const { data, error } = await supabase
       .from('support_conversations')
       .insert({
+        user_id: auth.user?.id ?? null,
         user_email: input.email || token,
         user_name: input.name,
         client_token: token,

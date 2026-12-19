@@ -96,19 +96,10 @@ export function ShiftHero({
   const insets = useSafeAreaInsets();
   return (
     <View style={styles.hero}>
-      {card.variant === 'postnl' || /postnl/i.test(card.company) ? (
-        <LinearGradient
-          colors={['#FF7A1A', '#F15A00', '#C2410C']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
-      ) : (
-        <Image source={listingCover(card.company, card.variant)} style={styles.heroImage} resizeMode="cover" />
-      )}
+      <Image source={listingCover(card.company, card.variant)} style={styles.heroImage} resizeMode="cover" />
       <LinearGradient
-        colors={['rgba(12,10,18,0.08)', 'rgba(12,10,18,0.22)', 'rgba(12,10,18,0.72)']}
-        locations={[0, 0.45, 1]}
+        colors={['rgba(12,10,18,0.12)', 'rgba(12,10,18,0.08)', 'rgba(12,10,18,0.62)']}
+        locations={[0, 0.42, 1]}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
         style={StyleSheet.absoluteFill}
@@ -565,7 +556,7 @@ const styles = StyleSheet.create({
     borderColor: '#EFEBF8',
   },
   badgeInitials: { fontFamily: 'Poppins_700Bold', color: '#7C3AED', fontSize: 14 },
-  hero: { minHeight: 300, justifyContent: 'space-between', overflow: 'hidden' },
+  hero: { minHeight: 248, justifyContent: 'space-between', overflow: 'hidden' },
   heroTopBar: {
     minHeight: 48,
     paddingHorizontal: 16,
@@ -609,7 +600,7 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
   },
-  heroCopy: { paddingHorizontal: 22, paddingBottom: 36, paddingTop: 12 },
+  heroCopy: { paddingHorizontal: 22, paddingBottom: 22, paddingTop: 8 },
   heroKicker: {
     color: 'rgba(255,255,255,0.72)',
     fontFamily: 'Poppins_500Medium',

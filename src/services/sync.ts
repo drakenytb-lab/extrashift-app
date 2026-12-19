@@ -85,7 +85,30 @@ export async function pushApplication(
                   : application.status === 'selected' || application.status === 'confirmed'
                     ? 'accepted'
                     : 'pending';
-  const result = await client.from('applications').upsert({
+  const existing = await client.from('applications').select('id, worker_id').eq('id', application.id).maybeSingle();
+  if (existing.error) return existing.error.message;
+  if (existing.data) {
+    const result = await client
+      .from('applications')
+      .update({ status, payload: { application, applicant } })
+      .eq('id', application.id);
+    return errorText(result.error);
+  }
+  const prior = await client
+    .from('applications')
+    .select('id')
+    .eq('shift_id', application.shiftId)
+    .eq('worker_id', id)
+    .maybeSingle();
+  if (prior.error) return prior.error.message;
+  if (prior.data?.id) {
+    const result = await client
+      .from('applications')
+      .update({ status, payload: { application, applicant } })
+      .eq('id', prior.data.id);
+    return errorText(result.error);
+  }
+  const result = await client.from('applications').insert({
     id: application.id,
     shift_id: application.shiftId,
     worker_id: id,
@@ -307,10 +330,9 @@ export async function pushVerification(input: {
   const id = await userId();
   if (!client || !id) return 'Sign in to submit verification.';
   const storedPath = input.idPhotoUri ? await uploadVerificationPhoto(id, input.idPhotoUri) : null;
-  const approved = input.status === 'approved' || input.status === 'verified' || input.personaStatus === 'approved' || input.personaStatus === 'completed';
   const result = await client.from('verifications').upsert({
     worker_id: id,
-    status: approved ? 'approved' : input.status === 'rejected' ? 'rejected' : 'pending',
+    status: input.status === 'rejected' ? 'rejected' : 'pending',
     bsn_last4: input.bsnLast4,
     right_to_work_nl: input.rightToWorkNl,
     id_photo_path: storedPath || input.idPhotoUri || null,
@@ -322,9 +344,6 @@ export async function pushVerification(input: {
   if (result.error) {
     return result.error.message || 'Supabase rejected the verification.';
   }
-  if (approved) {
-    await client.from('profiles').update({ verified: true }).eq('id', id);
-  }
   return null;
 }
 
@@ -332,12 +351,7 @@ export async function confirmPayoutReceived(payoutId: string): Promise<string | 
   const client = supabase;
   const id = await userId();
   if (!client || !id) return null;
-  const result = await client
-    .from('payouts')
-    .update({ status: 'paid' })
-    .eq('id', payoutId)
-    .eq('worker_id', id);
-  return errorText(result.error);
+  return 'Payout receipt is confirmed by Extra Shift, not by the worker.';
 }
 
 export async function pushPayout(payout: PayoutRecord): Promise<string | null> {
@@ -368,13 +382,18 @@ export async function pushWorkerProfile(profile: WorkerProfile): Promise<string 
   const client = supabase;
   const id = await userId();
   if (!client || !id) return null;
+  const current = await client.from('profiles').select('role').eq('id', id).maybeSingle();
+  if (current.error) return current.error.message;
+  if (current.data?.role === 'employer') return null;
   const result = await client.from('profiles').upsert({
     id,
-    role: 'worker',
+    role: current.data?.role === 'employer' ? 'employer' : 'worker',
     full_name: profile.fullName,
     city: profile.city,
     phone: profile.phone,
     iban: profile.iban || null,
+    certificates: profile.certificates ?? [],
+    languages_spoken: profile.languagesSpoken ?? [],
   });
   return errorText(result.error);
 }

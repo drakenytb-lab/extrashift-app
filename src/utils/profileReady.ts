@@ -23,7 +23,7 @@ export function workerIsVerified(profile: WorkerProfile): boolean {
     profile.verificationStatus === 'submitted' ||
     profile.verificationStatus === 'rejected'
   ) return false;
-  return Boolean(profile.idVerified && profile.bsnLast4 && profile.rightToWorkNl);
+  return Boolean(profile.idVerified && profile.rightToWorkNl);
 }
 
 export function workerVerificationPending(profile: WorkerProfile): boolean {

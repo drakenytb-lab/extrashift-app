@@ -82,7 +82,7 @@ export const EarningsScreen: React.FC = () => {
       );
 
     const approvedTotal = sumApp(approvedApps);
-    const available = Number((approvedTotal * 0.9).toFixed(2));
+    const available = Number((approvedTotal * 0.85 * 0.9).toFixed(2));
     const pending = sumApp(submittedApps);
     const thisMonth = approvedTotal + sumApp(paidApps);
     const totalMinutes = [...approvedApps, ...paidApps, ...submittedApps].reduce(
@@ -209,15 +209,19 @@ export const EarningsScreen: React.FC = () => {
                 </Text>
                 {app.status === 'confirmed' ? (
                   <Pressable onPress={() => checkInShift(app.id)} style={styles.detailsBtn}>
-                    <Text style={styles.detailsBtnText}>{nl ? 'Check in / Am ajuns la muncă' : 'Check in / Arrived at work'}</Text>
+                    <Text style={styles.detailsBtnText}>{nl ? 'Check in' : 'Check in'}</Text>
                   </Pressable>
                 ) : null}
                 {app.status === 'checked_in' ? (
                   <Pressable
-                    onPress={() => checkOutShift(app.id, Math.round((shift?.durationHours || 4) * 60), shift?.breakMinutes || 0, 5)}
+                    onPress={() => {
+                      const started = app.checkedInAt ? Date.parse(app.checkedInAt) : Date.now();
+                      const worked = Math.max(1, Math.round((Date.now() - started) / 60000));
+                      checkOutShift(app.id, worked, 0, 5);
+                    }}
                     style={styles.detailsBtn}
                   >
-                    <Text style={styles.detailsBtnText}>{nl ? 'Check out / Am terminat tura' : 'Check out / Finished the shift'}</Text>
+                    <Text style={styles.detailsBtnText}>{nl ? 'Check out' : 'Check out'}</Text>
                   </Pressable>
                 ) : null}
               </View>
@@ -264,7 +268,7 @@ export const EarningsScreen: React.FC = () => {
                   {payout.status === 'processing' ? (
                     <Pressable onPress={() => confirmTransferReceived(payout.id)} style={[styles.detailsBtn, { marginTop: 8 }]}>
                       <Text style={styles.detailsBtnText}>
-                        {state.language === 'nl' ? 'Bevestig ontvangst / Am primit transferul' : 'Confirm transfer received'}
+                        {state.language === 'nl' ? 'Bevestig ontvangst' : 'Confirm transfer received'}
                       </Text>
                     </Pressable>
                   ) : null}
