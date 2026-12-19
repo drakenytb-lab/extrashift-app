@@ -576,7 +576,6 @@ const styles = StyleSheet.create({
     zIndex: 3,
   },
   heroImage: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' },
-  heroImagePostnl: { top: -36, height: '118%' },
   heroHighlight: {
     position: 'absolute',
     top: 18,

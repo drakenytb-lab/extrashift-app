@@ -290,6 +290,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [syncError, setSyncError] = useState<string | null>(null);
   const noteSync = (message: string | null) => setSyncError(message);
   const autoReplyTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const profileRef = useRef(state.profile);
+  profileRef.current = state.profile;
 
   useEffect(() => {
     let active = true;
@@ -375,12 +377,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const approved = parsed.status === 'approved' || parsed.status === 'completed';
           const rejected = parsed.status === 'failed' || parsed.status === 'declined';
           const nextStatus = approved ? 'approved' : rejected ? 'rejected' : 'pending';
-          if (state.profile.bsnLast4) {
+          const currentProfile = profileRef.current;
+          if (currentProfile.bsnLast4) {
             void pushVerification({
-              bsnLast4: state.profile.bsnLast4,
-              rightToWorkNl: Boolean(state.profile.rightToWorkNl),
-              personaInquiryId: parsed.inquiryId || state.profile.personaInquiryId,
-              personaStatus: parsed.status || state.profile.personaStatus,
+              bsnLast4: currentProfile.bsnLast4,
+              rightToWorkNl: Boolean(currentProfile.rightToWorkNl),
+              personaInquiryId: parsed.inquiryId || currentProfile.personaInquiryId,
+              personaStatus: parsed.status || currentProfile.personaStatus,
               status: nextStatus,
             }).then((error) => {
               if (error) setSyncError(error);
@@ -1361,7 +1364,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ),
       };
     });
-    if (approved && target) void pushApplication({ ...approved, status: 'approved' }, { ...target, status: 'hours_approved' }).then(noteSync);
+    if (approved && target && target.status === 'hours_submitted') void pushApplication({ ...approved, status: 'approved' }, { ...target, status: 'hours_approved' }).then(noteSync);
   };
 
   const openOrCreateApplicantThread = (applicant: CompanyApplicant): string => {
