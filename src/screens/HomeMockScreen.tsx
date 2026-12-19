@@ -458,8 +458,8 @@ export const HomeMockScreen: React.FC<{
         const card = demoLiveCards(amsterdamClock().minutes, state.language)[0];
         if (card) navigation.navigate('PaySheet', { card });
       }
-      if ((shot.screen !== 'detail' && shot.screen !== 'travel') || shotDetailOpened.current) return;
-      const card = demoLiveCards(amsterdamClock().minutes, state.language).find((item) => item.id === 'demo-postnl');
+      if ((shot.screen !== 'detail' && shot.screen !== 'travel' && shot.screen !== 'mcd-detail') || shotDetailOpened.current) return;
+      const card = demoLiveCards(amsterdamClock().minutes, state.language).find((item) => item.id === (shot.screen === 'mcd-detail' ? 'demo-mcdonalds' : 'demo-postnl'));
       if (!card) return;
       shotDetailOpened.current = true;
       ensureShift(shiftFromCard(card));
@@ -615,7 +615,7 @@ export const HomeMockScreen: React.FC<{
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#7A2CF5" />}
         contentContainerStyle={{
           paddingTop: (headerHeight || topInset + 180) + 8,
-          paddingBottom: insets.bottom + 64 + 150,
+          paddingBottom: insets.bottom + 64 + 190,
         }}
       >
       <Pressable
@@ -923,9 +923,9 @@ const LiveCardView: React.FC<{
       <Tx
         pointerEvents="none"
         style={styles.role}
-        numberOfLines={tone === 'asap' ? 2 : 1}
-        adjustsFontSizeToFit={tone === 'asap'}
-        minimumFontScale={0.85}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.68}
       >
         {tone === 'asap' ? shortRole(card.title, card.company, state.language) : card.title}
       </Tx>
@@ -1607,10 +1607,10 @@ const styles = StyleSheet.create({
   role: {
     marginTop: 69,
     marginHorizontal: 16,
-    marginRight: 64,
+    marginRight: 18,
     color: '#fff',
     fontFamily: 'Poppins_700Bold',
-    fontSize: 30,
+    fontSize: 26,
     letterSpacing: -0.8,
     lineHeight: 34,
     textShadowColor: 'rgba(0,0,0,0.5)',
