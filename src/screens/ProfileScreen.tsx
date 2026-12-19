@@ -226,10 +226,10 @@ export const ProfileScreen: React.FC = () => {
             </Pressable>
             <View style={styles.profileMeta}>
               <View style={styles.nameRow}>
-                <Text style={[styles.name, styles.nameDark]}>
+                <Text style={[styles.name, styles.nameDark]} numberOfLines={1}>
                   {displayName}
                 </Text>
-                <Text style={styles.ratingInline}>
+                <Text style={styles.ratingInline} numberOfLines={1}>
                   {state.profile.completedShiftsCount > 0 ? `${state.profile.rating.toFixed(1)} ★` : t.profile.noRating}
                 </Text>
               </View>
@@ -429,8 +429,8 @@ const styles = StyleSheet.create({
   },
   coverAction: {
     position: 'absolute',
+    top: 12,
     right: 12,
-    bottom: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -458,7 +458,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 14,
     marginBottom: 16,
-    marginTop: -28,
+    marginTop: 16,
     paddingHorizontal: 20,
   },
   avatarTap: {

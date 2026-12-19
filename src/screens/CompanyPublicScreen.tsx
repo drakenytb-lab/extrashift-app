@@ -75,14 +75,16 @@ export const CompanyPublicScreen: React.FC = () => {
   return (
     <View style={styles.root}>
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
-        <View style={styles.cover}>
-          <Image source={companyCover(name)} style={styles.coverImage} resizeMode="cover" />
-          <LinearGradient colors={['rgba(12,10,18,0.18)', 'rgba(12,10,18,0.55)']} style={StyleSheet.absoluteFill} />
-          <SafeAreaView edges={['top']}>
-            <Pressable onPress={() => navigation.goBack()} hitSlop={8} style={({ pressed }) => [styles.back, pressed && { opacity: 0.75 }]}>
-              <Ionicons name="arrow-back" size={20} color="#15131F" />
-            </Pressable>
-          </SafeAreaView>
+        <View style={styles.coverWrap}>
+          <View style={styles.cover}>
+            <Image source={companyCover(name)} style={styles.coverImage} resizeMode="cover" />
+            <LinearGradient colors={['rgba(12,10,18,0.18)', 'rgba(12,10,18,0.55)']} style={StyleSheet.absoluteFill} />
+            <SafeAreaView edges={['top']}>
+              <Pressable onPress={() => navigation.goBack()} hitSlop={8} style={({ pressed }) => [styles.back, pressed && { opacity: 0.75 }]}>
+                <Ionicons name="arrow-back" size={20} color="#15131F" />
+              </Pressable>
+            </SafeAreaView>
+          </View>
           <View style={styles.logoWrap}>
             {brandKey(name) === 'other' ? <ExtraShiftLogo variant="light" size="md" showWordmark={false} /> : <BrandLogo name={name} size={52} />}
           </View>
@@ -120,7 +122,7 @@ export const CompanyPublicScreen: React.FC = () => {
                 </Text>
                 <Text style={styles.cardMeta}>{shift.city} · {shift.distanceKm.toFixed(1).replace('.', ',')} km</Text>
               </View>
-              <Text style={styles.pay}>{formatEuro(shift.hourlyRate)}{nl ? '/u' : '/h'}</Text>
+              <Text style={styles.pay} numberOfLines={1}>{formatEuro(shift.hourlyRate)}{nl ? '/u' : '/h'}</Text>
             </Pressable>
           ))}
           {jobs.map((job) => (
@@ -130,7 +132,7 @@ export const CompanyPublicScreen: React.FC = () => {
                 <Text style={styles.cardTitle}>{translateShiftTitle(job.title, state.language)}</Text>
                 <Text style={styles.cardMeta}>{nl ? 'Vast' : 'Full-time'} · {job.city}</Text>
               </View>
-              <Text style={styles.pay}>{formatEuro(job.salaryMonth)}{nl ? '/mnd' : '/mo'}</Text>
+              <Text style={styles.pay} numberOfLines={1}>{formatEuro(job.salaryMonth)}{nl ? '/mnd' : '/mo'}</Text>
             </Pressable>
           ))}
         </View>
@@ -141,6 +143,7 @@ export const CompanyPublicScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#F7F5FB' },
+  coverWrap: { height: 188, overflow: 'visible', zIndex: 2 },
   cover: { height: 188, paddingHorizontal: 16, overflow: 'hidden', backgroundColor: '#3B0764' },
   coverImage: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
   coverMark: { position: 'absolute', right: 18, bottom: 18, opacity: 0.35 },
@@ -164,13 +167,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 10,
-    overflow: 'hidden',
+    overflow: 'visible',
+    zIndex: 10,
+    elevation: 8,
     shadowColor: '#15131F',
     shadowOpacity: 0.12,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
   },
-  body: { paddingHorizontal: 20, paddingTop: 36, paddingBottom: 24, gap: 8 },
+  body: { paddingHorizontal: 20, paddingTop: 44, paddingBottom: 24, gap: 8 },
   name: { fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 28, letterSpacing: -0.6, color: '#15131F' },
   factRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   fact: {
@@ -198,5 +203,5 @@ const styles = StyleSheet.create({
   },
   cardTitle: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: '#15131F' },
   cardMeta: { marginTop: 2, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: '#6B6880' },
-  pay: { fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 13, color: '#5B21B6', maxWidth: 92, textAlign: 'right' },
+  pay: { fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 13, color: '#5B21B6', flexShrink: 0, textAlign: 'right' },
 });
