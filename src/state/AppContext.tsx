@@ -3,7 +3,7 @@ import { Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { brandConfig } from '../config/brand';
 import { meetsMinimumWage } from '../config/wage';
-import { createSeedData, DEFAULT_FILTERS, toLocalISODate } from '../data/seedShifts';
+import { createSeedData, DEFAULT_FILTERS, EMPTY_WORKER_PROFILE, toLocalISODate } from '../data/seedShifts';
 import { SECTOR_DEFAULT_PHOTO } from '../data/shiftPhotos';
 import { getTranslations, normalizeLanguage, type TranslationSchema } from '../i18n';
 import { detectDefaultWorkerLanguage, readWebEntry } from '../lib/deviceLanguage';
@@ -179,6 +179,7 @@ function mergeRemoteState(prev: AppState, bundle: {
   company: Partial<CompanyProfile> | null;
   payouts?: PayoutRecord[];
   verification?: Partial<WorkerProfile> | null;
+  workerProfile?: Partial<WorkerProfile> | null;
 }): AppState {
   const shiftIds = new Set(bundle.shifts.map((shift) => shift.id));
   const liveWorker = Boolean(prev.sessionEmail);
@@ -200,7 +201,22 @@ function mergeRemoteState(prev: AppState, bundle: {
       ? [...(bundle.payouts ?? []), ...prev.payouts.filter((item) => !item.id.startsWith('payout-seed') && !payoutIds.has(item.id))]
       : prev.payouts,
     companyProfile: bundle.company ? { ...prev.companyProfile, ...bundle.company } : prev.companyProfile,
-    profile: bundle.verification ? { ...prev.profile, ...bundle.verification } : prev.profile,
+    profile: (() => {
+      const hydrated = { ...prev.profile, ...(bundle.workerProfile ?? {}) };
+      if (bundle.verification) return { ...hydrated, ...bundle.verification };
+      if (!liveWorker) return hydrated;
+      return {
+        ...hydrated,
+        verificationStatus: 'none' as const,
+        idVerified: false,
+        personaInquiryId: undefined,
+        personaStatus: undefined,
+        bsnLast4: undefined,
+        rightToWorkNl: false,
+        idPhotoUri: undefined,
+        verificationNote: undefined,
+      };
+    })(),
   };
 }
 
@@ -353,24 +369,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         })();
         if (parsed) {
           const approved = parsed.status === 'approved' || parsed.status === 'completed';
+          const rejected = parsed.status === 'failed' || parsed.status === 'declined';
           setState((prev) => {
-            const nextProfile = {
-              ...prev.profile,
+            if (!prev.profile.bsnLast4) return prev;
+            void pushVerification({
+              bsnLast4: prev.profile.bsnLast4,
+              rightToWorkNl: Boolean(prev.profile.rightToWorkNl),
               personaInquiryId: parsed.inquiryId || prev.profile.personaInquiryId,
               personaStatus: parsed.status || prev.profile.personaStatus,
-              verificationStatus: (approved ? 'approved' : parsed.status === 'failed' || parsed.status === 'declined' ? 'rejected' : 'pending') as WorkerProfile['verificationStatus'],
-              idVerified: approved,
-            };
-            if (prev.profile.bsnLast4) {
-              void pushVerification({
-                bsnLast4: prev.profile.bsnLast4,
-                rightToWorkNl: Boolean(prev.profile.rightToWorkNl),
-                personaInquiryId: nextProfile.personaInquiryId,
-                personaStatus: nextProfile.personaStatus,
-                status: approved ? 'approved' : nextProfile.verificationStatus === 'rejected' ? 'rejected' : 'pending',
-              });
-            }
-            return { ...prev, profile: nextProfile };
+              status: approved ? 'approved' : rejected ? 'rejected' : 'pending',
+            }).then((error) => {
+              if (error) {
+                setSyncError(error);
+                return;
+              }
+              setState((current) => ({
+                ...current,
+                profile: {
+                  ...current.profile,
+                  personaInquiryId: parsed.inquiryId || current.profile.personaInquiryId,
+                  personaStatus: parsed.status || current.profile.personaStatus,
+                  verificationStatus: approved ? 'approved' : rejected ? 'rejected' : 'pending',
+                  idVerified: approved,
+                },
+              }));
+            });
+            return prev;
           });
         }
       }
@@ -421,11 +445,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         .toLowerCase(),
       landOnProfile: true,
       profile: {
-        ...prev.profile,
+        ...(options?.freshWorker ? EMPTY_WORKER_PROFILE : prev.profile),
         ...updates,
         fullName: correctedFullName(
-          updates.fullName || prev.profile.fullName,
-          updates.email || options?.sessionEmail || prev.profile.email
+          updates.fullName || (options?.freshWorker ? '' : prev.profile.fullName),
+          updates.email || options?.sessionEmail || (options?.freshWorker ? '' : prev.profile.email)
         ),
       },
       ...(options?.freshWorker
@@ -433,13 +457,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             payouts: [],
             savedShiftIds: [],
             applications: [],
+            threads: [],
             profile: {
-              ...prev.profile,
+              ...EMPTY_WORKER_PROFILE,
               ...updates,
+              email: (updates.email || options?.sessionEmail || '').trim().toLowerCase(),
+              fullName: correctedFullName(updates.fullName || '', updates.email || options?.sessionEmail || ''),
               completedShiftsCount: 0,
               rating: 0,
               idVerified: false,
               verificationStatus: 'none' as const,
+              bsnLast4: undefined,
+              rightToWorkNl: false,
+              personaInquiryId: undefined,
+              personaStatus: undefined,
+              idPhotoUri: undefined,
+              verificationNote: undefined,
+              ibanPending: undefined,
+              avatarUri: undefined,
+              coverUri: undefined,
+              city: updates.city || '',
+              iban: updates.iban || '',
             },
           }
         : {}),
@@ -574,11 +612,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const search = url.searchParams.toString();
         window.history.replaceState({}, '', `${url.pathname}${search ? `?${search}` : ''}${url.hash}`);
       }
-      return {
+      const next = {
         ...prev,
         onboardingComplete: false,
         sessionEmail: '',
+        profile: { ...EMPTY_WORKER_PROFILE },
+        applications: [],
+        payouts: [],
+        savedShiftIds: [],
+        threads: [],
       };
+      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
     });
     if (supabase) void supabase.auth.signOut();
   };
@@ -802,16 +847,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     status?: 'pending' | 'approved' | 'verified' | 'rejected';
   }): Promise<string | null> => {
     const approved = input.status === 'approved' || input.status === 'verified' || input.personaStatus === 'approved' || input.personaStatus === 'completed';
-    updateProfile({
-      bsnLast4: input.bsnLast4,
-      rightToWorkNl: input.rightToWorkNl,
-      idPhotoUri: input.idPhotoUri,
-      personaInquiryId: input.personaInquiryId,
-      personaStatus: input.personaStatus,
-      idVerified: approved,
-      verificationStatus: approved ? 'approved' : input.status === 'rejected' ? 'rejected' : 'pending',
-    });
-    return pushVerification(input);
+    const error = await pushVerification(input);
+    if (error) return error;
+    setState((prev) => ({
+      ...prev,
+      profile: {
+        ...prev.profile,
+        bsnLast4: input.bsnLast4,
+        rightToWorkNl: input.rightToWorkNl,
+        idPhotoUri: input.idPhotoUri,
+        personaInquiryId: input.personaInquiryId,
+        personaStatus: input.personaStatus,
+        idVerified: approved,
+        verificationStatus: approved ? 'approved' : input.status === 'rejected' ? 'rejected' : 'pending',
+      },
+    }));
+    return null;
   };
 
   const ensureShift = (shift: Shift) => {
@@ -829,28 +880,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const confirmShiftAgreement = (applicationId: string) => {
+    const target = state.applications.find((a) => a.id === applicationId);
     setState((prev) => {
-      const target = prev.applications.find((a) => a.id === applicationId);
-      if (!target || target.status !== 'selected') return prev;
+      const current = prev.applications.find((a) => a.id === applicationId);
+      if (!current || current.status !== 'selected') return prev;
       return {
         ...prev,
         applications: prev.applications.map((a) =>
           a.id === applicationId ? { ...a, status: 'confirmed' } : a
         ),
-        shifts: target.spotHeld
+        shifts: current.spotHeld
           ? prev.shifts
           : prev.shifts.map((s) =>
-              s.id === target.shiftId && s.spotsLeft > 0
+              s.id === current.shiftId && s.spotsLeft > 0
                 ? { ...s, spotsLeft: s.spotsLeft - 1 }
                 : s
             ),
         companyApplicants: prev.companyApplicants.map((ca) =>
-          ca.shiftId === target.shiftId && ca.isCurrentUser
+          ca.shiftId === current.shiftId && ca.isCurrentUser
             ? { ...ca, status: 'accepted' }
             : ca
         ),
       };
     });
+    if (target?.status === 'selected') void pushApplication({ ...target, status: 'confirmed' }, null).then(noteSync);
   };
 
   const simulateClientSelected = (applicationId: string) => {
@@ -865,10 +918,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const cancelApplication = (applicationId: string) => {
+    const target = state.applications.find((a) => a.id === applicationId);
     setState((prev) => {
-      const target = prev.applications.find((a) => a.id === applicationId);
-      if (!target) return prev;
-      const restoreSpot = target.status === 'confirmed';
+      const current = prev.applications.find((a) => a.id === applicationId);
+      if (!current) return prev;
+      const restoreSpot = current.status === 'confirmed';
       return {
         ...prev,
         applications: prev.applications.map((a) =>
@@ -876,11 +930,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ),
         shifts: restoreSpot
           ? prev.shifts.map((s) =>
-              s.id === target.shiftId ? { ...s, spotsLeft: s.spotsLeft + 1 } : s
+              s.id === current.shiftId ? { ...s, spotsLeft: s.spotsLeft + 1 } : s
             )
           : prev.shifts,
       };
     });
+    if (target) void pushApplication({ ...target, status: 'cancelled' }, null).then(noteSync);
   };
 
   const demoApproveApplication = (applicationId: string) => {
@@ -958,7 +1013,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const requestDirectPay = (): PayoutRecord | null => {
-    const approvedApps = state.applications.filter((a) => a.status === 'approved');
+    const viewer = state.sessionEmail || state.profile.email;
+    const approvedApps = state.applications.filter((a) => a.status === 'approved' && workerSeesApplication(a, viewer));
     if (approvedApps.length === 0) return null;
 
     const grossAmount = Number(
@@ -974,6 +1030,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // Companies pay the worker directly. Extra Shift does not deduct a worker fee.
     const feeAmount = 0;
     const instantAmount = Number((grossAmount * 0.9).toFixed(2));
+    const remainingAmount = Number((grossAmount - instantAmount).toFixed(2));
     const payoutId = `payout-${Date.now()}`;
     const createdPayout: PayoutRecord = {
       id: payoutId,
@@ -986,17 +1043,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ibanMasked: maskIban(state.profile.iban),
       status: 'processing',
     };
+    const remainingPayout: PayoutRecord = {
+      id: `${payoutId}-rest`,
+      createdAt: new Date().toISOString(),
+      type: 'standard',
+      applicationIds: approvedApps.map((a) => a.id),
+      grossAmount,
+      feeAmount: 0,
+      netAmount: remainingAmount,
+      ibanMasked: maskIban(state.profile.iban),
+      status: 'processing',
+    };
 
     const appIdsSet = new Set(approvedApps.map((a) => a.id));
 
     setState((prev) => ({
       ...prev,
-      payouts: [createdPayout, ...prev.payouts],
+      payouts: [createdPayout, remainingPayout, ...prev.payouts],
       applications: prev.applications.map((a) =>
         appIdsSet.has(a.id) ? { ...a, status: 'paid', payoutId } : a
       ),
     }));
     void pushPayout(createdPayout).then(noteSync);
+    void pushPayout(remainingPayout).then(noteSync);
     approvedApps.forEach((app) => {
       void pushApplication({ ...app, status: 'paid', payoutId }, null).then(noteSync);
     });

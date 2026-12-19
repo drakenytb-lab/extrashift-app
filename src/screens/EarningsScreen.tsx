@@ -14,6 +14,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { formatEuro, formatShortDate, interpolate } from '../i18n';
 import { useApp } from '../state/AppContext';
+import { workerSeesApplication } from '../lib/ownership';
 import { BrandLogo } from '../components/home/BrandLogo';
 import { getShot } from '../shot/iosShot';
 import { EmptyState } from '../components/EmptyState';
@@ -67,9 +68,11 @@ export const EarningsScreen: React.FC = () => {
   );
 
   const metrics = useMemo(() => {
-    const approvedApps = state.applications.filter((a) => a.status === 'approved');
-    const submittedApps = state.applications.filter((a) => a.status === 'submitted');
-    const paidApps = state.applications.filter((a) => a.status === 'paid');
+    const viewer = state.sessionEmail || state.profile.email;
+    const mine = state.applications.filter((a) => workerSeesApplication(a, viewer));
+    const approvedApps = mine.filter((a) => a.status === 'approved');
+    const submittedApps = mine.filter((a) => a.status === 'submitted');
+    const paidApps = mine.filter((a) => a.status === 'paid');
 
     const sumApp = (list: typeof approvedApps) =>
       list.reduce(
@@ -92,13 +95,14 @@ export const EarningsScreen: React.FC = () => {
       thisMonth,
       totalHours: (totalMinutes / 60).toFixed(1),
     };
-  }, [state.applications]);
+  }, [state.applications, state.sessionEmail, state.profile.email]);
 
   const directPayFee = 0;
   const netDirectPay = metrics.available;
 
   const historyItems = useMemo(() => {
     const completedApps = state.applications
+      .filter((a) => workerSeesApplication(a, state.sessionEmail || state.profile.email))
       .filter(
         (a) => a.status === 'submitted' || a.status === 'approved' || a.status === 'paid'
       )
@@ -109,7 +113,7 @@ export const EarningsScreen: React.FC = () => {
         return true;
       });
     return completedApps;
-  }, [state.applications, filter]);
+  }, [state.applications, state.sessionEmail, state.profile.email, filter]);
 
   const handleConfirmDirectPay = () => {
     const payout = requestDirectPay();

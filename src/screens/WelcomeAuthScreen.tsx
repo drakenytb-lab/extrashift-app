@@ -26,7 +26,7 @@ import {
 import { readWebEntry } from '../lib/deviceLanguage';
 import { isDemoMode, supabase } from '../lib/supabaseClient';
 import { signInWithApple, signInWithGoogle } from '../lib/oauth';
-import { remoteSignIn, remoteSignUp } from '../services/sync';
+import { fetchWorkerProfile, pushWorkerProfile, remoteSignIn, remoteSignUp } from '../services/sync';
 import { interpolate } from '../i18n';
 import { useApp } from '../state/AppContext';
 import { CompanyLogo } from '../components/CompanyLogo';
@@ -342,16 +342,26 @@ export const WelcomeAuthScreen: React.FC = () => {
     completeOnboarding({}, 'company');
   };
 
+  const enterWorker = async (cleanEmail: string, nameValue = '') => {
+    setEmail(cleanEmail);
+    if (nameValue.trim()) setFullName(nameValue.trim());
+    setAuthRole('worker');
+    const remote = await fetchWorkerProfile();
+    if (remote?.fullName?.trim()) {
+      completeOnboarding({ ...remote, email: cleanEmail }, 'worker', { sessionEmail: cleanEmail });
+      await refreshRemote();
+      return;
+    }
+    setView('details');
+  };
+
   const finishOAuth = (emailValue: string, nameValue: string) => {
     const cleanEmail = emailValue.trim().toLowerCase();
     if (!cleanEmail) {
       setView('details');
       return;
     }
-    setEmail(cleanEmail);
-    if (nameValue.trim()) setFullName(nameValue.trim());
-    setAuthRole('worker');
-    setView('details');
+    void enterWorker(cleanEmail, nameValue);
   };
 
   const handleGoogle = async () => {
@@ -393,24 +403,20 @@ export const WelcomeAuthScreen: React.FC = () => {
     setCode('');
     setErrorMsg('');
     setCodeSent(false);
-    if (supabase) {
-      const { error } = await supabase.auth.signInWithOtp({
-        email: cleanEmail,
-        options: { shouldCreateUser: true },
-      });
-      if (error) {
-        setCodeSent(false);
-        const invalid = error.code === 'email_address_invalid';
-        setErrorMsg(
-          invalid
-            ? (state.language === 'nl' ? 'Dit e-mailadres kan niet worden gebruikt.' : 'This email address cannot be used.')
-            : (state.language === 'nl' ? 'De code kon niet worden verstuurd. Probeer het opnieuw.' : 'The code could not be sent. Try again.')
-        );
-        if (invalid) return;
-      } else {
-        setCodeSent(true);
-      }
+    if (!supabase) {
+      setErrorMsg(state.language === 'nl' ? 'Inloggen is nu niet beschikbaar.' : 'Sign-in is not available right now.');
+      return;
     }
+    const { error } = await supabase.auth.signInWithOtp({
+      email: cleanEmail,
+      options: { shouldCreateUser: true },
+    });
+    if (error) {
+      setCodeSent(false);
+      setErrorMsg(error.message);
+      return;
+    }
+    setCodeSent(true);
     setView('code');
   };
 
@@ -429,25 +435,23 @@ export const WelcomeAuthScreen: React.FC = () => {
         finishCompany(cleanEmail);
         return;
       }
-      setView('details');
+      void enterWorker(cleanEmail);
     };
     if (!supabase || !codeSent) {
-      finish();
+      hapticError();
+      setErrorMsg(state.language === 'nl' ? 'Vraag eerst een nieuwe code aan.' : 'Request a new code first.');
       return;
     }
-    void supabase.auth.verifyOtp({ email: cleanEmail, token: code.trim(), type: 'email' }).then(({ error }) => {
-      if (!error) {
-        finish();
+    void supabase.auth.verifyOtp({ email: cleanEmail, token: code.trim(), type: 'email' }).then(async ({ data, error }) => {
+      if (error || !data.session) {
+        hapticError();
+        setErrorMsg(error?.message || (state.language === 'nl' ? 'Die code klopt niet. Kijk in je e-mail en probeer opnieuw.' : 'That code does not match. Check your email and try again.'));
         return;
       }
-      hapticError();
-      setErrorMsg(
-        state.language === 'nl'
-          ? 'Die code klopt niet. Kijk in je e-mail en probeer opnieuw.'
-          : 'That code does not match. Check your email and try again.'
-      );
-    }).catch(() => {
       finish();
+    }).catch((caught: unknown) => {
+      hapticError();
+      setErrorMsg(caught instanceof Error ? caught.message : (state.language === 'nl' ? 'De code kon niet worden gecontroleerd.' : 'The code could not be checked.'));
     });
   };
 
@@ -605,7 +609,19 @@ export const WelcomeAuthScreen: React.FC = () => {
               }
               const cleanIban = normalizeIban(signupIban);
               setSignupIban(cleanIban);
-              finishWorker(email.trim().toLowerCase(), fullName.trim());
+              const cleanEmail = email.trim().toLowerCase();
+              finishWorker(cleanEmail, fullName.trim());
+              void pushWorkerProfile({
+                ...state.profile,
+                fullName: fullName.trim(),
+                phone: signupPhone.trim(),
+                iban: cleanIban,
+                email: cleanEmail,
+                city: state.profile.city,
+              }).then((message) => {
+                if (message) reportSyncError(message);
+              });
+              void refreshRemote();
             })}
           </View>
         </SafeAreaView>

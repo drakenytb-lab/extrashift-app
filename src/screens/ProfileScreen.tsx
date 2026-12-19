@@ -18,6 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { brandConfig } from '../config/brand';
 import { formatEuro } from '../i18n';
 import { useApp } from '../state/AppContext';
+import { workerIsVerified } from '../utils/profileReady';
 import { LanguagePickerModal } from '../components/LanguagePickerModal';
 import { LanguageButton } from '../components/LanguageButton';
 import { PrimaryButton } from '../components/PrimaryButton';
@@ -326,7 +327,7 @@ export const ProfileScreen: React.FC = () => {
             <SettingRow
               icon="shield-checkmark-outline"
               label={state.language === 'nl' ? 'Verificatie' : 'Verification'}
-              value={state.profile.verificationStatus === 'verified' || (state.profile.idVerified && state.profile.bsnLast4 && state.profile.rightToWorkNl && state.profile.verificationStatus !== 'pending')
+              value={workerIsVerified(state.profile)
                 ? (state.language === 'nl' ? 'Geverifieerd' : 'Verified')
                 : state.profile.verificationStatus === 'pending' || state.profile.verificationStatus === 'in_progress' || state.profile.verificationStatus === 'submitted'
                   ? (state.language === 'nl' ? 'In behandeling' : 'In progress')

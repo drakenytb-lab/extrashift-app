@@ -8,6 +8,7 @@ export interface RemoteBundle {
   company: Partial<CompanyProfile> | null;
   payouts: PayoutRecord[];
   verification: Partial<WorkerProfile> | null;
+  workerProfile?: Partial<WorkerProfile> | null;
 }
 
 async function userId(): Promise<string | null> {
@@ -119,7 +120,7 @@ export async function pullMarketplace(): Promise<RemoteBundle | null> {
     client.from('companies').select('*').eq('id', id).maybeSingle(),
     client.from('payouts').select('*').eq('worker_id', id),
     client.from('verifications').select('*').eq('worker_id', id).maybeSingle(),
-    client.from('profiles').select('verified').eq('id', id).maybeSingle(),
+    client.from('profiles').select('verified, iban, full_name, phone, city').eq('id', id).maybeSingle(),
   ]);
 
   const shifts: Shift[] = [];
@@ -236,7 +237,31 @@ export async function pullMarketplace(): Promise<RemoteBundle | null> {
       ? { verificationStatus: 'verified' as const, idVerified: true }
       : null;
 
-  return { shifts, applications, applicants, company, payouts, verification };
+  const workerProfile: Partial<WorkerProfile> | null = profileRow
+    ? {
+        ...(profileRow.full_name ? { fullName: String(profileRow.full_name) } : {}),
+        ...(profileRow.phone ? { phone: String(profileRow.phone) } : {}),
+        ...(profileRow.city ? { city: String(profileRow.city) } : {}),
+        ...(profileRow.iban ? { iban: String(profileRow.iban) } : {}),
+      }
+    : null;
+
+  return { shifts, applications, applicants, company, payouts, verification, workerProfile };
+}
+
+export async function fetchWorkerProfile(): Promise<Partial<WorkerProfile> | null> {
+  const client = supabase;
+  const id = await userId();
+  if (!client || !id) return null;
+  const { data } = await client.from('profiles').select('full_name, phone, city, iban, verified').eq('id', id).maybeSingle();
+  if (!data) return null;
+  return {
+    fullName: data.full_name ? String(data.full_name) : '',
+    phone: data.phone ? String(data.phone) : '',
+    city: data.city ? String(data.city) : '',
+    iban: data.iban ? String(data.iban) : '',
+    idVerified: Boolean(data.verified),
+  };
 }
 
 async function uploadVerificationPhoto(userIdValue: string, uri: string): Promise<string | null> {
@@ -333,6 +358,7 @@ export async function pushWorkerProfile(profile: WorkerProfile): Promise<string 
     full_name: profile.fullName,
     city: profile.city,
     phone: profile.phone,
+    iban: profile.iban || null,
   });
   return errorText(result.error);
 }

@@ -91,6 +91,24 @@ export const DEFAULT_FILTERS: ShiftFilters = {
   noDutchOnly: false,
 };
 
+export const EMPTY_WORKER_PROFILE: WorkerProfile = {
+  fullName: '',
+  city: '',
+  phone: '',
+  email: '',
+  iban: '',
+  kvkNumber: '',
+  btwNumber: '',
+  workMode: 'flex',
+  preferredSectors: [],
+  certificates: [],
+  idVerified: false,
+  verificationStatus: 'none',
+  rating: 0,
+  reliabilityScore: 100,
+  completedShiftsCount: 0,
+};
+
 export const DEFAULT_PROFILE: WorkerProfile = {
   fullName: 'Alex van Dijk',
   city: 'Tilburg',

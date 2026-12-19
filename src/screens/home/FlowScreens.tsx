@@ -25,6 +25,7 @@ import {
   TravelPills,
 } from '../../components/home/ShiftExperience';
 import { useAmsterdamClock, useLiveQuote } from '../../components/home/useLiveQuote';
+import { isDemoMode } from '../../lib/supabaseClient';
 import { confirmOpenGoogleMaps, open9292 } from '../../components/home/placeLinks';
 import { iconSlotStyle, poppinsTextStyle } from '../../components/home/poppinsAlign';
 import { BrandLogo } from '../../components/home/BrandLogo';
@@ -297,7 +298,10 @@ export const NotificationDetailScreen: React.FC = () => {
   }, [route.params.noticeId]);
   const company = noticeCompany(item?.kind || 'live');
   const { state } = useApp();
-  const card = demoLiveCards(amsterdamClock().minutes, state.language).find((row) => row.company === company) || demoLiveCards(amsterdamClock().minutes, state.language)[0];
+  const liveSession = Boolean(state.sessionEmail) && !isDemoMode;
+  const card = liveSession
+    ? undefined
+    : demoLiveCards(amsterdamClock().minutes, state.language).find((row) => row.company === company) || demoLiveCards(amsterdamClock().minutes, state.language)[0];
   const pay = card ? computeLivePay(card, amsterdamClock().minutes) : null;
   const openShift = () => {
     if (!card) return;
@@ -555,6 +559,7 @@ function useShift(shiftId: string | undefined) {
   return useMemo(() => {
     const stored = state.shifts.find((item) => item.id === shiftId);
     if (stored || !shiftId) return stored;
+    if (state.sessionEmail && !isDemoMode) return undefined;
     const card = demoLiveCards(amsterdamClock().minutes, state.language).find((item) => item.id === shiftId);
     return card ? shiftFromCard(card) : undefined;
   }, [state.shifts, shiftId, state.language]);

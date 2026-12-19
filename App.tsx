@@ -20,6 +20,7 @@ import { AppProvider } from './src/state/AppContext';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { applyShotUrl } from './src/shot/iosShot';
 import { AppLoading } from './src/components/AppLoading';
+import { SyncErrorBanner } from './src/components/SyncErrorBanner';
 
 // Default font for any text without an explicit family.
 function applyDefaultFont(Component: unknown) {
@@ -57,6 +58,7 @@ export default function App({ shot }: { shot?: string }) {
       <AppProvider>
         <StatusBar style="dark" />
         <View style={{ flex: 1, backgroundColor: '#F4F6F8' }}>
+          <SyncErrorBanner />
           <RootNavigator />
         </View>
       </AppProvider>

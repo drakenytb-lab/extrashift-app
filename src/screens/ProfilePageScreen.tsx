@@ -12,6 +12,8 @@ import { pickLibraryImage } from '../utils/pickImage';
 import { workerIsVerified, workerVerificationPending } from '../utils/profileReady';
 import { isValidBsn } from '../utils/bsn';
 import { currentUserId } from '../services/sync';
+import { supabase } from '../lib/supabaseClient';
+import { isValidIban, normalizeIban } from '../utils/iban';
 import { openPersonaInquiry } from '../lib/persona';
 import { formatIban, workerDisplayName } from '../i18n/shiftCopy';
 import { PhoneField } from '../components/PhoneField';
@@ -54,19 +56,43 @@ export const ProfilePageScreen: React.FC = () => {
     : page === 'iban' ? 'IBAN'
     : '';
 
+  const [personalError, setPersonalError] = useState('');
+  const [ibanError, setIbanError] = useState('');
+
   const savePersonal = () => {
-    updateProfile({
-      city: city.trim() || state.profile.city,
-      phone: phone.trim(),
-      email: email.trim(),
+    const nextEmail = email.trim().toLowerCase();
+    const applyLocal = () => {
+      updateProfile({
+        city: city.trim() || state.profile.city,
+        phone: phone.trim(),
+        email: nextEmail || state.profile.email,
+      });
+      navigation.goBack();
+    };
+    if (!supabase || !nextEmail || nextEmail === state.profile.email.trim().toLowerCase()) {
+      applyLocal();
+      return;
+    }
+    void supabase.auth.updateUser({ email: nextEmail }).then(({ error }) => {
+      if (error) {
+        setPersonalError(error.message);
+        return;
+      }
+      setPersonalError(nl ? 'Bevestig het nieuwe e-mailadres via de link in je inbox.' : 'Confirm the new email address with the link in your inbox.');
+      applyLocal();
+    }).catch((error: unknown) => {
+      setPersonalError(error instanceof Error ? error.message : 'Could not update email.');
     });
-    navigation.goBack();
   };
 
   const requestIban = () => {
-    const next = iban.replace(/\s/g, '').toUpperCase();
-    if (next.length < 8) return;
-    updateProfile({ ibanPending: next });
+    const next = normalizeIban(iban);
+    if (!isValidIban(next)) {
+      setIbanError(nl ? 'Dit IBAN is ongeldig. Voorbeeld: NL91ABNA0417164300.' : 'This IBAN is invalid. Example: NL91ABNA0417164300.');
+      return;
+    }
+    setIbanError('');
+    updateProfile({ iban: next, ibanPending: undefined });
     navigation.goBack();
   };
 
@@ -95,6 +121,7 @@ export const ProfilePageScreen: React.FC = () => {
             <Text style={styles.field}>{nl ? 'Telefoon' : 'Phone'}</Text>
             <PhoneField value={phone} onChange={setPhone} language={state.language} />
             <Field label="Email" value={email} onChangeText={setEmail} placeholder="name@email.com" keyboardType="email-address" focused={focus === 'email'} onFocus={() => setFocus('email')} />
+            {personalError ? <Text style={styles.error}>{personalError}</Text> : null}
             <PrimaryButton label={t.profile.saveChanges} onPress={savePersonal} />
           </View>
         ) : null}
@@ -168,15 +195,22 @@ export const ProfilePageScreen: React.FC = () => {
                 void (async () => {
                   const referenceId = (await currentUserId()) || state.sessionEmail || 'local-worker';
                   const redirect = await openPersonaInquiry(referenceId);
+                  if (!redirect) {
+                    setVerifyBusy(false);
+                    setVerifyError(nl ? 'Verificatie is niet afgerond. Tik hieronder om het opnieuw te proberen.' : "Verification wasn't completed. Tap below to try again.");
+                    return;
+                  }
+                  const failed = redirect.status === 'failed' || redirect.status === 'declined';
+                  const approved = redirect.status === 'approved' || redirect.status === 'completed';
                   const error = await submitVerification({
                     bsnLast4: last4(digits),
                     rightToWorkNl: true,
-                    personaInquiryId: redirect?.inquiryId,
-                    personaStatus: redirect?.status || 'submitted',
-                    status: redirect?.status === 'approved' || redirect?.status === 'completed' ? 'approved' : 'pending',
+                    personaInquiryId: redirect.inquiryId,
+                    personaStatus: redirect.status || 'submitted',
+                    status: approved ? 'approved' : failed ? 'rejected' : 'pending',
                   });
                   setVerifyBusy(false);
-                  if (error) setVerifyError(nl ? `Supabase weigerde de verificatie: ${error}` : `Supabase rejected the verification: ${error}`);
+                  if (error) setVerifyError(error);
                 })();
               }}
             />
@@ -211,38 +245,25 @@ export const ProfilePageScreen: React.FC = () => {
           <View style={styles.card}>
             <Text style={styles.lead}>
               {nl
-                ? 'Een IBAN-wijziging is een verzoek. Extra Shift keurt het goed. Het IBAN moet op dezelfde naam staan als het account en kan niet op een andere naam staan.'
-                : 'An IBAN change is a request that Extra Shift approves. The IBAN must be in the same name as the account, and cannot be in another name.'}
+                ? 'Het IBAN moet op dezelfde naam staan als het account.'
+                : 'The IBAN must be in the same name as the account.'}
             </Text>
             <Text style={styles.field}>{nl ? 'Huidig IBAN' : 'Current IBAN'}</Text>
             <View style={styles.locked}>
               <Text style={styles.lockedText}>{state.profile.iban || (nl ? 'Nog geen IBAN' : 'No IBAN yet')}</Text>
             </View>
-            {state.profile.ibanPending ? (
-              <View style={styles.pending}>
-                <Text style={styles.pendingTitle}>{nl ? 'In behandeling' : 'Pending'}</Text>
-                <Text style={styles.lead}>{state.profile.ibanPending}</Text>
-                <Text style={styles.hint}>
-                  {nl
-                    ? 'We gebruiken je huidige IBAN tot dit verzoek is goedgekeurd.'
-                    : 'Your current IBAN stays in use until this request is approved.'}
-                </Text>
-              </View>
-            ) : (
-              <>
-                <Field
-                  label={nl ? 'Nieuw IBAN' : 'New IBAN'}
-                  value={iban}
-                  onChangeText={(value) => setIban(formatIban(value))}
-                  placeholder="NL00 BANK 0000 0000 00"
-                  autoCapitalize="characters"
-                  focused={focus === 'iban'}
-                  onFocus={() => setFocus('iban')}
-                  iban
-                />
-                <PrimaryButton label={nl ? 'Verzoek indienen' : 'Submit request'} onPress={requestIban} />
-              </>
-            )}
+            <Field
+              label={nl ? 'Nieuw IBAN' : 'New IBAN'}
+              value={iban}
+              onChangeText={(value) => { setIban(formatIban(value)); setIbanError(''); }}
+              placeholder="NL00 BANK 0000 0000 00"
+              autoCapitalize="characters"
+              focused={focus === 'iban'}
+              onFocus={() => setFocus('iban')}
+              iban
+            />
+            {ibanError ? <Text style={styles.error}>{ibanError}</Text> : null}
+            <PrimaryButton label={nl ? 'IBAN opslaan' : 'Save IBAN'} onPress={requestIban} />
           </View>
         ) : null}
       </ScrollView>

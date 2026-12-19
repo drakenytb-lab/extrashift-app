@@ -7,7 +7,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { FULL_TIME_JOBS } from '../data/homeCatalog';
-import { listingCover } from '../data/listingCover';
+import { companyCover } from '../data/companyCovers';
 import { formatEuro, formatShortDate } from '../i18n';
 import { translateShiftTitle } from '../i18n/shiftCopy';
 import { useApp } from '../state/AppContext';
@@ -82,7 +82,7 @@ export const CompanyPublicScreen: React.FC = () => {
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }} bounces={false} overScrollMode="never">
         <View style={[styles.coverWrap, { height: heroHeight }]}>
           <View style={[styles.cover, { height: heroHeight }]}>
-            <Image source={listingCover(name)} style={styles.coverImage} resizeMode="cover" />
+            <Image source={companyCover(name)} style={styles.coverImage} resizeMode="cover" />
             <LinearGradient colors={['rgba(12,10,18,0.18)', 'rgba(12,10,18,0.55)']} style={StyleSheet.absoluteFill} />
             <Pressable onPress={() => navigation.goBack()} hitSlop={8} style={({ pressed }) => [styles.back, { marginTop: insets.top + 8 }, pressed && { opacity: 0.75 }]}>
               <Ionicons name="arrow-back" size={20} color="#15131F" />

@@ -556,7 +556,7 @@ const styles = StyleSheet.create({
     borderColor: '#EFEBF8',
   },
   badgeInitials: { fontFamily: 'Poppins_700Bold', color: '#7C3AED', fontSize: 14 },
-  hero: { minHeight: 340, justifyContent: 'space-between', overflow: 'hidden' },
+  hero: { minHeight: 240, justifyContent: 'space-between', overflow: 'hidden' },
   heroTopBar: {
     minHeight: 48,
     paddingHorizontal: 16,
@@ -601,7 +601,7 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
   },
-  heroCopy: { paddingHorizontal: 22, paddingBottom: 44, paddingTop: 28 },
+  heroCopy: { paddingHorizontal: 22, paddingBottom: 28, paddingTop: 12 },
   heroKicker: {
     color: 'rgba(255,255,255,0.72)',
     fontFamily: 'Poppins_500Medium',

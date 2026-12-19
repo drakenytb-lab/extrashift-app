@@ -365,7 +365,8 @@ export const HomeMockScreen: React.FC<{
 
   const asapCards = useMemo(() => {
     const owned = shiftsForWorkerBrowse(state.shifts, isDemoMode).filter((shift) => !shift.id.startsWith('demo-'));
-    const pool = owned.length > 0 ? owned : state.shifts.filter((shift) => !shift.id.startsWith('demo-'));
+    const liveSession = Boolean(state.sessionEmail) && !isDemoMode;
+    const pool = liveSession ? owned : owned.length > 0 ? owned : state.shifts.filter((shift) => !shift.id.startsWith('demo-'));
     const cards = pool
       .filter((shift) => shift.spotsLeft > 0 && (shift.dateISO === today || shift.dateISO === tomorrow))
       .map((shift) => ({
@@ -388,10 +389,10 @@ export const HomeMockScreen: React.FC<{
       if (sort === 'start') return a.teamStart.localeCompare(b.teamStart);
       return rank(a) - rank(b) || b.rate - a.rate;
     });
-  }, [state.shifts, state.language, state.profile.certificates, today, tomorrow, origin, radius, minRate, categories, travelMode, sort]);
+  }, [state.shifts, state.language, state.profile.certificates, state.sessionEmail, today, tomorrow, origin, radius, minRate, categories, travelMode, sort]);
 
   const fullJobs = useMemo(
-    () => FULL_TIME_JOBS.filter((job) => {
+    () => (isDemoMode ? FULL_TIME_JOBS : []).filter((job) => {
       const hourly = job.salaryMonth / Math.max(1, job.hoursWeek * 4.3);
       if (hourly < minRate) return false;
       if (!passesHomeCard(
