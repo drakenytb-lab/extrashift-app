@@ -114,7 +114,7 @@ export async function pullMarketplace(): Promise<RemoteBundle | null> {
   const id = await userId();
   if (!client || !id) return null;
 
-  const [{ data: shiftRows }, { data: appRows }, { data: companyRow }, { data: payoutRows }, { data: verificationRow }, { data: profileRow }] = await Promise.all([
+  const [shiftsResult, appsResult, companyResult, payoutsResult, verificationResult, profileResult] = await Promise.all([
     client.from('shifts').select('payload, hourly_pay, urgent, spots_left'),
     client.from('applications').select('payload, status, worker_id, shift_id, id'),
     client.from('companies').select('*').eq('id', id).maybeSingle(),
@@ -122,6 +122,14 @@ export async function pullMarketplace(): Promise<RemoteBundle | null> {
     client.from('verifications').select('*').eq('worker_id', id).maybeSingle(),
     client.from('profiles').select('verified, iban, full_name, phone, city').eq('id', id).maybeSingle(),
   ]);
+  const queryError = shiftsResult.error || appsResult.error || companyResult.error || payoutsResult.error || verificationResult.error || profileResult.error;
+  if (queryError) throw new Error(queryError.message);
+  const shiftRows = shiftsResult.data;
+  const appRows = appsResult.data;
+  const companyRow = companyResult.data;
+  const payoutRows = payoutsResult.data;
+  const verificationRow = verificationResult.data;
+  const profileRow = profileResult.data;
 
   const shifts: Shift[] = [];
   for (const row of shiftRows ?? []) {
@@ -211,7 +219,7 @@ export async function pullMarketplace(): Promise<RemoteBundle | null> {
   const payouts: PayoutRecord[] = (payoutRows ?? []).map((row) => ({
     id: String(row.id),
     createdAt: String(row.created_at || new Date().toISOString()),
-    type: 'directpay',
+    type: row.type === 'standard' ? 'standard' : 'directpay',
     applicationIds: Array.isArray(row.application_ids) ? row.application_ids.map(String) : [],
     grossAmount: Number(row.gross_amount ?? 0),
     feeAmount: 0,
@@ -253,7 +261,8 @@ export async function fetchWorkerProfile(): Promise<Partial<WorkerProfile> | nul
   const client = supabase;
   const id = await userId();
   if (!client || !id) return null;
-  const { data } = await client.from('profiles').select('full_name, phone, city, iban, verified').eq('id', id).maybeSingle();
+  const { data, error } = await client.from('profiles').select('full_name, phone, city, iban, verified').eq('id', id).maybeSingle();
+  if (error) throw new Error(error.message);
   if (!data) return null;
   return {
     fullName: data.full_name ? String(data.full_name) : '',
@@ -335,7 +344,7 @@ export async function pushPayout(payout: PayoutRecord): Promise<string | null> {
   const client = supabase;
   const id = await userId();
   if (!client || !id) return null;
-  const result = await client.from('payouts').upsert({
+  const row = {
     id: payout.id,
     worker_id: id,
     application_ids: payout.applicationIds,
@@ -344,7 +353,14 @@ export async function pushPayout(payout: PayoutRecord): Promise<string | null> {
     iban_masked: payout.ibanMasked,
     status: payout.status === 'paid' ? 'paid' : 'processing',
     created_at: payout.createdAt,
-  });
+    type: payout.type,
+  };
+  const result = await client.from('payouts').upsert(row);
+  if (result.error && /type/i.test(result.error.message)) {
+    const { type: _type, ...withoutType } = row;
+    const retry = await client.from('payouts').upsert(withoutType);
+    return errorText(retry.error);
+  }
   return errorText(result.error);
 }
 

@@ -611,17 +611,18 @@ export const WelcomeAuthScreen: React.FC = () => {
               setSignupIban(cleanIban);
               const cleanEmail = email.trim().toLowerCase();
               finishWorker(cleanEmail, fullName.trim());
-              void pushWorkerProfile({
-                ...state.profile,
-                fullName: fullName.trim(),
-                phone: signupPhone.trim(),
-                iban: cleanIban,
-                email: cleanEmail,
-                city: state.profile.city,
-              }).then((message) => {
+              void (async () => {
+                const message = await pushWorkerProfile({
+                  ...state.profile,
+                  fullName: fullName.trim(),
+                  phone: signupPhone.trim(),
+                  iban: cleanIban,
+                  email: cleanEmail,
+                  city: state.profile.city,
+                });
                 if (message) reportSyncError(message);
-              });
-              void refreshRemote();
+                await refreshRemote();
+              })();
             })}
           </View>
         </SafeAreaView>
@@ -1096,7 +1097,8 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surface,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    borderRadius: theme.radius.pill,
+    borderRadius: 14,
+    borderCurve: 'continuous',
     paddingHorizontal: 12,
     paddingVertical: 7,
     ...theme.shadow.soft,
@@ -1181,7 +1183,8 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 8,
     paddingHorizontal: 12,
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     backgroundColor: theme.colors.surface,
     borderWidth: 1,
     borderColor: theme.colors.border,
@@ -1196,7 +1199,8 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.secondarySurface,
     borderWidth: 1,
     borderColor: theme.colors.primaryBorder,
-    borderRadius: 999,
+    borderRadius: 12,
+    borderCurve: 'continuous',
     paddingHorizontal: 10,
     paddingVertical: 5,
   },

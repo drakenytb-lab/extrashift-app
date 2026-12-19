@@ -9,6 +9,7 @@ import { getTranslations, normalizeLanguage, type TranslationSchema } from '../i
 import { detectDefaultWorkerLanguage, readWebEntry } from '../lib/deviceLanguage';
 import { supabase } from '../lib/supabaseClient';
 import { workerSeesApplication } from '../lib/ownership';
+import { isValidIban } from '../utils/iban';
 import {
   pullMarketplace,
   pushApplication,
@@ -62,6 +63,7 @@ interface AppContextValue {
   setShiftUrgent: (shiftId: string, urgent: boolean) => void;
   settleApplicant: (applicantId: string, outcome: 'completed' | 'no_show') => void;
   refreshRemote: () => Promise<void>;
+  clearLandOnProfile: () => void;
   syncError: string | null;
   clearSyncError: () => void;
   reportSyncError: (message: string) => void;
@@ -306,6 +308,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             ...parsed,
             sessionEmail: parsed.sessionEmail ?? '',
             localAccounts: Array.isArray(parsed.localAccounts) ? parsed.localAccounts : [],
+            landOnProfile: false,
             language: normalizeLanguage(
               entry.lang ?? (entry.portal === 'employer' ? entryLanguage : (parsed.language ?? prev.language))
             ),
@@ -371,30 +374,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const approved = parsed.status === 'approved' || parsed.status === 'completed';
           const rejected = parsed.status === 'failed' || parsed.status === 'declined';
           setState((prev) => {
-            if (!prev.profile.bsnLast4) return prev;
-            void pushVerification({
-              bsnLast4: prev.profile.bsnLast4,
-              rightToWorkNl: Boolean(prev.profile.rightToWorkNl),
+            const nextStatus = approved ? 'approved' : rejected ? 'rejected' : 'pending';
+            const personaPatch = {
               personaInquiryId: parsed.inquiryId || prev.profile.personaInquiryId,
               personaStatus: parsed.status || prev.profile.personaStatus,
-              status: approved ? 'approved' : rejected ? 'rejected' : 'pending',
-            }).then((error) => {
-              if (error) {
-                setSyncError(error);
-                return;
-              }
-              setState((current) => ({
-                ...current,
-                profile: {
-                  ...current.profile,
-                  personaInquiryId: parsed.inquiryId || current.profile.personaInquiryId,
-                  personaStatus: parsed.status || current.profile.personaStatus,
-                  verificationStatus: approved ? 'approved' : rejected ? 'rejected' : 'pending',
-                  idVerified: approved,
-                },
-              }));
-            });
-            return prev;
+              verificationStatus: nextStatus as WorkerProfile['verificationStatus'],
+              idVerified: approved,
+            };
+            if (prev.profile.bsnLast4) {
+              void pushVerification({
+                bsnLast4: prev.profile.bsnLast4,
+                rightToWorkNl: Boolean(prev.profile.rightToWorkNl),
+                personaInquiryId: personaPatch.personaInquiryId,
+                personaStatus: personaPatch.personaStatus,
+                status: nextStatus,
+              }).then((error) => {
+                if (error) setSyncError(error);
+              });
+            }
+            return { ...prev, profile: { ...prev.profile, ...personaPatch } };
           });
         }
       }
@@ -413,7 +411,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     if (!hydrated) return;
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(() => {});
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, landOnProfile: false })).catch(() => {});
   }, [state, hydrated]);
 
   const setLanguage = (lang: LanguageCode, markSelected = true) => {
@@ -502,10 +500,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         languagesSpoken: updates.languagesSpoken,
       }),
     }));
-    setState((prev) => {
-      void pushWorkerProfile({ ...prev.profile, ...updates }).then(noteSync);
-      return prev;
-    });
+    void pushWorkerProfile({ ...state.profile, ...updates }).then(noteSync);
   };
 
   const updateCompanyProfile = (updates: Partial<CompanyProfile>) => {
@@ -629,9 +624,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const refreshRemote = React.useCallback(async () => {
-    const bundle = await pullMarketplace();
-    if (!bundle) return;
-    setState((prev) => mergeRemoteState(prev, bundle));
+    try {
+      const bundle = await pullMarketplace();
+      if (!bundle) return;
+      setState((prev) => mergeRemoteState(prev, bundle));
+    } catch (error) {
+      setSyncError(error instanceof Error ? error.message : 'Could not refresh from Supabase.');
+    }
   }, []);
 
   useEffect(() => {
@@ -640,9 +639,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     void (async () => {
       const { data } = await supabase.auth.getSession();
       if (!active || !data.session) return;
-      const bundle = await pullMarketplace();
-      if (!active || !bundle) return;
-      setState((prev) => mergeRemoteState(prev, bundle));
+      try {
+        const bundle = await pullMarketplace();
+        if (!active || !bundle) return;
+        setState((prev) => mergeRemoteState(prev, bundle));
+      } catch (error) {
+        if (active) setSyncError(error instanceof Error ? error.message : 'Could not refresh from Supabase.');
+      }
     })();
     return () => {
       active = false;
@@ -960,39 +963,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     workerRating: number
   ) => {
     const safeRating = Math.min(5, Math.max(1, Math.round(workerRating)));
-    setState((prev) => {
-      const app = prev.applications.find((a) => a.id === applicationId);
-      if (!app) return prev;
-      const shift = prev.shifts.find((s) => s.id === app.shiftId);
-      if (!shift) return prev;
-
-      const billableHours = Math.max(0.25, workedMinutes / 60);
-      const grossEarnings = Number((billableHours * shift.hourlyRate).toFixed(2));
-      const travelCompensation = Number(
-        (shift.distanceKm * 2 * shift.travelAllowancePerKm).toFixed(2)
-      );
-      const updated = prev.applications.map((a) =>
-        a.id === applicationId
-          ? {
-              ...a,
-              status: 'submitted' as const,
-              checkedOutAt: new Date().toISOString(),
-              workedMinutes,
-              breakMinutes,
-              grossEarnings,
-              travelCompensation,
-              workerRating: safeRating,
-            }
-          : a
-      );
-      const submitted = updated.find((a) => a.id === applicationId);
-      if (submitted) void pushApplication(submitted, null).then(noteSync);
-
-      return {
-        ...prev,
-        applications: updated,
-      };
-    });
+    const app = state.applications.find((a) => a.id === applicationId);
+    const shift = app ? state.shifts.find((s) => s.id === app.shiftId) : undefined;
+    if (!app || !shift) return;
+    const billableHours = Math.max(0.25, workedMinutes / 60);
+    const submitted = {
+      ...app,
+      status: 'submitted' as const,
+      checkedOutAt: new Date().toISOString(),
+      workedMinutes,
+      breakMinutes,
+      grossEarnings: Number((billableHours * shift.hourlyRate).toFixed(2)),
+      travelCompensation: Number((shift.distanceKm * 2 * shift.travelAllowancePerKm).toFixed(2)),
+      workerRating: safeRating,
+    };
+    setState((prev) => ({
+      ...prev,
+      applications: prev.applications.map((a) => (a.id === applicationId ? submitted : a)),
+    }));
+    void pushApplication(submitted, null).then(noteSync);
   };
 
   const demoApproveHours = (applicationId: string) => {
@@ -1016,6 +1005,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const viewer = state.sessionEmail || state.profile.email;
     const approvedApps = state.applications.filter((a) => a.status === 'approved' && workerSeesApplication(a, viewer));
     if (approvedApps.length === 0) return null;
+    if (!isValidIban(state.profile.iban)) return null;
 
     const grossAmount = Number(
       approvedApps
@@ -1556,6 +1546,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setShiftUrgent,
     settleApplicant,
     refreshRemote,
+    clearLandOnProfile: () => setState((prev) => (prev.landOnProfile ? { ...prev, landOnProfile: false } : prev)),
     syncError,
     clearSyncError: () => setSyncError(null),
     reportSyncError: (message: string) => setSyncError(message),

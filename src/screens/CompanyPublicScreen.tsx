@@ -8,6 +8,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { FULL_TIME_JOBS } from '../data/homeCatalog';
 import { companyCover } from '../data/companyCovers';
+import { isDemoMode } from '../lib/supabaseClient';
 import { formatEuro, formatShortDate } from '../i18n';
 import { translateShiftTitle } from '../i18n/shiftCopy';
 import { useApp } from '../state/AppContext';
@@ -62,7 +63,7 @@ export const CompanyPublicScreen: React.FC = () => {
     }),
     [state.shifts, name]
   );
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Amsterdam' });
   const nowHM = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Amsterdam' });
   const shifts = useMemo(
     () => matching
@@ -73,7 +74,7 @@ export const CompanyPublicScreen: React.FC = () => {
     [matching, today, nowHM]
   );
   const sample = matching[0];
-  const jobs = FULL_TIME_JOBS.filter((job) => job.company.toLowerCase().includes(name.toLowerCase().slice(0, 6)) || job.company === name);
+  const jobs = (isDemoMode ? FULL_TIME_JOBS : []).filter((job) => job.company.toLowerCase().includes(name.toLowerCase().slice(0, 6)) || job.company === name);
 
   return (
     <View style={styles.root}>

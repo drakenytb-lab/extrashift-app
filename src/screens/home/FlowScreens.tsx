@@ -772,11 +772,12 @@ export const ContractPreviewScreen: React.FC = () => {
   const [agreed, setAgreed] = useState(getShot()?.screen === 'contract');
   if (!shift) {
     return (
-      <Shell title="Contract">
-        <View style={styles.card}><Tx style={styles.body}>Shift not found.</Tx></View>
+      <Shell title={state.language === 'nl' ? 'Contract' : 'Contract'}>
+        <View style={styles.card}><Tx style={styles.body}>{state.language === 'nl' ? 'Shift niet gevonden.' : 'Shift not found.'}</Tx></View>
       </Shell>
     );
   }
+  const nl = state.language === 'nl';
   const sign = () => {
     if (!agreed) return;
     const applicationId = joinShiftNow(shift);
@@ -784,25 +785,29 @@ export const ContractPreviewScreen: React.FC = () => {
     pushNotice({
       id: `n-${applicationId}`,
       kind: 'contract',
-      title: 'Contract signed',
-      body: `${shift.title.en} at ${shift.companyName}. You are employed by the agency or company on the contract.`,
+      title: nl ? 'Contract getekend' : 'Contract signed',
+      body: nl
+        ? `${shift.title.nl || shift.title.en} bij ${shift.companyName}. Je bent in dienst bij het bureau of het bedrijf op het contract.`
+        : `${shift.title.en} at ${shift.companyName}. You are employed by the agency or company on the contract.`,
       at: new Date().toISOString(),
       read: false,
     }).catch(() => {});
     navigation.navigate('YoureIn', { shiftId: shift.id, applicationId });
   };
   return (
-    <Shell title="Shift contract" footer={<Primary label="Sign and continue" onPress={sign} disabled={!agreed} />}>
+    <Shell title={nl ? 'Shiftcontract' : 'Shift contract'} footer={<Primary label={nl ? 'Tekenen en doorgaan' : 'Sign and continue'} onPress={sign} disabled={!agreed} />}>
       <View style={styles.card}>
-        <Tx style={styles.cardTitle}>{shift.title.en}</Tx>
+        <Tx style={styles.cardTitle}>{nl ? (shift.title.nl || shift.title.en) : shift.title.en}</Tx>
         <Tx style={styles.body}>
-          Short assignment at {shift.companyName}. The employer is the agency or the company on this shift, not Extra Shift. The break is {shift.breakMinutes} minutes. The shift ends at {shift.endTime} and cannot run longer than 12 hours.
+          {nl
+            ? `Korte opdracht bij ${shift.companyName}. De werkgever is het bureau of het bedrijf op deze shift, niet Extra Shift. De pauze is ${shift.breakMinutes} minuten. De shift eindigt om ${shift.endTime} en duurt nooit langer dan 12 uur.`
+            : `Short assignment at ${shift.companyName}. The employer is the agency or the company on this shift, not Extra Shift. The break is ${shift.breakMinutes} minutes. The shift ends at ${shift.endTime} and cannot run longer than 12 hours.`}
         </Tx>
       </View>
       {live ? <PayWords pay={live} /> : null}
       <Pressable onPress={() => setAgreed((value) => !value)} style={styles.checkRow}>
         <CheckMarkBox checked={agreed} />
-        <Tx style={styles.checkLabel}>I have read this contract and I sign it.</Tx>
+        <Tx style={styles.checkLabel}>{nl ? 'Ik heb dit contract gelezen en ik teken het.' : 'I have read this contract and I sign it.'}</Tx>
       </Pressable>
     </Shell>
   );
@@ -914,9 +919,10 @@ export const YoureInScreen: React.FC = () => {
 export const CheckInScreen: React.FC = () => {
   const navigation = useNavigation<Nav>();
   const route = useRoute<RouteProp<RootStackParamList, 'CheckIn'>>();
-  const { checkInShift } = useApp();
+  const { state, checkInShift } = useApp();
+  const nl = state.language === 'nl';
   const shift = useShift(route.params.shiftId);
-  const [note, setNote] = useState('We use your location only to confirm you are at the shift.');
+  const [note, setNote] = useState(nl ? 'We gebruiken je locatie alleen om te bevestigen dat je op de shift bent.' : 'We use your location only to confirm you are at the shift.');
   const [manual, setManual] = useState(false);
 
   const go = () => {
@@ -928,31 +934,31 @@ export const CheckInScreen: React.FC = () => {
     try {
       const perm = await Location.requestForegroundPermissionsAsync();
       if (perm.status !== 'granted') {
-        setNote('Location is off. If you are at the address you can still check in.');
+        setNote(nl ? 'Locatie staat uit. Als je op het adres bent, kun je nog steeds inchecken.' : 'Location is off. If you are at the address you can still check in.');
         setManual(true);
         return;
       }
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      setNote(`Location received (${pos.coords.latitude.toFixed(3)}, ${pos.coords.longitude.toFixed(3)}).`);
+      setNote(nl ? `Locatie ontvangen (${pos.coords.latitude.toFixed(3)}, ${pos.coords.longitude.toFixed(3)}).` : `Location received (${pos.coords.latitude.toFixed(3)}, ${pos.coords.longitude.toFixed(3)}).`);
       go();
     } catch {
-      setNote('Location is unavailable here. Check in if you are on site.');
+      setNote(nl ? 'Locatie is hier niet beschikbaar. Check in als je op locatie bent.' : 'Location is unavailable here. Check in if you are on site.');
       setManual(true);
     }
   };
 
-  const card = useMemo(() => (shift ? cardFromShift(shift, 'en') : null), [shift]);
+  const card = useMemo(() => (shift ? cardFromShift(shift, state.language) : null), [shift, state.language]);
   const live = useLiveQuote(card);
   return (
     <Shell
-      title="Check in"
+      title={nl ? 'Inchecken' : 'Check in'}
       center
       footer={
         <View style={{ gap: 8 }}>
-          <Primary label="Use my location" onPress={locate} />
+          <Primary label={nl ? 'Gebruik mijn locatie' : 'Use my location'} onPress={locate} />
           {manual ? (
             <Pressable onPress={go} style={styles.linkRow} accessibilityRole="button">
-              <Tx style={styles.linkText}>I am at the location</Tx>
+              <Tx style={styles.linkText}>{nl ? 'Ik ben op locatie' : 'I am at the location'}</Tx>
             </Pressable>
           ) : null}
         </View>
@@ -961,12 +967,12 @@ export const CheckInScreen: React.FC = () => {
       <View style={styles.heroIcon}>
         <Ionicons name="location" size={42} color="#7C3AED" />
       </View>
-      <Tx style={styles.heroHeading}>{shift?.title.en ?? 'This shift'}</Tx>
+      <Tx style={styles.heroHeading}>{shift ? (nl ? (shift.title.nl || shift.title.en) : shift.title.en) : (nl ? 'Deze shift' : 'This shift')}</Tx>
       <Tx style={styles.heroSub}>{shift?.companyName}</Tx>
       <View style={styles.card}>
-        <InfoRow icon="time-outline" label="Arrive" value={live ? formatHM(live.arriveMin) : 'When you get there'} />
-        <InfoRow icon="navigate-outline" label="Distance" value={shift ? `${shift.distanceKm.toFixed(1).replace('.', ',')} km` : '—'} />
-        <InfoRow icon="radio-outline" label="Status" value={manual ? 'Location off · you can still check in' : note} />
+        <InfoRow icon="time-outline" label={nl ? 'Aankomst' : 'Arrive'} value={live ? formatHM(live.arriveMin) : (nl ? 'Als je er bent' : 'When you get there')} />
+        <InfoRow icon="navigate-outline" label={nl ? 'Afstand' : 'Distance'} value={shift ? `${shift.distanceKm.toFixed(1).replace('.', ',')} km` : '—'} />
+        <InfoRow icon="radio-outline" label="Status" value={manual ? (nl ? 'Locatie uit · je kunt nog inchecken' : 'Location off · you can still check in') : note} />
       </View>
       {shift?.address ? <MapThumb address={shift.address} /> : null}
     </Shell>
@@ -979,18 +985,27 @@ const SLIDES: Array<{ icon: keyof typeof Ionicons.glyphMap; title: string; body:
   { icon: 'alert-circle-outline', title: 'If something feels unsafe', body: 'Stop and tell the team lead. Then confirm below.' },
 ];
 
+const SLIDES_NL: Array<{ icon: keyof typeof Ionicons.glyphMap; title: string; body: string }> = [
+  { icon: 'eye-outline', title: 'Let op waar je loopt', body: 'Kijk waar je loopt. Draag een hesje en dichte schoenen als de locatie dat vraagt.' },
+  { icon: 'cafe-outline', title: 'Pauzes en uren', body: 'Het bedrijf bepaalt de pauze. Werk niet langer dan 12 uur.' },
+  { icon: 'alert-circle-outline', title: 'Als iets onveilig voelt', body: 'Stop en zeg het tegen de teamleider. Bevestig daarna hieronder.' },
+];
+
 export const SafetyBriefingScreen: React.FC = () => {
   const navigation = useNavigation<Nav>();
   const route = useRoute<RouteProp<RootStackParamList, 'SafetyBriefing'>>();
+  const { state } = useApp();
+  const nl = state.language === 'nl';
+  const slides = nl ? SLIDES_NL : SLIDES;
   const [step, setStep] = useState(0);
   const [ok, setOk] = useState(false);
-  const last = step === SLIDES.length - 1;
-  const slide = SLIDES[step];
+  const last = step === slides.length - 1;
+  const slide = slides[step];
   return (
     <Shell
-      title={`Safety ${step + 1} / ${SLIDES.length}`}
+      title={nl ? `Veiligheid ${step + 1} / ${slides.length}` : `Safety ${step + 1} / ${slides.length}`}
       center
-      footer={<Primary label={last ? 'Start shift' : 'Next'} disabled={last && !ok} onPress={() => {
+      footer={<Primary label={last ? (nl ? 'Start shift' : 'Start shift') : (nl ? 'Volgende' : 'Next')} disabled={last && !ok} onPress={() => {
         if (!last) {
           setStep((value) => value + 1);
           return;
@@ -1000,7 +1015,7 @@ export const SafetyBriefingScreen: React.FC = () => {
       }} />}
     >
       <View style={styles.dots}>
-        {SLIDES.map((item, index) => (
+        {slides.map((item, index) => (
           <View key={item.title} style={[styles.dot, index === step && styles.dotOn]} />
         ))}
       </View>
@@ -1012,7 +1027,7 @@ export const SafetyBriefingScreen: React.FC = () => {
       {last ? (
         <Pressable onPress={() => setOk((value) => !value)} style={styles.checkCard}>
           <CheckMarkBox checked={ok} />
-          <Tx style={styles.checkLabel}>I understand the briefing.</Tx>
+          <Tx style={styles.checkLabel}>{nl ? 'Ik begrijp de briefing.' : 'I understand the briefing.'}</Tx>
         </Pressable>
       ) : null}
     </Shell>
@@ -1053,14 +1068,18 @@ export const ActiveShiftScreen: React.FC = () => {
   const clockLabel = `${eh}h ${String(em).padStart(2, '0')}m`;
   const hourlyNet = pay && pay.hours > 0 ? pay.net / pay.hours : 0;
   const earned = Math.min(pay?.net ?? 0, Math.max(0, hourlyNet * (elapsed / 3600)));
-  const workedMin = Math.round((pay?.hours ?? 0) * 60);
+  const application = state.applications.find((item) => item.id === route.params.applicationId);
+  const checkedInMs = application?.checkedInAt ? Date.parse(application.checkedInAt) : startedAt;
+  const elapsedMin = Math.max(1, Math.round((now - checkedInMs) / 60000));
+  const scheduledMin = Math.round((pay?.hours ?? 0) * 60);
+  const workedMin = elapsedMin < 2 && scheduledMin > 0 ? scheduledMin : Math.min(scheduledMin || elapsedMin, elapsedMin);
   const finish = () => {
     checkOutShift(route.params.applicationId, workedMin, breakMin, rating);
     pushNotice({
       id: `pay-${route.params.applicationId}`,
       kind: 'pay',
-      title: 'Hours submitted',
-      body: 'The employer must approve your hours before Instant Payment is available.',
+      title: state.language === 'nl' ? 'Uren ingediend' : 'Hours submitted',
+      body: state.language === 'nl' ? 'De werkgever moet je uren goedkeuren voordat Instant Payment beschikbaar is.' : 'The employer must approve your hours before Instant Payment is available.',
       at: new Date().toISOString(),
       read: false,
     }).catch(() => {});
@@ -1069,15 +1088,22 @@ export const ActiveShiftScreen: React.FC = () => {
   const endsAt = formatHM(payEnd);
   return (
     <Shell
-      title={done ? 'Shift summary' : 'On shift'}
+      title={done ? (state.language === 'nl' ? 'Shiftoverzicht' : 'Shift summary') : (state.language === 'nl' ? 'Op shift' : 'On shift')}
       footer={done ? (
         <Primary label={state.language === 'nl' ? 'Naar Geld' : 'Open Money'} onPress={() => navigation.navigate('MainTabs', { screen: 'Money' })} />
       ) : (
         <View>
           {breakMin > 0 ? (
-            <Secondary label={onBreak ? 'End break' : 'Take break'} onPress={() => setOnBreak((value) => !value)} />
+            <Secondary label={onBreak ? (state.language === 'nl' ? 'Pauze beëindigen' : 'End break') : (state.language === 'nl' ? 'Pauze nemen' : 'Take break')} onPress={() => setOnBreak((value) => !value)} />
           ) : null}
-          <Primary label="Check out" onPress={finish} />
+          <View style={styles.rateRow}>
+            {[1, 2, 3, 4, 5].map((value) => (
+              <Pressable key={value} onPress={() => setRating(value)} style={[styles.rate, rating === value && styles.rateOn]}>
+                <Tx style={[styles.rateText, rating === value && styles.rateTextOn]}>{value}</Tx>
+              </Pressable>
+            ))}
+          </View>
+          <Primary label={state.language === 'nl' ? 'Uitchecken' : 'Check out'} onPress={finish} />
         </View>
       )}
     >
@@ -1093,7 +1119,7 @@ export const ActiveShiftScreen: React.FC = () => {
             <Tx style={styles.meta}>{state.language === 'nl' ? 'Gewerkte uren' : 'Hours worked'}</Tx>
             <Tx style={styles.sumHours}>{workedLabel(workedMin)}</Tx>
             <Tx style={styles.body}>
-              {formatHM(payStart)}–{formatHM(payEnd)}{breakMin > 0 ? ` minus ${breakMin} min break` : ''}
+              {formatHM(payStart)}–{formatHM(payEnd)}{breakMin > 0 ? (state.language === 'nl' ? ` min ${breakMin} min pauze` : ` minus ${breakMin} min break`) : ''}
             </Tx>
             <View style={styles.sumRule} />
             <Tx style={styles.sumNet}>€{pay?.net ?? 0} net</Tx>
@@ -1102,13 +1128,20 @@ export const ActiveShiftScreen: React.FC = () => {
                 ? 'Wacht op goedkeuring van de werkgever. Je saldo wordt nog niet bijgeschreven.'
                 : 'Pending employer approval. Your balance is not credited yet.'}
             </Tx>
-            <Tx style={styles.body}>€{pay?.instant ?? 0} Instant Payment after approval · €{pay?.rest ?? 0} with payroll</Tx>
+            <Tx style={styles.body}>{state.language === 'nl' ? `€${pay?.instant ?? 0} Instant Payment na goedkeuring · €${pay?.rest ?? 0} via salaris` : `€${pay?.instant ?? 0} Instant Payment after approval · €${pay?.rest ?? 0} with payroll`}</Tx>
           </View>
           <View style={styles.card}>
-            <Tx style={styles.cardTitle}>Rate the shift</Tx>
+            <Tx style={styles.cardTitle}>{state.language === 'nl' ? 'Beoordeel de shift' : 'Rate the shift'}</Tx>
             <View style={styles.rateRow}>
               {[1, 2, 3, 4, 5].map((value) => (
-                <Pressable key={value} onPress={() => setRating(value)} style={[styles.rate, rating === value && styles.rateOn]}>
+                <Pressable
+                  key={value}
+                  onPress={() => {
+                    setRating(value);
+                    checkOutShift(route.params.applicationId, workedMin, breakMin, value);
+                  }}
+                  style={[styles.rate, rating === value && styles.rateOn]}
+                >
                   <Tx style={[styles.rateText, rating === value && styles.rateTextOn]}>{value}</Tx>
                 </Pressable>
               ))}
@@ -1123,15 +1156,17 @@ export const ActiveShiftScreen: React.FC = () => {
             <Tx style={styles.timerSub} numberOfLines={1}>{shift?.title.en} · {shift?.companyName}</Tx>
           </View>
           <View style={styles.card}>
-            <Tx style={styles.meta}>Earned so far</Tx>
+            <Tx style={styles.meta}>{state.language === 'nl' ? 'Tot nu toe verdiend' : 'Earned so far'}</Tx>
             <Tx style={styles.payLine}>{formatEuro(earned)}</Tx>
             <View style={styles.track}>
               <View style={[styles.trackFill, { width: `${Math.round(progress * 1000) / 10}%` }]} />
             </View>
             <Tx style={styles.body}>
-              {elapsed === 0 ? `Pay starts at ${formatHM(payStart)}. ` : ''}Ends at {endsAt}. Break {breakMin} min, set by {shift?.companyName}.
+              {state.language === 'nl'
+                ? `${elapsed === 0 ? `Betaling start om ${formatHM(payStart)}. ` : ''}Eindigt om ${endsAt}. Pauze ${breakMin} min, bepaald door ${shift?.companyName}.`
+                : `${elapsed === 0 ? `Pay starts at ${formatHM(payStart)}. ` : ''}Ends at ${endsAt}. Break ${breakMin} min, set by ${shift?.companyName}.`}
             </Tx>
-            {onBreak ? <Tx style={styles.breakNote}>On break · {breakMin} min</Tx> : null}
+            {onBreak ? <Tx style={styles.breakNote}>{state.language === 'nl' ? `Op pauze · ${breakMin} min` : `On break · ${breakMin} min`}</Tx> : null}
           </View>
         </>
       )}
@@ -1162,10 +1197,9 @@ const styles = StyleSheet.create({
   listingCard: {
     backgroundColor: '#fff',
     borderRadius: 20,
+    borderCurve: 'continuous',
     paddingHorizontal: 16,
     paddingVertical: 14,
-    borderWidth: 1,
-    borderColor: '#EFEAF6',
     shadowColor: '#15131F',
     shadowOpacity: 0.04,
     shadowRadius: 14,
@@ -1204,9 +1238,8 @@ const styles = StyleSheet.create({
     marginTop: 12,
     minHeight: 52,
     borderRadius: 18,
+    borderCurve: 'continuous',
     backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#E4D9F6',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1227,10 +1260,9 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: '#fff',
     borderRadius: 18,
+    borderCurve: 'continuous',
     padding: 16,
     marginTop: 0,
-    borderWidth: 1,
-    borderColor: '#EFEBF8',
     shadowColor: '#15131F',
     shadowOpacity: 0.04,
     shadowRadius: 12,
@@ -1256,7 +1288,8 @@ const styles = StyleSheet.create({
     minWidth: 0,
     height: 40,
     paddingHorizontal: 2,
-    borderRadius: 999,
+    borderRadius: 20,
+    borderCurve: 'continuous',
     borderWidth: 1,
     borderColor: '#E7DFF4',
     backgroundColor: '#fff',
@@ -1270,7 +1303,8 @@ const styles = StyleSheet.create({
     marginTop: 8,
     minHeight: 48,
     backgroundColor: '#fff',
-    borderRadius: 22,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderWidth: 1,
@@ -1429,9 +1463,8 @@ const styles = StyleSheet.create({
     gap: 12,
     backgroundColor: '#fff',
     borderRadius: 20,
+    borderCurve: 'continuous',
     padding: 14,
-    borderWidth: 1,
-    borderColor: '#EFEBF8',
     shadowColor: '#15131F',
     shadowOpacity: 0.06,
     shadowRadius: 12,

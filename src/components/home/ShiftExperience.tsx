@@ -96,10 +96,14 @@ export function ShiftHero({
   const insets = useSafeAreaInsets();
   return (
     <View style={styles.hero}>
-      <Image source={listingCover(card.company, card.variant)} style={styles.heroImage} resizeMode="cover" />
+      <Image
+        source={listingCover(card.company, card.variant)}
+        style={[styles.heroImage, card.variant === 'postnl' || /postnl/i.test(card.company) ? styles.heroImagePostnl : null]}
+        resizeMode="cover"
+      />
       <LinearGradient
-        colors={['rgba(12,10,18,0.18)', 'rgba(12,10,18,0.02)', 'rgba(12,10,18,0.78)']}
-        locations={[0, 0.42, 1]}
+        colors={['rgba(12,10,18,0.22)', 'rgba(12,10,18,0.18)', 'rgba(12,10,18,0.92)']}
+        locations={[0, 0.38, 1]}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
         style={StyleSheet.absoluteFill}
@@ -567,6 +571,7 @@ const styles = StyleSheet.create({
     zIndex: 3,
   },
   heroImage: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' },
+  heroImagePostnl: { top: -36, height: '118%' },
   heroHighlight: {
     position: 'absolute',
     top: 18,
@@ -593,9 +598,8 @@ const styles = StyleSheet.create({
   heroBadge: {
     backgroundColor: '#fff',
     borderRadius: 18,
+    borderCurve: 'continuous',
     padding: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.9)',
     shadowColor: '#15131F',
     shadowOpacity: 0.08,
     shadowRadius: 6,
@@ -615,6 +619,9 @@ const styles = StyleSheet.create({
     letterSpacing: -0.8,
     lineHeight: 40,
     marginTop: 6,
+    textShadowColor: 'rgba(0,0,0,0.55)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4,
   },
   heroNetRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
   heroNet: {
@@ -630,11 +637,10 @@ const styles = StyleSheet.create({
     marginTop: 4,
     backgroundColor: '#fff',
     borderRadius: 22,
+    borderCurve: 'continuous',
     paddingHorizontal: 16,
     paddingVertical: 16,
     gap: 8,
-    borderWidth: 1,
-    borderColor: '#EFEAF6',
     shadowColor: '#15131F',
     shadowOpacity: 0.05,
     shadowRadius: 16,
@@ -682,10 +688,9 @@ const styles = StyleSheet.create({
   map: {
     marginTop: 8,
     borderRadius: 20,
+    borderCurve: 'continuous',
     overflow: 'hidden',
     backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#EFEAF6',
     shadowColor: '#15131F',
     shadowOpacity: 0.04,
     shadowRadius: 12,
@@ -724,9 +729,8 @@ const styles = StyleSheet.create({
     minWidth: 0,
     minHeight: 64,
     borderRadius: 18,
+    borderCurve: 'continuous',
     backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#EFEAF6',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -748,7 +752,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     backgroundColor: '#fff',
-    borderRadius: 999,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     borderWidth: 1,
     borderColor: '#E7DFF4',
     paddingHorizontal: 12,

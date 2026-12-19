@@ -61,8 +61,11 @@ const WorkerTab = createBottomTabNavigator<MainTabParamList>();
 const CompanyTab = createBottomTabNavigator<CompanyTabParamList>();
 
 const MainTabs: React.FC = () => {
-  const { state, t } = useApp();
+  const { state, t, clearLandOnProfile } = useApp();
   const insets = useSafeAreaInsets();
+  React.useEffect(() => {
+    if (state.landOnProfile) clearLandOnProfile();
+  }, [state.landOnProfile, clearLandOnProfile]);
 
   const activeShiftCount = state.applications.filter(
     (a) => a.status === 'selected' || a.status === 'confirmed' || a.status === 'checked_in'

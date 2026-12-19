@@ -15,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { formatEuro, formatShortDate, interpolate } from '../i18n';
 import { useApp } from '../state/AppContext';
 import { workerSeesApplication } from '../lib/ownership';
+import { isValidIban } from '../utils/iban';
 import { BrandLogo } from '../components/home/BrandLogo';
 import { getShot } from '../shot/iosShot';
 import { EmptyState } from '../components/EmptyState';
@@ -437,6 +438,7 @@ export const EarningsScreen: React.FC = () => {
                 label={t.earnings.confirmDirectPay}
                 icon="wallet-outline"
                 onPress={handleConfirmDirectPay}
+                disabled={!isValidIban(state.profile.iban)}
                 style={styles.flex2}
               />
             </View>
@@ -709,7 +711,8 @@ const styles = StyleSheet.create({
   filterPill: {
     paddingHorizontal: 11,
     paddingVertical: 6,
-    borderRadius: theme.radius.pill,
+    borderRadius: 13,
+    borderCurve: 'continuous',
     borderWidth: 1,
     borderColor: theme.colors.border,
     backgroundColor: theme.colors.surface,

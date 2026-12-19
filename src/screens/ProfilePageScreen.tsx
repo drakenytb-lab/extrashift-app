@@ -26,6 +26,9 @@ export const ProfilePageScreen: React.FC = () => {
   const { state, t, updateProfile, submitVerification, refreshRemote } = useApp();
   const [verifyError, setVerifyError] = useState('');
   const [verifyBusy, setVerifyBusy] = useState(false);
+  const [refreshBusy, setRefreshBusy] = useState(false);
+  const [refreshNote, setRefreshNote] = useState('');
+  const [restartVerify, setRestartVerify] = useState(false);
   const page = route.params.page;
   const nl = state.language === 'nl';
   const [city, setCity] = useState(state.profile.city);
@@ -138,7 +141,7 @@ export const ProfilePageScreen: React.FC = () => {
                   : 'Your identity is verified permanently. You can book shifts.'}
               </Text>
             </View>
-          ) : workerVerificationPending(state.profile) ? (
+          ) : workerVerificationPending(state.profile) && !restartVerify ? (
             <View style={styles.card}>
               <View style={styles.badge}>
                 <Text style={styles.badgeText}>{nl ? 'Verificatie in behandeling' : 'Verification in progress'}</Text>
@@ -147,9 +150,32 @@ export const ProfilePageScreen: React.FC = () => {
               <Text style={styles.lead}>{nl ? '2. ID en selfie (Persona) — Ingediend ✓' : '2. ID & Selfie (Persona) — Submitted ✓'}</Text>
               <Text style={styles.lead}>{nl ? '3. Eindcontrole — In behandeling (meestal binnen 24 uur)' : '3. Final review — In progress (usually under 24h)'}</Text>
               {state.profile.personaInquiryId ? <Text style={styles.hint}>{state.profile.personaInquiryId}</Text> : null}
+              {refreshNote ? <Text style={styles.hint}>{refreshNote}</Text> : null}
               <PrimaryButton
-                label={nl ? 'Status vernieuwen' : 'Refresh status'}
-                onPress={() => { void refreshRemote(); }}
+                label={refreshBusy ? (nl ? 'Status ophalen…' : 'Checking status…') : (nl ? 'Status vernieuwen' : 'Refresh status')}
+                onPress={() => {
+                  const before = state.profile.verificationStatus;
+                  setRefreshBusy(true);
+                  setRefreshNote('');
+                  void refreshRemote().then(() => {
+                    setRefreshBusy(false);
+                    setRefreshNote(
+                      before === 'pending' || before === 'in_progress' || before === 'submitted'
+                        ? (nl ? 'Nog in behandeling' : 'Still pending review')
+                        : (nl ? 'Bijgewerkt' : 'Updated')
+                    );
+                  }).catch(() => {
+                    setRefreshBusy(false);
+                    setRefreshNote(nl ? 'Status kon niet worden vernieuwd.' : 'Status could not be refreshed.');
+                  });
+                }}
+              />
+              <PrimaryButton
+                label={nl ? 'Verificatie opnieuw starten' : 'Restart / Retry verification'}
+                onPress={() => {
+                  setRestartVerify(true);
+                  setVerifyError('');
+                }}
               />
             </View>
           ) : (
@@ -193,6 +219,7 @@ export const ProfilePageScreen: React.FC = () => {
                 setVerifyBusy(true);
                 setVerifyError('');
                 void (async () => {
+                  updateProfile({ bsnLast4: last4(digits), rightToWorkNl: true });
                   const referenceId = (await currentUserId()) || state.sessionEmail || 'local-worker';
                   const redirect = await openPersonaInquiry(referenceId);
                   if (!redirect) {
