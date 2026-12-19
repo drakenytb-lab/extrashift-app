@@ -1,0 +1,11 @@
+appId: nl.extrashift.app
+---
+- launchApp:
+    clearState: true
+- openLink: extrashift://e2e?mode=worker-live
+- tapOn:
+    text: "Open"
+    optional: true
+- extendedWaitUntil:
+    visible: "LIVE"
+    timeout: 25000

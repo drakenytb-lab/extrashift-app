@@ -51,9 +51,9 @@ xcrun simctl boot "$UDID" || true
 xcrun simctl bootstatus "$UDID" -b
 xcrun simctl uninstall "$UDID" "$BUNDLE_ID" || true
 xcrun simctl install "$UDID" "$APP_PATH"
-xcrun simctl privacy "$UDID" grant location "$BUNDLE_ID" || true
-xcrun simctl privacy "$UDID" grant notifications "$BUNDLE_ID" || true
-xcrun simctl location "$UDID" set 51.5606,5.0919 || true
+# Newer simulator runtimes reject privacy grants with "Operation not permitted".
+# Permission sheets are handled in the Maestro flows instead.
+xcrun simctl location "$UDID" set 51.5606,5.0919 >/dev/null 2>&1 || true
 
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=180000
 FLOW_STATUS=0
@@ -79,6 +79,10 @@ for flow in "$ROOT"/e2e/maestro/*.yaml; do
     tail -n 80 "$OUT/logs/${name}.log" || true
   fi
   xcrun simctl io "$UDID" screenshot "$OUT/screens/zz-${name}-end.png" || true
+  shopt -s nullglob
+  for shot in "$ROOT"/[0-9]*.png "$ROOT"/step-*.png; do
+    mv "$shot" "$OUT/screens/"
+  done
 done
 
 python3 "$ROOT/e2e/collect-screens.py" "$OUT"

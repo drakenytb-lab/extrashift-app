@@ -1,13 +1,7 @@
 appId: nl.extrashift.app
 name: 02 Worker home LIVE empty state
 ---
-- launchApp:
-    clearState: true
-    arguments:
-      EXTRASHIFT_E2E: worker-live
-- extendedWaitUntil:
-    visible: "LIVE"
-    timeout: 25000
+- runFlow: helpers/open-worker-live.yaml
 - takeScreenshot: 09-home-live-empty
 - assertVisible: "LIVE"
 - runFlow:

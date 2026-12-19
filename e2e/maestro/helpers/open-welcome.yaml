@@ -1,0 +1,11 @@
+appId: nl.extrashift.app
+---
+- launchApp:
+    clearState: true
+- openLink: extrashift://e2e?mode=welcome
+- tapOn:
+    text: "Open"
+    optional: true
+- extendedWaitUntil:
+    visible: "Log in or sign up"
+    timeout: 25000

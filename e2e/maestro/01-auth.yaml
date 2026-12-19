@@ -1,13 +1,7 @@
 appId: nl.extrashift.app
 name: 01 Auth welcome language and sign-in
 ---
-- launchApp:
-    clearState: true
-    arguments:
-      EXTRASHIFT_E2E: welcome
-- extendedWaitUntil:
-    visible: "Log in or sign up"
-    timeout: 25000
+- runFlow: helpers/open-welcome.yaml
 - takeScreenshot: 01-welcome
 - assertVisible: "Log in or sign up"
 - assertVisible: "Continue with Apple"
@@ -15,13 +9,16 @@ name: 01 Auth welcome language and sign-in
 - tapOn:
     id: "lang-button"
 - takeScreenshot: 02-language-picker
-- assertVisible: "Nederlands"
-- tapOn: "Nederlands"
+- assertVisible:
+    id: "lang-nl"
+- tapOn:
+    id: "lang-nl"
 - takeScreenshot: 03-welcome-nl
 - assertVisible: "Inloggen of aanmelden"
 - tapOn:
     id: "lang-button"
-- tapOn: "English"
+- tapOn:
+    id: "lang-en"
 - assertVisible: "Log in or sign up"
 - tapOn:
     id: "welcome-email"

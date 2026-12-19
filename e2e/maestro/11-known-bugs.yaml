@@ -1,10 +1,7 @@
 appId: nl.extrashift.app
 name: 11 Known visual and data assertions
 ---
-- launchApp:
-    clearState: true
-    arguments:
-      EXTRASHIFT_E2E: worker
+- runFlow: helpers/open-worker.yaml
 - extendedWaitUntil:
     visible: "Jump in"
     timeout: 25000
@@ -18,13 +15,7 @@ name: 11 Known visual and data assertions
 - assertNotVisible: "Tomorrow"
 - tapOn:
     id: "nav-back"
-- launchApp:
-    clearState: true
-    arguments:
-      EXTRASHIFT_E2E: worker-live
-- extendedWaitUntil:
-    visible: "LIVE"
-    timeout: 25000
+- runFlow: helpers/open-worker-live.yaml
 - tapOn:
     id: "turn-on-alerts"
     optional: true

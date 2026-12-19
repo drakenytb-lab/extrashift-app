@@ -1,0 +1,11 @@
+appId: nl.extrashift.app
+---
+- launchApp:
+    clearState: true
+- openLink: extrashift://e2e?mode=employer
+- tapOn:
+    text: "Open"
+    optional: true
+- extendedWaitUntil:
+    visible: "Employer Portal"
+    timeout: 25000

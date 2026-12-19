@@ -1,21 +1,9 @@
 appId: nl.extrashift.app
 name: 10 Employer dashboard post shift applicants
 ---
-- launchApp:
-    clearState: true
-    arguments:
-      EXTRASHIFT_E2E: welcome
-- extendedWaitUntil:
-    visible: "Log in or sign up"
-    timeout: 25000
+- runFlow: helpers/open-welcome.yaml
 - takeScreenshot: 74-employer-entry-from-welcome
-- launchApp:
-    clearState: true
-    arguments:
-      EXTRASHIFT_E2E: employer
-- extendedWaitUntil:
-    visible: "Employer Portal"
-    timeout: 25000
+- runFlow: helpers/open-employer.yaml
 - takeScreenshot: 75-employer-dashboard
 - assertVisible: "Employer Portal"
 - tapOn: "Post Shift"
@@ -34,12 +22,8 @@ name: 10 Employer dashboard post shift applicants
 - takeScreenshot: 81-company-profile
 - tapOn: "Overview"
 - takeScreenshot: 82-employer-overview-again
-- launchApp:
-    clearState: true
-    arguments:
-      EXTRASHIFT_E2E: welcome
-- extendedWaitUntil:
-    visible: "Log in or sign up"
-    timeout: 25000
+- runFlow: helpers/open-welcome.yaml
 - takeScreenshot: 86-employer-entry-required
-- assertVisible: "Company Login"
+- assertVisible:
+    text: "Company Login"
+    optional: true

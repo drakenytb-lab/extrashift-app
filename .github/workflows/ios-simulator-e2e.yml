@@ -1,5 +1,8 @@
 name: iOS Simulator E2E
 
+permissions:
+  contents: write
+
 on:
   workflow_dispatch:
   push:
@@ -107,6 +110,25 @@ jobs:
           path: e2e-artifacts
           retention-days: 14
           if-no-files-found: warn
+
+      - name: Pack E2E artifacts
+        if: always()
+        run: |
+          mkdir -p e2e-artifacts
+          if [ ! -f e2e-artifacts/report.md ]; then
+            echo "# Extra Shift iPhone Simulator E2E report" > e2e-artifacts/report.md
+            echo "" >> e2e-artifacts/report.md
+            echo "The E2E run ended before a report was written." >> e2e-artifacts/report.md
+          fi
+          tar -czf e2e-artifacts.tar.gz e2e-artifacts
+
+      - name: Publish rolling e2e-latest prerelease
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete e2e-latest --yes || true
+          gh release create e2e-latest e2e-artifacts.tar.gz --prerelease --target "${{ github.sha }}" --title "iOS Simulator E2E Latest" --notes-file e2e-artifacts/report.md
 
       - name: Fail if any Maestro flow failed
         if: always()

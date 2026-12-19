@@ -1,13 +1,7 @@
 appId: nl.extrashift.app
 name: 07 Money earnings Direct Pay EN NL
 ---
-- launchApp:
-    clearState: true
-    arguments:
-      EXTRASHIFT_E2E: worker
-- extendedWaitUntil:
-    visible: "LIVE"
-    timeout: 25000
+- runFlow: helpers/open-worker.yaml
 - tapOn:
     id: "tab-Money"
 - takeScreenshot: 53-money-en
@@ -26,11 +20,13 @@ name: 07 Money earnings Direct Pay EN NL
     optional: true
 - tapOn:
     id: "lang-button"
-- tapOn: "Nederlands"
+- tapOn:
+    id: "lang-nl"
 - takeScreenshot: 56-money-nl
 - tapOn:
     id: "lang-button"
-- tapOn: "English"
+- tapOn:
+    id: "lang-en"
 - tapOn:
     text: "How instant pay, escrow and payslips work"
     optional: true

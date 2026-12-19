@@ -45,6 +45,9 @@ export const LanguagePickerModal: React.FC<LanguagePickerModalProps> = ({
                     onClose();
                   }}
                   style={[styles.row, selected && styles.rowActive]}
+                  testID={`lang-${lang.code}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={lang.nativeName}
                 >
                   <Text style={styles.flag}>{lang.flag}</Text>
                   <Text style={[styles.nativeName, selected && styles.nativeNameActive]}>

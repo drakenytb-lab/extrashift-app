@@ -6,7 +6,7 @@ This suite builds the real iOS Simulator app and drives it with Maestro.
 - Flows: `e2e/maestro/`
 - Runner: `e2e/run-ios-simulator-e2e.sh`
 
-Launch modes used only by the simulator suite:
+Launch modes used only by the simulator suite, opened with `extrashift://e2e?mode=...` and ignored on a real device:
 
 - `welcome` keeps the signed-out welcome screen
 - `worker-live` seeds a logged-in worker so LIVE uses remote shifts

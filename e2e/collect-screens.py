@@ -9,6 +9,8 @@ screens.mkdir(parents=True, exist_ok=True)
 found = []
 for path in (out / "maestro").rglob("*.png"):
     found.append(path)
+for path in Path.cwd().glob("*.png"):
+    found.append(path)
 for path in sorted(found, key=lambda item: item.name):
     target = screens / path.name
     if not target.exists():
