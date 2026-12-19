@@ -45,6 +45,9 @@ export const LanguagePickerModal: React.FC<LanguagePickerModalProps> = ({
                     onClose();
                   }}
                   style={[styles.row, selected && styles.rowActive]}
+                  testID={`lang-${lang.code}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={lang.nativeName}
                 >
                   <Text style={styles.flag}>{lang.flag}</Text>
                   <Text style={[styles.nativeName, selected && styles.nativeNameActive]}>
@@ -55,11 +58,7 @@ export const LanguagePickerModal: React.FC<LanguagePickerModalProps> = ({
                       {lang.shortCode}
                     </Text>
                   </View>
-                  {selected ? (
-                    <Ionicons name="checkmark-circle" size={20} color={theme.colors.primary} />
-                  ) : (
-                    <View style={styles.checkSpacer} />
-                  )}
+                  <View style={[styles.mark, selected && styles.markOn]} />
                 </Pressable>
               );
             })}
@@ -83,7 +82,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
     padding: 18,
-    ...theme.shadow.floating,
   },
   header: {
     flexDirection: 'row',
@@ -156,7 +154,16 @@ const styles = StyleSheet.create({
   codeTextActive: {
     color: theme.colors.white,
   },
-  checkSpacer: {
-    width: 20,
+  mark: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 1.5,
+    borderColor: '#D9D3E8',
+    backgroundColor: '#fff',
+  },
+  markOn: {
+    borderColor: '#7C3AED',
+    backgroundColor: '#7C3AED',
   },
 });

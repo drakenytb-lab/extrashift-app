@@ -1,0 +1,43 @@
+appId: nl.extrashift.app
+name: 05 Shift detail hero slots and copy
+---
+- runFlow: helpers/open-worker.yaml
+- extendedWaitUntil:
+    visible: "Jump in"
+    timeout: 25000
+- scrollUntilVisible:
+    element: "EPT driver"
+    direction: DOWN
+- tapOn: "EPT driver"
+- takeScreenshot: 28-shift-detail-hero
+- assertVisible: "Jump in"
+- takeScreenshot: 29-shift-detail-pay
+- assertVisible: "Choose your shift"
+- takeScreenshot: 30-shift-detail-slots
+- scroll
+- takeScreenshot: 31-shift-detail-tasks
+- assertVisible: "What you'll do"
+- scroll
+- takeScreenshot: 32-shift-detail-requirements
+- tapOn: "Today"
+- takeScreenshot: 33-shift-detail-today
+- tapOn:
+    text: "Tomorrow"
+    optional: true
+- takeScreenshot: 34-shift-detail-tomorrow
+- tapOn:
+    id: "nav-back"
+- scrollUntilVisible:
+    element: "Kitchen crew"
+    direction: DOWN
+- tapOn: "Kitchen crew"
+- takeScreenshot: 35-shift-detail-kitchen
+- tapOn:
+    id: "nav-back"
+- scrollUntilVisible:
+    element: "PostNL Warehouse Parcel Sorter (8h Shift)"
+    direction: UP
+- tapOn: "PostNL Warehouse Parcel Sorter (8h Shift)"
+- takeScreenshot: 36-shift-detail-postnl
+- tapOn:
+    id: "nav-back"

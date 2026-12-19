@@ -1,13 +1,11 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { FloatingTabBar } from '../components/FloatingTabBar';
-import { ExtraShiftLogo } from '../components/ExtraShiftLogo';
+import { AppLoading } from '../components/AppLoading';
 import { useApp } from '../state/AppContext';
 import { theme } from '../theme/tokens';
 import { WelcomeAuthScreen } from '../screens/WelcomeAuthScreen';
@@ -42,6 +40,7 @@ import { CompanyApplicantsScreen } from '../screens/company/CompanyApplicantsScr
 import { CompanyProfileScreen } from '../screens/company/CompanyProfileScreen';
 import { CompanyPublicScreen } from '../screens/CompanyPublicScreen';
 import { ProfilePageScreen } from '../screens/ProfilePageScreen';
+import { LegalScreen } from '../screens/LegalScreen';
 import { PaySheetScreen } from '../components/home/PayDetailsSheet';
 import { JumpInSheetScreen } from '../components/home/ShiftExperience';
 import type {
@@ -62,8 +61,11 @@ const WorkerTab = createBottomTabNavigator<MainTabParamList>();
 const CompanyTab = createBottomTabNavigator<CompanyTabParamList>();
 
 const MainTabs: React.FC = () => {
-  const { state, t } = useApp();
+  const { state, t, clearLandOnProfile } = useApp();
   const insets = useSafeAreaInsets();
+  React.useEffect(() => {
+    if (state.landOnProfile) clearLandOnProfile();
+  }, [state.landOnProfile, clearLandOnProfile]);
 
   const activeShiftCount = state.applications.filter(
     (a) => a.status === 'selected' || a.status === 'confirmed' || a.status === 'checked_in'
@@ -71,6 +73,7 @@ const MainTabs: React.FC = () => {
 
   return (
     <WorkerTab.Navigator
+      initialRouteName={state.landOnProfile ? 'Profile' : 'Shifts'}
       tabBar={(props) => <FloatingTabBar {...props} />}
       screenOptions={({ route }) => ({
         headerShown: false,
@@ -93,17 +96,17 @@ const MainTabs: React.FC = () => {
       <WorkerTab.Screen
         name="Shifts"
         component={ShiftsHomeScreen}
-        options={{ tabBarLabel: 'Shifts' }}
+        options={{ tabBarLabel: state.language === 'nl' ? 'Diensten' : 'Shifts' }}
       />
       <WorkerTab.Screen
         name="Money"
         component={EarningsScreen}
-        options={{ tabBarLabel: 'Money' }}
+        options={{ tabBarLabel: state.language === 'nl' ? 'Geld' : 'Money' }}
       />
       <WorkerTab.Screen
         name="Profile"
         component={ProfileScreen}
-        options={{ tabBarLabel: 'Profile' }}
+        options={{ tabBarLabel: state.language === 'nl' ? 'Profiel' : 'Profile' }}
       />
     </WorkerTab.Navigator>
   );
@@ -184,13 +187,7 @@ export const RootNavigator: React.FC = () => {
   const { hydrated, state } = useApp();
 
   if (!hydrated) {
-    return (
-      <LinearGradient colors={theme.gradients.whiteSplash} style={styles.loadingRoot}>
-        <View style={styles.loadingLogo}>
-          <ExtraShiftLogo variant="light" size="lg" />
-        </View>
-      </LinearGradient>
-    );
+    return <AppLoading />;
   }
 
   if (!state.onboardingComplete) {
@@ -215,6 +212,7 @@ export const RootNavigator: React.FC = () => {
         <Stack.Screen name="ShiftDetail" component={ShiftDetailScreen} />
         <Stack.Screen name="CompanyPublic" component={CompanyPublicScreen} />
         <Stack.Screen name="ProfilePage" component={ProfilePageScreen} />
+        <Stack.Screen name="Legal" component={LegalScreen} />
         <Stack.Screen name="HomeInbox" component={HomeInboxScreen} />
         <Stack.Screen name="Messages" component={MessagesScreen} />
         <Stack.Screen name="ChatDetail" component={ChatDetailScreen} />
@@ -240,15 +238,3 @@ export const RootNavigator: React.FC = () => {
     </NavigationContainer>
   );
 };
-
-const styles = StyleSheet.create({
-  loadingRoot: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  loadingLogo: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});

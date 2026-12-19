@@ -1,0 +1,31 @@
+appId: nl.extrashift.app
+name: 11 Known visual and data assertions
+---
+- runFlow: helpers/open-worker.yaml
+- extendedWaitUntil:
+    visible: "Jump in"
+    timeout: 25000
+- scrollUntilVisible:
+    element: "EPT driver"
+    direction: DOWN
+- tapOn: "EPT driver"
+- takeScreenshot: 83-ept-detail-before-bug-asserts
+- assertNotVisible: "1 spots left"
+- assertVisible:
+    text: "Tomorrow"
+    optional: true
+- takeScreenshot: 84-tomorrow-tab-present
+- assertNotVisible: "Tomorrow"
+- tapOn:
+    id: "nav-back"
+- runFlow: helpers/open-worker-live.yaml
+- tapOn:
+    id: "turn-on-alerts"
+    optional: true
+- tapOn:
+    text: "Allow"
+    optional: true
+- takeScreenshot: 85-alerts-toast-layout
+- assertVisible:
+    text: "Alerts are on"
+    optional: true

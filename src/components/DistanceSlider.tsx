@@ -234,7 +234,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     backgroundColor: theme.colors.primary,
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 12,
     paddingVertical: 5,
   },
@@ -246,7 +247,8 @@ const styles = StyleSheet.create({
   allNlBtn: {
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     backgroundColor: theme.colors.background,
     borderWidth: 1,
     borderColor: theme.colors.border,
@@ -290,7 +292,6 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.white,
     borderWidth: 3,
     borderColor: theme.colors.primary,
-    ...theme.shadow.soft,
   },
   thumbDragging: {
     transform: [{ scale: 1.12 }],

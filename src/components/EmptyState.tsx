@@ -49,7 +49,6 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.border,
     padding: 26,
     alignItems: 'center',
-    ...theme.shadow.card,
   },
   iconCircle: {
     width: 58,

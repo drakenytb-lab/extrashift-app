@@ -1,0 +1,36 @@
+appId: nl.extrashift.app
+name: 07 Money earnings Direct Pay EN NL
+---
+- runFlow: helpers/open-worker.yaml
+- tapOn:
+    id: "tab-Money"
+- takeScreenshot: 53-money-en
+- assertVisible: "Money"
+- scroll
+- takeScreenshot: 54-money-en-scrolled
+- tapOn:
+    text: "Request Instant Payment"
+    optional: true
+- takeScreenshot: 55-direct-pay-sheet
+- tapOn:
+    id: "sheet-close"
+    optional: true
+- tapOn:
+    text: "Close"
+    optional: true
+- tapOn:
+    id: "lang-button"
+- tapOn:
+    id: "lang-nl"
+- takeScreenshot: 56-money-nl
+- tapOn:
+    id: "lang-button"
+- tapOn:
+    id: "lang-en"
+- tapOn:
+    text: "How instant pay, escrow and payslips work"
+    optional: true
+- takeScreenshot: 57-instant-pay-help
+- tapOn:
+    id: "nav-back"
+    optional: true

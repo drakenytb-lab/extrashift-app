@@ -1,6 +1,6 @@
 export type ShotTab = 'live' | 'asap' | 'full';
 
-export type ShotScreen = 'home' | 'detail' | 'scrolled' | 'pay' | 'drag' | 'filters' | 'location' | 'notes' | 'note' | 'profile' | 'mcd' | 'travel' | 'messages' | 'money' | 'payouts' | 'empty' | 'chat' | 'company' | 'login';
+export type ShotScreen = 'home' | 'detail' | 'scrolled' | 'pay' | 'drag' | 'filters' | 'location' | 'notes' | 'note' | 'profile' | 'mcd' | 'mcd-detail' | 'id-detail' | 'travel' | 'messages' | 'money' | 'money-sheet' | 'payouts' | 'empty' | 'chat' | 'company' | 'login' | 'details' | 'country' | 'contract' | 'home-bottom' | 'identity' | 'verify-progress';
 
 export type IosShot = {
   tab: ShotTab;
@@ -29,14 +29,23 @@ function screenOf(value: string | null): ShotScreen {
     value === 'note' ||
     value === 'profile' ||
     value === 'mcd' ||
+    value === 'mcd-detail' ||
+    value === 'id-detail' ||
     value === 'travel' ||
     value === 'messages' ||
     value === 'money' ||
+    value === 'money-sheet' ||
     value === 'payouts' ||
     value === 'empty' ||
     value === 'chat' ||
     value === 'company' ||
-    value === 'login'
+    value === 'login' ||
+    value === 'details' ||
+    value === 'country' ||
+    value === 'contract' ||
+    value === 'home-bottom' ||
+    value === 'identity' ||
+    value === 'verify-progress'
   ) {
     return value;
   }

@@ -207,7 +207,8 @@ const styles = StyleSheet.create({
   },
   apply: {
     backgroundColor: theme.colors.ink,
-    borderRadius: 999,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 16,
     paddingVertical: 8,
   },

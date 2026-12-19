@@ -166,7 +166,7 @@ export function LocationFinder({
           onChange={onRadius}
         />
       </Section>
-      <Pressable onPress={onApply} style={styles.apply}>
+      <Pressable onPress={onApply} style={styles.apply} testID="apply-location" accessibilityRole="button" accessibilityLabel="Apply location">
         <Text style={styles.applyText}>Apply location</Text>
       </Pressable>
     </View>
@@ -271,20 +271,18 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
+    borderCurve: 'continuous',
     backgroundColor: '#fff',
     borderWidth: 3,
     borderColor: '#7C3AED',
-    shadowColor: '#15131F',
-    shadowOpacity: 0.16,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
   },
   endLabels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
   endLabel: { fontFamily: 'Poppins_500Medium', fontSize: 12, color: '#8A8799' },
   section: { backgroundColor: '#fff', borderRadius: 18, padding: 14, borderWidth: 1, borderColor: '#EFEBF8' },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
   sectionTitle: { flex: 1, fontFamily: 'Poppins_700Bold', fontSize: 15, color: '#15131F' },
-  moreChip: { backgroundColor: '#F4F0FE', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  moreChip: { backgroundColor: '#F4F0FE', borderRadius: 16,
+    borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 4 },
   moreChipText: { fontFamily: 'Poppins_700Bold', fontSize: 13, color: '#5B21B6' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 14 },

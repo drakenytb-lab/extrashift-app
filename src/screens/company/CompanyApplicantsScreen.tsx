@@ -481,7 +481,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     backgroundColor: theme.colors.background,
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingVertical: 9,
   },
   segTabActive: {
@@ -544,7 +545,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
     padding: 18,
-    ...theme.shadow.card,
   },
   cardTop: {
     flexDirection: 'row',
@@ -578,7 +578,8 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.successBg,
     borderWidth: 1,
     borderColor: theme.colors.successBorder,
-    borderRadius: theme.radius.pill,
+    borderRadius: 11,
+    borderCurve: 'continuous',
     paddingHorizontal: 9,
     paddingVertical: 4,
   },
@@ -595,7 +596,8 @@ const styles = StyleSheet.create({
   },
   confirmedBadge: {
     backgroundColor: theme.colors.secondarySurface,
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
@@ -606,7 +608,8 @@ const styles = StyleSheet.create({
   },
   approvedBadge: {
     backgroundColor: theme.colors.successBg,
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 10,
     paddingVertical: 4,
   },

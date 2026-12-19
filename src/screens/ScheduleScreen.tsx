@@ -337,33 +337,10 @@ export const ScheduleScreen: React.FC = () => {
         {isPending && (
           <View style={styles.actionsRow}>
             <PrimaryButton
-              label={t.schedule.demoClientSelect}
-              variant="secondary"
-              icon="sparkles-outline"
-              compact
-              onPress={() => simulateClientSelected(app.id)}
-              style={styles.flex2}
-            />
-            <PrimaryButton
               label={t.common.cancel}
               variant="danger"
               compact
               onPress={() => handleConfirmCancel(app)}
-              style={styles.flex1}
-            />
-          </View>
-        )}
-
-        {isSubmitted && (
-          <View style={styles.actionsRow}>
-            <PrimaryButton
-              label={t.schedule.demoApproveHours}
-              variant="secondary"
-              icon="checkmark-circle-outline"
-              compact
-              onPress={() => {
-                demoApproveHours(app.id);
-              }}
               style={styles.flex1}
             />
           </View>
@@ -642,7 +619,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     backgroundColor: theme.colors.background,
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
@@ -690,7 +668,6 @@ const styles = StyleSheet.create({
     padding: 18,
     marginHorizontal: theme.spacing.lg,
     marginBottom: 14,
-    ...theme.shadow.card,
   },
   cardTop: {
     flexDirection: 'row',
@@ -723,7 +700,8 @@ const styles = StyleSheet.create({
     color: theme.colors.ink,
   },
   statusPill: {
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 9,
     paddingVertical: 3,
   },

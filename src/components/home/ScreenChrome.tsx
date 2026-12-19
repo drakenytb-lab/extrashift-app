@@ -30,18 +30,24 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
  */
 export function AppBackground() {
   const id = useRef(`esGlow${Math.random().toString(36).slice(2, 8)}`).current;
+  const wash = useRef(`esWash${Math.random().toString(36).slice(2, 8)}`).current;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFFFF' }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#FBF8FF' }]} />
       <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
         <Defs>
           <RadialGradient id={id} cx="100%" cy="-8%" rx="125%" ry="58%" fx="100%" fy="0%">
-            <Stop offset="0" stopColor="#BA94FF" stopOpacity="0.62" />
-            <Stop offset="0.34" stopColor="#D6C4FF" stopOpacity="0.3" />
+            <Stop offset="0" stopColor="#BA94FF" stopOpacity="0.72" />
+            <Stop offset="0.34" stopColor="#D6C4FF" stopOpacity="0.38" />
             <Stop offset="0.7" stopColor="#FFFFFF" stopOpacity="0" />
+          </RadialGradient>
+          <RadialGradient id={wash} cx="0%" cy="100%" rx="90%" ry="42%" fx="8%" fy="100%">
+            <Stop offset="0" stopColor="#C4B5FD" stopOpacity="0.28" />
+            <Stop offset="1" stopColor="#FFFFFF" stopOpacity="0" />
           </RadialGradient>
         </Defs>
         <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id})`} />
+        <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${wash})`} />
       </Svg>
     </View>
   );
@@ -62,7 +68,7 @@ const backCircle = {
 
 export function BackButton({ onPress }: { onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} style={backCircle} accessibilityRole="button" accessibilityLabel="Back" hitSlop={8}>
+    <Pressable onPress={onPress} style={backCircle} accessibilityRole="button" accessibilityLabel="Back" testID="nav-back" hitSlop={8}>
       <Ionicons name="chevron-back" size={22} color="#15131F" />
     </Pressable>
   );
@@ -269,6 +275,7 @@ export function SheetCloseButton({ onPress }: { onPress: () => void }) {
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel="Close"
+      testID="sheet-close"
       hitSlop={8}
       style={styles.sheetClose}
     >

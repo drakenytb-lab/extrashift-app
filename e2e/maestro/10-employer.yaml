@@ -1,0 +1,29 @@
+appId: nl.extrashift.app
+name: 10 Employer dashboard post shift applicants
+---
+- runFlow: helpers/open-welcome.yaml
+- takeScreenshot: 74-employer-entry-from-welcome
+- runFlow: helpers/open-employer.yaml
+- takeScreenshot: 75-employer-dashboard
+- assertVisible: "Employer Portal"
+- tapOn: "Post Shift"
+- takeScreenshot: 76-post-shift
+- scroll
+- takeScreenshot: 77-post-shift-scrolled
+- tapOn: "Applicants"
+- takeScreenshot: 78-applicants
+- tapOn:
+    text: "Hours"
+    optional: true
+- takeScreenshot: 79-hours-approval
+- tapOn: "Messages"
+- takeScreenshot: 80-employer-messages
+- tapOn: "Company"
+- takeScreenshot: 81-company-profile
+- tapOn: "Overview"
+- takeScreenshot: 82-employer-overview-again
+- runFlow: helpers/open-welcome.yaml
+- takeScreenshot: 86-employer-entry-required
+- assertVisible:
+    text: "Company Login"
+    optional: true

@@ -1,35 +1,30 @@
 import type { LanguageCode, LanguageOption } from '../types';
 import { nl, type TranslationSchema } from './nl';
 import { en } from './en';
-import { ro } from './ro';
-import { hu } from './hu';
-import { pl } from './pl';
 
 export type { TranslationSchema };
 
-// Language order: English first, Dutch second, then RO / HU / PL
+/** The app speaks English and Dutch only. */
 export const LANGUAGES: LanguageOption[] = [
   { code: 'en', shortCode: 'EN', nativeName: 'English', flag: '🇬🇧', locale: 'en-GB' },
   { code: 'nl', shortCode: 'NL', nativeName: 'Nederlands', flag: '🇳🇱', locale: 'nl-NL' },
-  { code: 'ro', shortCode: 'RO', nativeName: 'Română', flag: '🇷🇴', locale: 'ro-RO' },
-  { code: 'hu', shortCode: 'HU', nativeName: 'Magyar', flag: '🇭🇺', locale: 'hu-HU' },
-  { code: 'pl', shortCode: 'PL', nativeName: 'Polski', flag: '🇵🇱', locale: 'pl-PL' },
 ];
 
-export const translations: Record<LanguageCode, TranslationSchema> = {
+export const translations: Record<'en' | 'nl', TranslationSchema> = {
   nl,
   en,
-  ro,
-  hu,
-  pl,
 };
+
+export function normalizeLanguage(code: string | null | undefined): 'en' | 'nl' {
+  return code === 'nl' ? 'nl' : 'en';
+}
 
 export function getLanguageOption(code: LanguageCode): LanguageOption {
   return LANGUAGES.find((item) => item.code === code) ?? LANGUAGES[0];
 }
 
 export function getTranslations(code: LanguageCode): TranslationSchema {
-  return translations[code] ?? nl;
+  return code === 'nl' ? nl : en;
 }
 
 export function interpolate(template: string, vars: Record<string, string | number>): string {

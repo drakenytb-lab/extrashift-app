@@ -1,11 +1,10 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { isPreLaunch } from '../config/preLaunch';
 import { isDemoMode } from '../lib/supabaseClient';
 import { useApp } from '../state/AppContext';
 import { theme } from '../theme/tokens';
 
-/** Preview notice while the app is not live, or the local-only banner when keys are missing. */
+/** Local-only notice when Supabase keys are missing. Not mounted in the app. */
 export const DemoModeBanner: React.FC = () => {
   const { t, syncError, clearSyncError } = useApp();
   if (syncError) {
@@ -15,16 +14,6 @@ export const DemoModeBanner: React.FC = () => {
         <Text style={styles.errorBody} onPress={clearSyncError}>
           {syncError}
         </Text>
-      </View>
-    );
-  }
-  if (isPreLaunch) {
-    return (
-      <View style={styles.bar} accessibilityRole="summary">
-        <View style={styles.kickerPill}>
-          <Text style={styles.kicker}>{t.market.preLaunchBanner}</Text>
-        </View>
-        <Text style={styles.body}>{t.market.preLaunchBannerBody}</Text>
       </View>
     );
   }
@@ -47,7 +36,8 @@ const styles = StyleSheet.create({
   kickerPill: {
     alignSelf: 'flex-start',
     backgroundColor: theme.colors.primary,
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 8,
     paddingVertical: 3,
   },

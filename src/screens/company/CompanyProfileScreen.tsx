@@ -190,7 +190,7 @@ export const CompanyProfileScreen: React.FC = () => {
           <Text style={styles.coverSubtitle}>{t.companyProfile.coverSubtitle}</Text>
 
           <View style={styles.coverPreviewBox}>
-            <Image source={coverSource} style={StyleSheet.absoluteFill} resizeMode="cover" />
+            <Image source={coverSource} style={StyleSheet.absoluteFill} resizeMode="contain" />
             <LinearGradient
               colors={['transparent', 'rgba(17,24,39,0.34)']}
               locations={[0.5, 1]}
@@ -278,27 +278,11 @@ export const CompanyProfileScreen: React.FC = () => {
           <Text style={styles.hqAddress}>{t.profile.hqAddress}</Text>
           <View style={styles.supportButtons}>
             <Pressable
-              onPress={() => Linking.openURL(brandConfig.supportTelUrl).catch(() => {})}
-              style={styles.supportRow}
-            >
-              <Ionicons name="call-outline" size={18} color={theme.colors.primary} />
-              <Text style={styles.supportText}>{t.profile.callSupport}</Text>
-            </Pressable>
-            <Pressable
               onPress={() => Linking.openURL(brandConfig.supportMailto).catch(() => {})}
               style={styles.supportRow}
             >
               <Ionicons name="mail-outline" size={18} color={theme.colors.primary} />
-              <Text style={styles.supportText}>{t.profile.emailSupport}</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => Linking.openURL(brandConfig.supportWhatsAppUrl).catch(() => {})}
-              style={[styles.supportRow, styles.waRow]}
-            >
-              <Ionicons name="logo-whatsapp" size={18} color={theme.colors.success} />
-              <Text style={[styles.supportText, styles.waText]}>
-                {t.profile.whatsappSupport}
-              </Text>
+              <Text style={styles.supportText}>{brandConfig.supportEmail}</Text>
             </Pressable>
           </View>
         </View>
@@ -385,7 +369,8 @@ const styles = StyleSheet.create({
     gap: 4,
     alignSelf: 'flex-start',
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 9,
     paddingVertical: 3,
     marginTop: 6,
@@ -426,7 +411,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
     padding: 18,
-    ...theme.shadow.card,
   },
   editInput: {
     marginTop: 8,
@@ -436,6 +420,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontFamily: 'PlusJakartaSans_600SemiBold',
     color: theme.colors.ink,
+    letterSpacing: 0,
   },
   cardTitle: {
     fontSize: 15,
@@ -476,7 +461,8 @@ const styles = StyleSheet.create({
   },
   changePill: {
     backgroundColor: theme.colors.secondarySurface,
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
@@ -562,9 +548,10 @@ const styles = StyleSheet.create({
     width: '100%',
     aspectRatio: 16 / 9,
     position: 'relative',
-    borderRadius: 16,
     overflow: 'hidden',
-    backgroundColor: theme.colors.mutedSurface,
+    backgroundColor: '#F4F0FE',
+    padding: 8,
+    borderRadius: 16,
     marginBottom: 12,
   },
   coverOverlay: {

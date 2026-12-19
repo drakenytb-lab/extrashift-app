@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useKeyboardInset } from '../utils/useKeyboardInset';
-import { getShot } from '../shot/iosShot';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { AppBackground, BackButton, ScreenHeader } from '../components/home/ScreenChrome';
@@ -30,6 +29,8 @@ export const SupportChatScreen: React.FC = () => {
   const [draft, setDraft] = useState('');
   const [position, setPosition] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [confirmAgent, setConfirmAgent] = useState(false);
+  const [composing, setComposing] = useState(false);
   const language: SupportLang = state.language === 'nl' ? 'nl' : 'en';
   const keyboard = useKeyboardInset();
 
@@ -100,7 +101,8 @@ export const SupportChatScreen: React.FC = () => {
             placeholder={language === 'nl' ? 'Schrijf een bericht' : 'Write a message'}
             placeholderTextColor="#8A8799"
             style={styles.input}
-            autoFocus
+            keyboardType="default"
+            inputMode="text"
           />
           <Pressable onPress={() => setDraft('')} style={styles.send}>
             <Text style={styles.sendText}>{language === 'nl' ? 'Stuur' : 'Send'}</Text>
@@ -119,16 +121,27 @@ export const SupportChatScreen: React.FC = () => {
           <Text style={styles.lead}>
             {language === 'nl' ? 'Kies wie je wilt spreken.' : 'Choose who you want to talk to.'}
           </Text>
-          <Pressable disabled={busy} onPress={() => begin('ai')} style={styles.choice}>
+          <Pressable disabled={busy} onPress={() => begin('ai')} style={({ pressed }) => [styles.choice, pressed && styles.pressed]}>
             <Text style={styles.choiceTitle}>AI Assistant</Text>
             <Text style={styles.choiceBody}>
               Knows how shifts, pay, the 90% wage advance, contracts, BSN, cancellations and the employer of record work. English by default, Dutch when you write Dutch.
             </Text>
           </Pressable>
-          <Pressable disabled={busy} onPress={() => begin('agent')} style={styles.choice}>
+          <Pressable disabled={busy} onPress={() => setConfirmAgent(true)} style={({ pressed }) => [styles.choice, pressed && styles.pressed]}>
             <Text style={styles.choiceTitle}>Live Agent</Text>
             <Text style={styles.choiceBody}>A real person, first come first served. You always see your place in the queue.</Text>
           </Pressable>
+          {confirmAgent ? (
+            <View style={styles.confirm}>
+              <Text style={styles.choiceTitle}>{language === 'nl' ? 'Wil je met een medewerker praten?' : 'Do you want to talk to an agent?'}</Text>
+              <Pressable onPress={() => { setConfirmAgent(false); void begin('agent'); }} style={({ pressed }) => [styles.send, pressed && styles.pressed]}>
+                <Text style={styles.sendText}>{language === 'nl' ? 'Ja' : 'Yes'}</Text>
+              </Pressable>
+              <Pressable onPress={() => setConfirmAgent(false)} style={({ pressed }) => [styles.choice, pressed && styles.pressed]}>
+                <Text style={styles.choiceTitle}>{language === 'nl' ? 'Nee' : 'No'}</Text>
+              </Pressable>
+            </View>
+          ) : null}
         </View>
       </View>
     );
@@ -151,10 +164,10 @@ export const SupportChatScreen: React.FC = () => {
         title={conversation.kind === 'ai' ? 'AI Assistant' : 'Live Agent'}
         onBack={() => navigation.goBack()}
       />
-      {conversation.kind === 'agent' ? (
-        <View style={styles.queue}>
-          <Text style={styles.queueText}>You are #{position} in the queue</Text>
-        </View>
+      {conversation.kind === 'agent' && composing ? (
+        <Text style={styles.quiet}>
+          {language === 'nl' ? `Wachtplaats ${position}. We antwoorden zodra iemand vrij is.` : `Queue place ${position}. We reply when someone is free.`}
+        </Text>
       ) : null}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.thread} keyboardShouldPersistTaps="handled">
         {conversation.messages.map((message) => (
@@ -163,6 +176,20 @@ export const SupportChatScreen: React.FC = () => {
           </View>
         ))}
       </ScrollView>
+      {conversation.kind === 'agent' && !composing ? (
+        <View style={styles.offline}>
+          <Text style={styles.quiet}>{language === 'nl' ? 'Er is nu niemand online.' : 'No one is online right now.'}</Text>
+          <Pressable onPress={() => navigation.goBack()} style={({ pressed }) => [styles.choice, pressed && styles.pressed]}>
+            <Text style={styles.choiceTitle}>{language === 'nl' ? 'Kom later terug' : 'Come back later'}</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setComposing(true)}
+            style={({ pressed }) => [styles.send, pressed && styles.pressed]}
+          >
+            <Text style={styles.sendText}>{language === 'nl' ? 'Stuur een bericht' : 'Send a message'}</Text>
+          </Pressable>
+        </View>
+      ) : (
       <View style={[styles.composer, { marginBottom: keyboard }]}>
         <TextInput
           value={draft}
@@ -170,12 +197,17 @@ export const SupportChatScreen: React.FC = () => {
           placeholder={language === 'nl' ? 'Schrijf een bericht' : 'Write a message'}
           placeholderTextColor="#8A8799"
           style={styles.input}
-          autoFocus={getShot()?.screen === 'chat'}
+          keyboardType="default"
+          inputMode="text"
+          autoCapitalize="sentences"
+          autoCorrect
+          autoFocus={conversation.kind === 'agent'}
         />
-        <Pressable onPress={send} style={styles.send}>
+        <Pressable onPress={send} style={({ pressed }) => [styles.send, pressed && styles.pressed]}>
           <Text style={styles.sendText}>{language === 'nl' ? 'Stuur' : 'Send'}</Text>
         </Pressable>
       </View>
+      )}
     </View>
   );
 };
@@ -187,8 +219,10 @@ const styles = StyleSheet.create({
   choice: { backgroundColor: '#fff', borderRadius: 18, padding: 16, borderWidth: 1, borderColor: '#EFEBF8', gap: 6 },
   choiceTitle: { fontFamily: 'Poppins_700Bold', fontSize: 16, color: '#15131F' },
   choiceBody: { fontFamily: 'Poppins_400Regular', fontSize: 13, lineHeight: 19, color: '#3A3748' },
-  queue: { marginHorizontal: 20, backgroundColor: '#F4F0FE', borderRadius: 14, padding: 12 },
-  queueText: { fontFamily: 'Poppins_700Bold', color: '#5B21B6', textAlign: 'center' },
+  quiet: { fontFamily: 'Poppins_400Regular', fontSize: 12, color: '#8A8799', textAlign: 'center', marginHorizontal: 20, marginBottom: 8 },
+  offline: { paddingHorizontal: 20, paddingBottom: 24, gap: 8 },
+  confirm: { paddingHorizontal: 20, gap: 8 },
+  pressed: { opacity: 0.82, transform: [{ scale: 0.98 }] },
   thread: { padding: 20, gap: 8 },
   bubble: { maxWidth: '86%', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 10 },
   mine: { alignSelf: 'flex-end', backgroundColor: '#7C3AED' },
@@ -196,7 +230,7 @@ const styles = StyleSheet.create({
   bubbleText: { fontFamily: 'Poppins_500Medium', fontSize: 14, color: '#15131F' },
   mineText: { color: '#fff' },
   composer: { flexDirection: 'row', gap: 8, padding: 16, paddingBottom: 28 },
-  input: { flex: 1, backgroundColor: '#fff', borderRadius: 14, paddingHorizontal: 12, minHeight: 46, fontFamily: 'Poppins_500Medium' },
+  input: { flex: 1, backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: '#E4DCF5', paddingHorizontal: 12, minHeight: 46, fontFamily: 'Poppins_500Medium' },
   send: { backgroundColor: '#7C3AED', borderRadius: 14, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
   sendText: { color: '#fff', fontFamily: 'Poppins_700Bold' },
 });

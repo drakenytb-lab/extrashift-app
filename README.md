@@ -28,20 +28,9 @@ npx expo start --web
 
 The public project URL and anon key in `src/config/supabasePublic.ts` are used when `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` are missing, so the website talks to Supabase without GitHub Actions secrets. Set the env vars to point a build at a different project. The anon key is public. Never commit the service-role key.
 
-A separate local-only mode remains only if both Supabase values are blank. That is not the public preview.
+A separate local-only mode remains only if both Supabase values are blank.
 
-## Pre-launch preview
-
-`src/config/preLaunch.ts` keeps the public app in preview until a recognised payroll or agency partner is signed. The flag defaults to on, including the GitHub Actions web export, because that workflow does not set `EXPO_PUBLIC_PRE_LAUNCH`.
-
-While it is on:
-
-- every screen shows a preview notice (English, Dutch, Romanian, Hungarian, Polish)
-- worker and company sign-up does not create a Supabase user, and shift or application writes are skipped
-- sample company emails still open the local preview, so the app can be shown to employers
-- the welcome pay line is an example ("paid quickly after approved hours (demo)")
-
-Turn it off at launch by setting `EXPO_PUBLIC_PRE_LAUNCH=0` for the web export, or by changing the default in `src/config/preLaunch.ts`, then redeploying. Pushing `main` runs `.github/workflows/deploy-web.yml`, which publishes the site.
+The worker app is live. Sign-up is open. Pushing `main` runs `.github/workflows/deploy-web.yml`, which publishes the site.
 
 ### Create the Supabase project
 

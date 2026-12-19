@@ -1,0 +1,15 @@
+appId: nl.extrashift.app
+---
+- launchApp:
+    clearState: true
+- openLink: extrashift://e2e?mode=employer
+- runFlow: confirm-open.yaml
+- runFlow:
+    when:
+      visible: "Log in or sign up"
+    commands:
+      - openLink: extrashift://e2e?mode=employer
+      - runFlow: confirm-open.yaml
+- extendedWaitUntil:
+    visible: "Employer Portal"
+    timeout: 25000

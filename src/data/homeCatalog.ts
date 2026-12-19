@@ -85,16 +85,34 @@ export function allCertGuides(): CertGuide[] {
   return CERTS;
 }
 
+function dutchCopy(text: string): string {
+  return text
+    .replace(/Parcel sorter/g, 'Pakketsorteerder')
+    .replace(/Kitchen crew/g, 'Keukenmedewerker')
+    .replace(/ at /g, ' bij ')
+    .replace(/ in /g, ' in ')
+    .replace(/You are employed by /g, 'Je bent in dienst bij ')
+    .replace(/Extra Shift is the platform, not your employer\./g, 'Extra Shift is het platform, niet je werkgever.')
+    .replace(/Follow the team lead on site/g, 'Volg de teamleider op locatie')
+    .replace(/Take the paid break the company sets/g, 'Neem de pauze die het bedrijf instelt')
+    .replace(/Check out in the app when the shift ends/g, 'Check uit in de app als de shift eindigt')
+    .replace(/Closed shoes\. Safety briefing is on site before you start\./g, 'Dichte schoenen. De veiligheidsbriefing is op locatie voordat je begint.')
+    .replace(/18\+ Years/g, '18+ jaar')
+    .replace(/S3 Safety Shoes/g, 'S3 veiligheidsschoenen')
+    .replace(/Food Hygiene \/ HACCP/g, 'Voedselhygiëne / HACCP');
+}
+
 function loc(text: string): LocalizedText {
-  return { en: text, nl: text, ro: text, hu: text, pl: text };
+  return { en: text, nl: dutchCopy(text), ro: text, hu: text, pl: text };
 }
 
 function locList(items: string[]): LocalizedList {
-  return { en: items, nl: items, ro: items, hu: items, pl: items };
+  const nl = items.map(dutchCopy);
+  return { en: items, nl, ro: items, hu: items, pl: items };
 }
 
 export function workerReady(profile: WorkerProfile): boolean {
-  return workerCanApply(profile) && Boolean(profile.bsnLast4) && Boolean(profile.frameworkSigned);
+  return workerCanApply(profile) && Boolean(profile.frameworkSigned);
 }
 
 export function appleMapsUrl(address: string, mode: 'walk' | 'bike' | 'car'): string {
@@ -198,32 +216,24 @@ export function fullTimeById(id: string): FullTimeJob | undefined {
 
 function seedNotices(): HomeNotice[] {
   const now = Date.now();
-  return [
-    {
-      id: 'n-live',
-      kind: 'live',
-      title: 'New live shifts near Tilburg',
-      body: 'Parcel sorter and kitchen crew are live now. Pay updates every half hour.',
-      at: new Date(now - 20 * 60_000).toISOString(),
-      read: false,
-    },
-    {
-      id: 'n-pay',
-      kind: 'pay',
-      title: 'Payment received',
-      body: 'A wage advance was sent to your bank account. The rest stays pending until payroll.',
-      at: new Date(now - 2 * 86400_000).toISOString(),
-      read: false,
-    },
-    {
-      id: 'n-contract',
-      kind: 'contract',
-      title: 'Contract signed',
-      body: 'Your framework contract is on file. Each shift still gets its own short contract.',
-      at: new Date(now - 5 * 86400_000).toISOString(),
-      read: true,
-    },
+  const rows: Array<Pick<HomeNotice, 'id' | 'kind' | 'title' | 'body'> & { hoursAgo: number; read?: boolean }> = [
+    { id: 'n-live', kind: 'live', title: 'New live shifts near Tilburg', body: 'Parcel sorter and kitchen crew are live now. Pay updates while the shift is open.', hoursAgo: 0.3 },
+    { id: 'n-pay', kind: 'pay', title: 'Wage advance sent', body: 'Ninety percent of your estimated net was sent to your IBAN. The other ten percent follows with the payslip.', hoursAgo: 26 },
+    { id: 'n-contract', kind: 'contract', title: 'Contract ready before you start', body: 'Every shift includes a contract, safe pay, wage tax and insurance. Extra Shift does not charge you a fee.', hoursAgo: 30, read: true },
+    { id: 'n-iban', kind: 'pay', title: 'IBAN stays in your name', body: 'A change of IBAN is a request. Extra Shift approves it, and the account must be in the same name.', hoursAgo: 40 },
+    { id: 'n-verify', kind: 'contract', title: 'Identity check before you work', body: 'Booking a shift needs Persona identity verification. A BSN is not collected at sign-up.', hoursAgo: 50, read: true },
+    { id: 'n-cancel', kind: 'live', title: 'Cancelling a shift', body: 'Open the shift you joined and cancel before it starts. Support can help if the shift has already begun.', hoursAgo: 70 },
+    { id: 'n-support', kind: 'live', title: 'ES Support is in the app', body: 'Write to the AI assistant, leave a message for an agent, or email info@extrashift.nl.', hoursAgo: 90, read: true },
+    { id: 'n-spots', kind: 'live', title: 'Spots update as people join', body: 'Red means 10 or fewer spots, orange means more than 10, and green means more than 20.', hoursAgo: 110 },
   ];
+  return rows.map((row) => ({
+    id: row.id,
+    kind: row.kind,
+    title: row.title,
+    body: row.body,
+    at: new Date(now - row.hoursAgo * 3600_000).toISOString(),
+    read: Boolean(row.read),
+  }));
 }
 
 export async function loadNotices(): Promise<HomeNotice[]> {
@@ -235,7 +245,11 @@ export async function loadNotices(): Promise<HomeNotice[]> {
       return seed;
     }
     const parsed = JSON.parse(raw) as HomeNotice[];
-    return Array.isArray(parsed) ? parsed : seedNotices();
+    if (!Array.isArray(parsed)) return seedNotices();
+    const seed = seedNotices();
+    const ids = new Set(parsed.map((item) => item.id));
+    const missing = seed.filter((item) => !ids.has(item.id));
+    return missing.length ? [...missing, ...parsed] : parsed;
   } catch {
     return seedNotices();
   }

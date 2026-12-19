@@ -234,16 +234,25 @@ export interface WorkerProfile {
   email: string;
   avatarUri?: string;
   iban: string;
+  /** Requested IBAN waiting for Extra Shift to approve. The current IBAN stays until then. */
+  ibanPending?: string;
   kvkNumber: string;
   btwNumber: string;
   workMode: WorkMode;
   preferredSectors: SectorId[];
   certificates: string[];
   idVerified: boolean;
+  /** pending until Extra Shift or the live-test reviewer marks the row verified in Supabase. */
+  verificationStatus?: 'none' | 'pending' | 'in_progress' | 'submitted' | 'approved' | 'verified' | 'rejected';
+  personaInquiryId?: string;
+  personaStatus?: string;
+  verificationNote?: string;
   /** Last 4 characters only. The full document number is never stored. */
   idDocumentLast4?: string;
   /** Last 4 digits only. The full BSN is never stored. */
   bsnLast4?: string;
+  /** Confirmed right to work in the Netherlands. */
+  rightToWorkNl?: boolean;
   idPhotoUri?: string;
   frameworkSigned?: boolean;
   travelMode?: 'walk' | 'bike' | 'car';
@@ -296,6 +305,8 @@ export interface AppState {
   language: LanguageCode;
   languageSelected: boolean;
   onboardingComplete: boolean;
+  /** Set only for the session that just signed in, so the first screen is Profile. */
+  landOnProfile?: boolean;
   activeRole: UserRole;
   sessionEmail: string;
   localAccounts: LocalAccount[];

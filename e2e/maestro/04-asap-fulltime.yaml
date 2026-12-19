@@ -1,0 +1,30 @@
+appId: nl.extrashift.app
+name: 04 ASAP and Full-Time tabs
+---
+- runFlow: helpers/open-worker.yaml
+- tapOn:
+    id: "tab-asap"
+- takeScreenshot: 21-asap-tab
+- assertVisible: "ASAP"
+- tapOn:
+    id: "home-filter"
+- takeScreenshot: 22-asap-filters
+- tapOn: "Closest"
+- tapOn:
+    id: "show-shifts"
+- takeScreenshot: 23-asap-sorted
+- scroll
+- takeScreenshot: 24-asap-scrolled
+- tapOn:
+    id: "tab-full"
+- takeScreenshot: 25-fulltime-tab
+- assertVisible: "Full-Time"
+- scroll
+- takeScreenshot: 26-fulltime-scrolled
+- tapOn:
+    id: "home-filter"
+- takeScreenshot: 27-fulltime-filters
+- tapOn:
+    id: "show-shifts"
+- tapOn:
+    id: "tab-live"

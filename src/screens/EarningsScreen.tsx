@@ -1,23 +1,27 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { formatEuro, formatShortDate, interpolate } from '../i18n';
 import { useApp } from '../state/AppContext';
+import { workerSeesApplication } from '../lib/ownership';
+import { isValidIban } from '../utils/iban';
 import { BrandLogo } from '../components/home/BrandLogo';
 import { getShot } from '../shot/iosShot';
 import { EmptyState } from '../components/EmptyState';
 import { PrimaryButton } from '../components/PrimaryButton';
+import { LanguageButton } from '../components/LanguageButton';
+import { LanguagePickerModal } from '../components/LanguagePickerModal';
 import { ShiftTimeline } from '../components/ShiftTimeline';
 import type { RootStackParamList } from '../navigation/types';
 import { AppBackground } from '../components/home/ScreenChrome';
@@ -39,7 +43,8 @@ function InstantPayIcon() {
 
 export const EarningsScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { state, t, requestDirectPay } = useApp();
+  const { state, t, requestDirectPay, confirmTransferReceived, checkInShift, checkOutShift, refreshRemote, setLanguage } = useApp();
+  const [langOpen, setLangOpen] = useState(false);
   const [filter, setFilter] = useState<HistoryFilter>('all');
   const [directPayOpen, setDirectPayOpen] = useState(false);
   const [sentAmount, setSentAmount] = useState<number | null>(null);
@@ -48,15 +53,27 @@ export const EarningsScreen: React.FC = () => {
   const [openId, setOpenId] = useState<string | null>(null);
   const scrollRef = useRef<{ scrollTo: (options: { y: number; animated?: boolean }) => void } | null>(null);
 
+  useEffect(() => {
+    if (getShot()?.screen === 'money-sheet') setDirectPayOpen(true);
+  }, []);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      void refreshRemote();
+    }, [refreshRemote])
+  );
+
   const shiftById = useMemo(
     () => new Map(state.shifts.map((s) => [s.id, s])),
     [state.shifts]
   );
 
   const metrics = useMemo(() => {
-    const approvedApps = state.applications.filter((a) => a.status === 'approved');
-    const submittedApps = state.applications.filter((a) => a.status === 'submitted');
-    const paidApps = state.applications.filter((a) => a.status === 'paid');
+    const viewer = state.sessionEmail || state.profile.email;
+    const mine = state.applications.filter((a) => workerSeesApplication(a, viewer));
+    const approvedApps = mine.filter((a) => a.status === 'approved');
+    const submittedApps = mine.filter((a) => a.status === 'submitted');
+    const paidApps = mine.filter((a) => a.status === 'paid');
 
     const sumApp = (list: typeof approvedApps) =>
       list.reduce(
@@ -64,9 +81,10 @@ export const EarningsScreen: React.FC = () => {
         0
       );
 
-    const available = sumApp(approvedApps);
+    const approvedTotal = sumApp(approvedApps);
+    const available = Number((approvedTotal * 0.85 * 0.9).toFixed(2));
     const pending = sumApp(submittedApps);
-    const thisMonth = available + sumApp(paidApps);
+    const thisMonth = approvedTotal + sumApp(paidApps);
     const totalMinutes = [...approvedApps, ...paidApps, ...submittedApps].reduce(
       (acc, a) => acc + (a.workedMinutes ?? 0),
       0
@@ -78,13 +96,14 @@ export const EarningsScreen: React.FC = () => {
       thisMonth,
       totalHours: (totalMinutes / 60).toFixed(1),
     };
-  }, [state.applications]);
+  }, [state.applications, state.sessionEmail, state.profile.email]);
 
   const directPayFee = 0;
   const netDirectPay = metrics.available;
 
   const historyItems = useMemo(() => {
     const completedApps = state.applications
+      .filter((a) => workerSeesApplication(a, state.sessionEmail || state.profile.email))
       .filter(
         (a) => a.status === 'submitted' || a.status === 'approved' || a.status === 'paid'
       )
@@ -95,7 +114,7 @@ export const EarningsScreen: React.FC = () => {
         return true;
       });
     return completedApps;
-  }, [state.applications, filter]);
+  }, [state.applications, state.sessionEmail, state.profile.email, filter]);
 
   const handleConfirmDirectPay = () => {
     const payout = requestDirectPay();
@@ -110,8 +129,9 @@ export const EarningsScreen: React.FC = () => {
   return (
     <View style={styles.root}>
       <AppBackground />
-      <SafeAreaView edges={['top']} style={styles.header}>
+      <SafeAreaView edges={['top']} style={[styles.header, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
         <Text style={styles.screenTitle}>{t.earnings.title}</Text>
+        <LanguageButton language={state.language === 'nl' ? 'nl' : 'en'} onPress={() => setLangOpen(true)} />
       </SafeAreaView>
 
       <ScrollView
@@ -119,16 +139,10 @@ export const EarningsScreen: React.FC = () => {
           scrollRef.current = node as { scrollTo: (options: { y: number; animated?: boolean }) => void } | null;
         }}
         showsVerticalScrollIndicator={false}
-        style={{ marginBottom: 108 }}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: 180 }]}
       >
         {/* Inset 24px ExtraShift Brand Gradient Wallet Card */}
-        <LinearGradient
-          colors={['#FFFFFF', '#F4F0FE']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.walletCard}
-        >
+        <View style={styles.walletCard}>
           <View style={styles.walletTop}>
             <Text style={styles.walletLabel}>{t.earnings.availableDirectPay}</Text>
             <View style={styles.instantPill}>
@@ -138,9 +152,11 @@ export const EarningsScreen: React.FC = () => {
           </View>
 
           <Text style={styles.walletAmount}>{formatEuro(metrics.available)}</Text>
-          <Pressable onPress={() => setShowStats((value) => !value)} style={{ marginTop: 14, marginBottom: 16 }}>
-            <Text style={styles.statLabel}>{showStats ? 'Hide details' : 'Details'}</Text>
-          </Pressable>
+          {directPayOpen ? null : (
+            <Pressable onPress={() => setShowStats((value) => !value)} style={styles.detailsBtn}>
+              <Text style={styles.detailsBtnText}>{showStats ? (state.language === 'nl' ? 'Verberg details' : 'Hide details') : (state.language === 'nl' ? 'Toon details' : 'Show details')}</Text>
+            </Pressable>
+          )}
           {showStats ? <View style={styles.statsRow}>
             <View style={styles.statBox}>
               <Text style={styles.statLabel}>{t.earnings.pendingApproval}</Text>
@@ -162,15 +178,10 @@ export const EarningsScreen: React.FC = () => {
           </View> : null}
 
           <Pressable
-            onPress={() => {
-              if (metrics.available <= 0) return;
-              setDirectPayOpen(true);
-            }}
-            disabled={metrics.available <= 0}
+            onPress={() => setDirectPayOpen(true)}
             style={({ pressed }) => [
               styles.dpWhiteBtn,
-              metrics.available <= 0 && styles.dpWhiteBtnDisabled,
-              pressed && metrics.available > 0 && styles.dpWhiteBtnPressed,
+              pressed && styles.dpWhiteBtnPressed,
             ]}
           >
             <Ionicons name="arrow-forward-circle-outline" size={18} color="#FFFFFF" />
@@ -180,7 +191,43 @@ export const EarningsScreen: React.FC = () => {
           {metrics.available <= 0 && (
             <Text style={styles.noBalanceHint}>{t.earnings.noBalanceHint}</Text>
           )}
-        </LinearGradient>
+        </View>
+
+        {state.applications.filter((app) => app.status === 'confirmed' || app.status === 'checked_in' || app.status === 'submitted').map((app) => {
+          const shift = shiftById.get(app.shiftId);
+          const nl = state.language === 'nl';
+          return (
+            <View key={app.id} style={styles.flowCard}>
+              <View style={styles.flowCopy}>
+                <Text style={styles.flowTitle}>{shift?.title[state.language] || (nl ? 'Shift' : 'Shift')}</Text>
+                <Text style={styles.flowSub}>
+                  {app.status === 'confirmed'
+                    ? (nl ? 'Geboekt. Check in als je op het werk bent.' : 'Booked. Check in when you arrive at work.')
+                    : app.status === 'checked_in'
+                      ? (nl ? 'Ingecheckt. Check uit als de shift klaar is.' : 'Checked in. Check out when the shift is done.')
+                      : (nl ? 'Uren wachten op goedkeuring van de werkgever. Nog niet opneembaar.' : 'Hours are waiting for employer approval. Not withdrawable yet.')}
+                </Text>
+                {app.status === 'confirmed' ? (
+                  <Pressable onPress={() => checkInShift(app.id)} style={styles.detailsBtn}>
+                    <Text style={styles.detailsBtnText}>{nl ? 'Check in' : 'Check in'}</Text>
+                  </Pressable>
+                ) : null}
+                {app.status === 'checked_in' ? (
+                  <Pressable
+                    onPress={() => {
+                      const started = app.checkedInAt ? Date.parse(app.checkedInAt) : Date.now();
+                      const worked = Math.max(1, Math.round((Date.now() - started) / 60000));
+                      checkOutShift(app.id, worked, 0, 5);
+                    }}
+                    style={styles.detailsBtn}
+                  >
+                    <Text style={styles.detailsBtnText}>{nl ? 'Check out' : 'Check out'}</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            </View>
+          );
+        })}
 
         <View
           style={{ gap: 16 }}
@@ -208,10 +255,23 @@ export const EarningsScreen: React.FC = () => {
               <View key={payout.id} style={styles.payoutCard}>
                 <InstantPayIcon />
                 <View style={styles.payoutInfo}>
-                  <Text style={styles.payoutTitle}>{t.earnings.directPayTag}</Text>
-                  <Text style={styles.payoutMeta}>
-                    {formatShortDate(payout.createdAt.slice(0, 10), state.language)} • {t.earnings.destinationIban}
+                  <Text style={styles.payoutTitle}>
+                    {payout.status === 'processing'
+                      ? (state.language === 'nl' ? 'Aangevraagd / in behandeling' : 'Requested / Processing')
+                      : payout.status === 'paid'
+                        ? (state.language === 'nl' ? 'Ontvangen' : 'Received')
+                        : t.earnings.directPayTag}
                   </Text>
+                  <Text style={styles.payoutMeta}>
+                    {formatShortDate(payout.createdAt.slice(0, 10), state.language)} • {payout.ibanMasked || state.profile.iban}
+                  </Text>
+                  {payout.status === 'processing' ? (
+                    <Pressable onPress={() => confirmTransferReceived(payout.id)} style={[styles.detailsBtn, { marginTop: 8 }]}>
+                      <Text style={styles.detailsBtnText}>
+                        {state.language === 'nl' ? 'Bevestig ontvangst' : 'Confirm transfer received'}
+                      </Text>
+                    </Pressable>
+                  ) : null}
                 </View>
                 <Text style={styles.payoutNet}>{formatEuro(payout.netAmount)}</Text>
               </View>
@@ -280,7 +340,7 @@ export const EarningsScreen: React.FC = () => {
                   <View style={styles.itemTop}>
                     <BrandLogo name={shift.companyName} size={42} />
                     <View style={styles.itemLeft}>
-                      <Text style={styles.itemTitle} numberOfLines={1}>
+                      <Text style={styles.itemTitle}>
                         {shift.title[state.language]}
                       </Text>
                       <Text style={styles.itemSub}>
@@ -339,7 +399,14 @@ export const EarningsScreen: React.FC = () => {
         </View>
       </ScrollView>
 
-      {directPayOpen ? (
+      <LanguagePickerModal
+        visible={langOpen}
+        activeLanguage={state.language === 'nl' ? 'nl' : 'en'}
+        title={state.language === 'nl' ? 'Taal' : 'Language'}
+        onSelect={(code) => setLanguage(code, true)}
+        onClose={() => setLangOpen(false)}
+      />
+      <Modal visible={directPayOpen} transparent animationType="fade" presentationStyle="overFullScreen" onRequestClose={() => setDirectPayOpen(false)}>
         <View style={styles.sheetLayer}>
           <Pressable style={styles.sheetDim} onPress={() => setDirectPayOpen(false)} />
           <View style={styles.modalSheet}>
@@ -362,7 +429,7 @@ export const EarningsScreen: React.FC = () => {
               </View>
             </View>
             <View style={styles.ibanBox}>
-              <Text style={styles.ibanValue}>{t.earnings.destinationIban}</Text>
+              <Text style={styles.ibanValue}>{state.profile.iban || (state.language === 'nl' ? 'Voeg een IBAN toe' : 'Add an IBAN')}</Text>
             </View>
             <View style={styles.modalFooter}>
               <PrimaryButton
@@ -375,12 +442,13 @@ export const EarningsScreen: React.FC = () => {
                 label={t.earnings.confirmDirectPay}
                 icon="wallet-outline"
                 onPress={handleConfirmDirectPay}
+                disabled={!isValidIban(state.profile.iban)}
                 style={styles.flex2}
               />
             </View>
           </View>
         </View>
-      ) : null}
+      </Modal>
 
       {sentAmount != null ? (
         <View style={styles.successLayer}>
@@ -388,10 +456,14 @@ export const EarningsScreen: React.FC = () => {
             <Animated.View style={[styles.successBadge, { transform: [{ scale: sentScale }] }]}>
               <Ionicons name="checkmark" size={36} color="#fff" />
             </Animated.View>
-            <Text style={styles.successTitle}>{t.earnings.payoutSuccessTitle}</Text>
+            <Text style={styles.successTitle}>{state.language === 'nl' ? 'Uitbetaling aangevraagd' : 'Payout requested'}</Text>
             <Text style={styles.successAmount}>{formatEuro(sentAmount)}</Text>
-            <Text style={styles.successBody}>{t.earnings.payoutSuccessBody}</Text>
-            <Text style={styles.successBank}>{t.earnings.destinationIban}</Text>
+            <Text style={styles.successBody}>
+              {state.language === 'nl'
+                ? 'Je aanvraag staat op Aangevraagd / in behandeling. Het bedrag is van je beschikbare saldo gehaald.'
+                : 'Your request is Requested / Processing. The amount has been taken from your available balance.'}
+            </Text>
+            <Text style={styles.successBank}>{state.profile.iban || (state.language === 'nl' ? 'Naar je IBAN' : 'To your IBAN')}</Text>
             <PrimaryButton label={t.common.done || 'Done'} onPress={() => setSentAmount(null)} />
           </View>
         </View>
@@ -428,7 +500,7 @@ const styles = StyleSheet.create({
     padding: 20,
     borderWidth: 1,
     borderColor: '#E7D9FF',
-    ...theme.shadow.floating,
+    backgroundColor: '#FFFFFF',
   },
   walletTop: {
     flexDirection: 'row',
@@ -449,7 +521,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     backgroundColor: '#F4F0FE',
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
@@ -487,6 +560,21 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontFamily: 'PlusJakartaSans_700Bold',
     color: '#6B6880',
+  },
+  detailsBtn: {
+    alignSelf: 'flex-start',
+    marginTop: 12,
+    marginBottom: 16,
+    backgroundColor: '#F4F0FE',
+    borderRadius: 16,
+    borderCurve: 'continuous',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  detailsBtnText: {
+    fontSize: 12,
+    fontFamily: 'PlusJakartaSans_700Bold',
+    color: '#5B21B6',
   },
   statValue: {
     fontSize: 14,
@@ -529,7 +617,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
     padding: 15,
-    ...theme.shadow.soft,
   },
   instantIcon: {
     width: 36,
@@ -628,7 +715,8 @@ const styles = StyleSheet.create({
   filterPill: {
     paddingHorizontal: 11,
     paddingVertical: 6,
-    borderRadius: theme.radius.pill,
+    borderRadius: 13,
+    borderCurve: 'continuous',
     borderWidth: 1,
     borderColor: theme.colors.border,
     backgroundColor: theme.colors.surface,
@@ -651,7 +739,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
     padding: 16,
-    ...theme.shadow.card,
   },
   itemTop: {
     flexDirection: 'row',
@@ -681,7 +768,8 @@ const styles = StyleSheet.create({
     color: theme.colors.ink,
   },
   statusChip: {
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
@@ -731,13 +819,13 @@ const styles = StyleSheet.create({
     color: theme.colors.warning,
   },
   sheetLayer: {
-    ...StyleSheet.absoluteFill,
+    flex: 1,
     justifyContent: 'flex-end',
-    zIndex: 20,
+    backgroundColor: 'rgba(0,0,0,0.45)',
   },
   sheetDim: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(21, 19, 31, 0.28)',
+    backgroundColor: 'rgba(0,0,0,0.45)',
   },
   successLayer: {
     ...StyleSheet.absoluteFill,

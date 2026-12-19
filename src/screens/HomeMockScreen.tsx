@@ -18,9 +18,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { AppBackground, BackButton, BottomSheet } from '../components/home/ScreenChrome';
 import { FrostedGlass } from '../components/home/FrostedGlass';
 import { getShot, subscribeShot } from '../shot/iosShot';
+import { getE2eMode } from '../e2e/launch';
 import { iconSlotStyle, poppinsLineHeight, poppinsTextStyle } from '../components/home/poppinsAlign';
 import { AmberBolt, BuildingMark } from '../components/home/tabMarks';
 import { TravelMark } from '../components/home/ShiftExperience';
+import { LanguageButton } from '../components/LanguageButton';
+import { LanguagePickerModal } from '../components/LanguagePickerModal';
+import { CheckMarkBox } from '../components/CheckMarkBox';
 import MaskedViewBase from '@react-native-masked-view/masked-view';
 
 const MaskedView = MaskedViewBase as React.ComponentType<{
@@ -45,7 +49,7 @@ import { DUTCH_CITIES } from '../data/dutchCities';
 import { distanceKmBetween } from '../lib/geo';
 import { FilterPanel, LocationFinder, type PlaceHit } from '../components/home/HomeFindSheets';
 import { PRESET_CATEGORIES, categoryMatch, inferCategories } from '../components/home/jobCategories';
-import { FULL_TIME_JOBS, appleMapsUrl, loadNotices, shiftFromCard, workerReady } from '../data/homeCatalog';
+import { FULL_TIME_JOBS, appleMapsUrl, loadNotices, shiftFromCard } from '../data/homeCatalog';
 import { pushNotice } from '../data/homeCatalog';
 import { isDemoMode } from '../lib/supabaseClient';
 import { shiftsForWorkerBrowse } from '../lib/ownership';
@@ -66,6 +70,7 @@ import {
   formatHoursLabel,
   fullShiftMoney,
   parseHM,
+  spotsAppearance,
   quoteFor,
   shortRole,
   startsInLabel,
@@ -73,9 +78,13 @@ import {
 } from '../components/home/livePay';
 import { BrandLogo, BrandWatermark } from '../components/home/BrandLogo';
 import { companyBrand } from '../components/home/companyBrand';
+import { translateShiftTitle } from '../i18n/shiftCopy';
+import { listingCover } from '../data/listingCover';
+import { workerIsVerified } from '../utils/profileReady';
 
 const ES_LOGO = require('../../assets/es-logo.png');
 const POSTNL_COVER = require('../../assets/postnl-cover-hd.png');
+const MCD_COVER = require('../../assets/shifts/hospitality-kitchen.jpg');
 const POSTNL_LOGO = require('../../assets/postnl-logo.png');
 
 const GRADIENT = ['#AB5FFD', '#7A2CF5', '#6221DD', '#3A1699'] as const;
@@ -189,6 +198,7 @@ function homePhrases(language: string) {
       arrive: 'Aankomst om',
       jump: 'Doe mee',
       instant: 'direct na de shift',
+      spots: 'plekken vrij',
     };
   }
   return {
@@ -208,6 +218,7 @@ function homePhrases(language: string) {
     arrive: 'Arrive at',
     jump: 'Jump in',
     instant: 'instant after shift',
+    spots: 'spots left',
   };
 }
 
@@ -221,11 +232,14 @@ function PlaceLine({ company, city, distance }: { company: string; city: string;
   const nudge = Platform.OS === 'ios' ? { transform: [{ translateY: 2 }] } : null;
   return (
     <View style={styles.placeText}>
-      <Tx pointerEvents="none" numberOfLines={1} style={[styles.placeLine, styles.placeName, nudge]}>
-        {company} · {city}
-      </Tx>
-      <Tx pointerEvents="none" style={[styles.placeLine, styles.placeKm, nudge]}>
-        {` · ${distance}`}
+      <Tx
+        pointerEvents="none"
+        style={[styles.placeLine, nudge]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.78}
+      >
+        {company} · {city} · {distance}
       </Tx>
     </View>
   );
@@ -238,7 +252,7 @@ function fromShift(shift: Shift, language: LanguageCode): LiveCardInput {
   return {
     id: shift.id,
     shiftId: shift.id,
-    title: shift.title[language],
+    title: translateShiftTitle(shift.title[language] || shift.title.en, language),
     company: name,
     city: shift.city,
     address: shift.address,
@@ -254,6 +268,7 @@ function fromShift(shift: Shift, language: LanguageCode): LiveCardInput {
     breakMin: shift.breakMinutes || 30,
     eor: name,
     variant,
+    spotsLeft: shift.spotsLeft,
   };
 }
 
@@ -276,15 +291,16 @@ export const HomeMockScreen: React.FC<{
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
   const topInset = homeTopInset(insets.top);
-  const { state, refreshRemote, updateProfile, setFilters, ensureShift, joinShiftNow } = useApp();
+  const { state, refreshRemote, updateProfile, setFilters, ensureShift, joinShiftNow, setLanguage } = useApp();
   const phrases = homePhrases(state.language);
   const [tab, setTab] = useState<BoardTab>(getShot()?.tab ?? 'live');
+  const [langOpen, setLangOpen] = useState(false);
   const shotDetailOpened = React.useRef(false);
   const listRef = React.useRef<{ scrollTo: (options: { y: number; animated?: boolean }) => void } | null>(null);
   const [headerHeight, setHeaderHeight] = useState(0);
   const [clock, setClock] = useState(() => Date.now());
   const [origin, setOrigin] = useState<PlaceHit>({ name: state.profile.city || 'Tilburg', lat: 51.5606, lng: 5.0919 });
-  const [radius, setRadius] = useState(5);
+  const [radius, setRadius] = useState(getE2eMode() === 'worker' ? 25 : 5);
   const [toast, setToast] = useState('');
   const [locOpen, setLocOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -316,10 +332,16 @@ export const HomeMockScreen: React.FC<{
   const halfHour = Math.floor(amsterdamClock().minutes / 30);
   const liveCards = useMemo(() => {
     const today = toLocalISODate(new Date());
-    const real = shiftsForWorkerBrowse(state.shifts, isDemoMode).filter(
-      (shift) => shift.urgent && shift.dateISO === today && shift.spotsLeft > 0 && !shift.id.startsWith('demo-')
-    );
-    if (real.length === 0) return demoLiveCards(amsterdamClock().minutes);
+    const nowHM = formatHM(amsterdamClock().minutes);
+    const real = shiftsForWorkerBrowse(state.shifts, isDemoMode).filter((shift) => {
+      if (shift.dateISO !== today || shift.spotsLeft <= 0 || shift.id.startsWith('demo-')) return false;
+      if (shift.endTime <= shift.startTime) return true;
+      return shift.endTime > nowHM;
+    });
+    if (real.length === 0) {
+      if (state.sessionEmail && !isDemoMode) return [];
+      return demoLiveCards(amsterdamClock().minutes, state.language);
+    }
     return real.map((shift) => fromShift(shift, state.language));
   }, [state.shifts, state.language, halfHour]);
 
@@ -347,12 +369,13 @@ export const HomeMockScreen: React.FC<{
 
   const asapCards = useMemo(() => {
     const owned = shiftsForWorkerBrowse(state.shifts, isDemoMode).filter((shift) => !shift.id.startsWith('demo-'));
-    const pool = owned.length > 0 ? owned : state.shifts.filter((shift) => !shift.id.startsWith('demo-'));
+    const liveSession = Boolean(state.sessionEmail) && !isDemoMode;
+    const pool = liveSession ? owned : owned.length > 0 ? owned : state.shifts.filter((shift) => !shift.id.startsWith('demo-'));
     const cards = pool
       .filter((shift) => shift.spotsLeft > 0 && (shift.dateISO === today || shift.dateISO === tomorrow))
       .map((shift) => ({
         ...fromShift(shift, state.language),
-        dateLabel: shift.dateISO === today ? 'Today' : 'Tomorrow',
+        dateLabel: shift.dateISO === today ? (state.language === 'nl' ? 'Vandaag' : 'Today') : (state.language === 'nl' ? 'Morgen' : 'Tomorrow'),
       }))
       .filter((card) => {
         if (!passesHomeCard(card, { origin, radius, minRate, categories, travelMode })) return false;
@@ -370,10 +393,10 @@ export const HomeMockScreen: React.FC<{
       if (sort === 'start') return a.teamStart.localeCompare(b.teamStart);
       return rank(a) - rank(b) || b.rate - a.rate;
     });
-  }, [state.shifts, state.language, state.profile.certificates, today, tomorrow, origin, radius, minRate, categories, travelMode, sort]);
+  }, [state.shifts, state.language, state.profile.certificates, state.sessionEmail, today, tomorrow, origin, radius, minRate, categories, travelMode, sort]);
 
   const fullJobs = useMemo(
-    () => FULL_TIME_JOBS.filter((job) => {
+    () => (isDemoMode ? FULL_TIME_JOBS : []).filter((job) => {
       const hourly = job.salaryMonth / Math.max(1, job.hoursWeek * 4.3);
       if (hourly < minRate) return false;
       if (!passesHomeCard(
@@ -430,25 +453,40 @@ export const HomeMockScreen: React.FC<{
       const shot = getShot();
       if (!shot) return;
       setTab(shot.tab);
-      if (shot.screen === 'scrolled' || shot.screen === 'mcd') {
-        setTimeout(() => listRef.current?.scrollTo({ y: shot.screen === 'mcd' ? 340 : 520, animated: false }), 500);
+      if (shot.screen === 'scrolled' || shot.screen === 'mcd' || shot.screen === 'home-bottom') {
+        setTimeout(() => listRef.current?.scrollTo({ y: shot.screen === 'home-bottom' ? 980 : shot.screen === 'mcd' ? 340 : 520, animated: false }), 200);
+        setTimeout(() => listRef.current?.scrollTo({ y: shot.screen === 'home-bottom' ? 980 : shot.screen === 'mcd' ? 340 : 520, animated: false }), 900);
+      }
+      if (shot.screen === 'contract') {
+        const card = demoLiveCards(amsterdamClock().minutes, state.language).find((item) => item.id === 'demo-postnl')
+          || demoLiveCards(amsterdamClock().minutes, state.language)[0];
+        if (card) {
+          ensureShift(shiftFromCard(card));
+          navigation.navigate('ContractPreview', { shiftId: card.shiftId || card.id });
+        }
       }
       if (shot.screen === 'empty') setMinRate(999);
       if (shot.screen === 'filters') setFilterOpen(true);
       if (shot.screen === 'messages') navigation.navigate('Messages');
-      if (shot.screen === 'money' || shot.screen === 'payouts') navigation.navigate('MainTabs', { screen: 'Money' });
+      if (shot.screen === 'money' || shot.screen === 'money-sheet' || shot.screen === 'payouts') navigation.navigate('MainTabs', { screen: 'Money' });
       if (shot.screen === 'chat') navigation.navigate('SupportChat', { conversationId: 'shot', language: 'en' });
       if (shot.screen === 'company') navigation.navigate('CompanyPublic', { companyName: 'PostNL' });
       if (shot.screen === 'location') setLocOpen(true);
       if (shot.screen === 'notes') navigation.navigate('Notifications');
       if (shot.screen === 'note') navigation.navigate('NotificationDetail', { noticeId: 'n-live' });
       if (shot.screen === 'profile') navigation.navigate('MainTabs', { screen: 'Profile' });
+      if (shot.screen === 'identity') navigation.navigate('ProfilePage', { page: 'identity' });
       if (shot.screen === 'pay' || shot.screen === 'drag') {
-        const card = demoLiveCards(amsterdamClock().minutes)[0];
+        const card = demoLiveCards(amsterdamClock().minutes, state.language)[0];
         if (card) navigation.navigate('PaySheet', { card });
       }
-      if ((shot.screen !== 'detail' && shot.screen !== 'travel') || shotDetailOpened.current) return;
-      const card = demoLiveCards(amsterdamClock().minutes).find((item) => item.id === 'demo-postnl');
+      if (shot.screen === 'home' || shot.screen === 'home-bottom') {
+        setTimeout(() => listRef.current?.scrollTo({ y: shot.screen === 'home-bottom' ? 980 : 280, animated: false }), 400);
+      }
+      if (shot.screen === 'verify-progress') navigation.navigate('ProfilePage', { page: 'identity' });
+      if ((shot.screen !== 'detail' && shot.screen !== 'travel' && shot.screen !== 'mcd-detail' && shot.screen !== 'id-detail') || shotDetailOpened.current) return;
+      const wanted = shot.screen === 'mcd-detail' ? 'demo-mcdonalds' : shot.screen === 'id-detail' ? 'demo-idlogistics' : 'demo-postnl';
+      const card = demoLiveCards(amsterdamClock().minutes, state.language).find((item) => item.id === wanted);
       if (!card) return;
       shotDetailOpened.current = true;
       ensureShift(shiftFromCard(card));
@@ -459,18 +497,29 @@ export const HomeMockScreen: React.FC<{
   }, [ensureShift, navigation]);
 
   const startJoin = (card: LiveCardInput) => {
+    if (!workerIsVerified(state.profile)) {
+      navigation.navigate('ProfilePage', { page: 'identity' });
+      return;
+    }
+    if (state.sessionEmail && !isDemoMode && String(card.shiftId || card.id).startsWith('demo-')) {
+      return;
+    }
     ensureShift(shiftFromCard(card));
     navigation.navigate('JumpIn', { card });
   };
 
   const onRefresh = () => {
     setRefreshing(true);
+    const started = Date.now();
     refreshRemote()
       .catch(() => {})
       .finally(() => {
-        setClock(Date.now());
-        refreshUnread();
-        setRefreshing(false);
+        const wait = Math.max(0, 650 - (Date.now() - started));
+        setTimeout(() => {
+          setClock(Date.now());
+          refreshUnread();
+          setRefreshing(false);
+        }, wait);
       });
   };
 
@@ -501,6 +550,7 @@ export const HomeMockScreen: React.FC<{
               style={styles.bell}
               accessibilityRole="button"
               accessibilityLabel="Chat"
+              testID="home-chat"
             >
               <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
                 <Path
@@ -520,6 +570,7 @@ export const HomeMockScreen: React.FC<{
               style={styles.bell}
               accessibilityRole="button"
               accessibilityLabel="Notifications"
+              testID="home-notifications"
             >
               <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
                 <Path
@@ -533,7 +584,7 @@ export const HomeMockScreen: React.FC<{
                 <Path d="M10 21h4" stroke={unread ? '#7C3AED' : '#15131F'} strokeWidth={1.8} strokeLinecap="round" />
               </Svg>
             </Pressable>
-            <Pressable onPress={() => setFilterOpen(true)} style={styles.bell} accessibilityRole="button" accessibilityLabel="Filter">
+            <Pressable onPress={() => setFilterOpen(true)} style={styles.bell} accessibilityRole="button" accessibilityLabel="Filter" testID="home-filter">
               <Svg width={21} height={21} viewBox="0 0 24 24" fill="none">
                 <Path d="M3 7h9M17 7h4M3 17h3M11 17h10" stroke="#15131F" strokeWidth={1.8} strokeLinecap="round" />
                 <Circle cx={14.5} cy={7} r={2.4} stroke="#15131F" strokeWidth={1.8} />
@@ -549,19 +600,19 @@ export const HomeMockScreen: React.FC<{
           </View>
         </View>
         <View style={styles.toggle}>
-          <Pressable style={[styles.seg, tab === 'live' && styles.segOn]} onPress={() => setTab('live')}>
+          <Pressable style={[styles.seg, tab === 'live' && styles.segOn]} onPress={() => setTab('live')} testID="tab-live" accessibilityRole="button" accessibilityLabel="LIVE">
             <View style={styles.segLabel}>
               <View style={iconSlotStyle(14)}><View style={styles.segDot} /></View>
               <Tx style={[tab === 'live' ? styles.segOnText : styles.segText, poppinsTextStyle(14)]}>LIVE</Tx>
             </View>
           </Pressable>
-          <Pressable style={[styles.seg, tab === 'asap' && styles.segOn]} onPress={() => setTab('asap')}>
+          <Pressable style={[styles.seg, tab === 'asap' && styles.segOn]} onPress={() => setTab('asap')} testID="tab-asap" accessibilityRole="button" accessibilityLabel="ASAP">
             <View style={styles.segLabel}>
               <View style={iconSlotStyle(14)}><AmberBolt fontSize={14} /></View>
               <Tx style={[tab === 'asap' ? styles.segOnText : styles.segText, poppinsTextStyle(14)]}>ASAP</Tx>
             </View>
           </Pressable>
-          <Pressable style={[styles.seg, tab === 'full' && styles.segOn]} onPress={() => setTab('full')}>
+          <Pressable style={[styles.seg, tab === 'full' && styles.segOn]} onPress={() => setTab('full')} testID="tab-full" accessibilityRole="button" accessibilityLabel="Full-Time">
             <View style={styles.segLabel}>
               <View style={iconSlotStyle(14)}><BuildingMark fontSize={14} /></View>
               <Tx style={[tab === 'full' ? styles.segOnText : styles.segText, poppinsTextStyle(14)]}>Full-Time</Tx>
@@ -573,7 +624,8 @@ export const HomeMockScreen: React.FC<{
             <Tx style={styles.liveTitle}>{heading}</Tx>
             <Tx style={styles.liveCount}>{headingCount}</Tx>
           </View>
-          <Pressable onPress={() => setLocOpen(true)} style={styles.locPill} accessibilityRole="button">
+          <LanguageButton language={state.language === 'nl' ? 'nl' : 'en'} onPress={() => setLangOpen(true)} />
+          <Pressable onPress={() => setLocOpen(true)} style={styles.locPill} accessibilityRole="button" accessibilityLabel="Location" testID="home-location">
             <View style={styles.inlineIcon}>
               <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
                 <Path
@@ -595,39 +647,40 @@ export const HomeMockScreen: React.FC<{
         }}
         style={styles.list}
         showsVerticalScrollIndicator={false}
-        bounces={false}
-        overScrollMode="never"
+        bounces
+        alwaysBounceVertical
+        overScrollMode="always"
         contentInsetAdjustmentBehavior="never"
         automaticallyAdjustsScrollIndicatorInsets={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#7A2CF5" />}
         contentContainerStyle={{
           paddingTop: (headerHeight || topInset + 180) + 8,
-          paddingBottom: insets.bottom + 64 + 72,
+          paddingBottom: 140,
         }}
       >
-      <Pressable onPress={() => navigation.navigate('ContractExplainer')} style={styles.info} accessibilityRole="button">
-        <View style={styles.infoIcon}>
-          <Svg width={25} height={25} viewBox="0 0 24 24" fill="none">
-            <Path
-              d="M12 3l7 2.8v5.4c0 4.6-3 8.1-7 9.8-4-1.7-7-5.2-7-9.8V5.8z"
-              stroke="#7C3AED"
-              strokeWidth={1.9}
-              strokeLinejoin="round"
-            />
-            <Path d="M9 12l2.2 2.2L15.5 10" stroke="#7C3AED" strokeWidth={1.9} strokeLinecap="round" />
+      <Pressable
+        onPress={() => navigation.navigate('ContractExplainer')}
+        style={({ pressed }) => [styles.promise, pressed && { opacity: 0.92, transform: [{ scale: 0.985 }] }]}
+        accessibilityRole="button"
+        accessibilityLabel="The Promise"
+        testID="home-promise"
+      >
+        <LinearGradient colors={['#3B0764', '#6D28D9', '#8B5CF6']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.promiseFill}>
+          <View style={styles.promiseMark}>
+            <Svg width={26} height={26} viewBox="0 0 24 24" fill="none">
+              <Path d="M12 2.5l7.2 2.9v5.6c0 4.8-3.1 8.4-7.2 10.2C8 19.4 4.8 15.8 4.8 11V5.4z" fill="#fff" />
+              <Path d="M8.6 12.1l2.2 2.2 4.6-4.8" stroke="#5B21B6" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+            </Svg>
+          </View>
+          <View style={styles.promiseText}>
+            <Tx style={styles.promiseKicker}>{state.language === 'nl' ? 'DE BELOFTE' : 'THE PROMISE'}</Tx>
+            <Tx style={styles.promiseTitle}>{phrases.contractTitle}</Tx>
+            <Tx style={styles.promiseSub}>{phrases.contractSub}</Tx>
+          </View>
+          <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+            <Path d="M9 5l7 7-7 7" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
           </Svg>
-        </View>
-        <View style={styles.infoText}>
-            <Tx style={styles.infoTitle} numberOfLines={1}>
-              {phrases.contractTitle}
-            </Tx>
-            <Tx style={styles.infoSub} numberOfLines={1}>
-              {phrases.contractSub}
-            </Tx>
-        </View>
-        <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-          <Path d="M9 5l7 7-7 7" stroke="#7C3AED" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
-        </Svg>
+        </LinearGradient>
       </Pressable>
 
       {toast ? <Tx style={styles.toast}>{toast}</Tx> : null}
@@ -696,13 +749,6 @@ export const HomeMockScreen: React.FC<{
 
       </ScrollView>
 
-      <LinearGradient
-        pointerEvents="none"
-        colors={['rgba(255,255,255,0)', '#FFFFFF']}
-        locations={[0, 0.8]}
-        style={styles.fade}
-      />
-
       <ChoiceSheet
         visible={locOpen}
         title="Place and distance"
@@ -731,7 +777,7 @@ export const HomeMockScreen: React.FC<{
           setSort('recommended');
         }}
         footer={
-          <Pressable onPress={() => setFilterOpen(false)}>
+          <Pressable onPress={() => setFilterOpen(false)} testID="show-shifts" accessibilityRole="button" accessibilityLabel="Show shifts">
             <LinearGradient colors={['#7C3AED', '#A78BFA']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.sheetSave}>
               <Tx style={styles.sheetSaveText}>Show shifts ({headingCount})</Tx>
             </LinearGradient>
@@ -751,6 +797,13 @@ export const HomeMockScreen: React.FC<{
           onSort={setSort}
         />
       </ChoiceSheet>
+      <LanguagePickerModal
+        visible={langOpen}
+        activeLanguage={state.language === 'nl' ? 'nl' : 'en'}
+        title={state.language === 'nl' ? 'Taal' : 'Language'}
+        onSelect={(code) => setLanguage(code, true)}
+        onClose={() => setLangOpen(false)}
+      />
       <BottomSheet
         visible={contractCard != null}
         onClose={() => setContractCard(null)}
@@ -765,19 +818,19 @@ export const HomeMockScreen: React.FC<{
           </Tx>
         </ScrollView>
         <Pressable onPress={() => setContractAgreed((value) => !value)} style={styles.checkRow}>
-          <View style={[styles.checkBox, contractAgreed && styles.checkBoxOn]} />
+          <CheckMarkBox checked={contractAgreed} />
           <Tx style={styles.contractBody}>I have read this contract and I sign it.</Tx>
         </Pressable>
         <Pressable
           onPress={() => {
             if (!contractCard || !contractAgreed) return;
-            const shift = shiftFromCard(contractCard);
-            ensureShift(shift);
-            if (!workerReady(state.profile)) {
+            if (!workerIsVerified(state.profile)) {
               setContractCard(null);
-              navigation.navigate('JoinOnboarding', { shiftId: shift.id });
+              navigation.navigate('ProfilePage', { page: 'identity' });
               return;
             }
+            const shift = shiftFromCard(contractCard);
+            ensureShift(shift);
             const applicationId = joinShiftNow(shift);
             if (!applicationId) return;
             pushNotice({
@@ -816,6 +869,8 @@ const LiveCardView: React.FC<{
   const pay = tone === 'asap' ? quoteFor(card, nowMin, nowSec) : computeLivePay(card, nowMin, nowSec);
   const money = fullShiftMoney(card);
   const words = homePhrases(state.language);
+  const spots = card.spotsLeft ?? 2;
+  const spotTone = spotsAppearance(spots);
   const ring = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.8] });
   const ringOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] });
   const travelMins = pay.mode === 'walk' ? card.walkMin : pay.mode === 'bike' ? card.bikeMin : card.carMin;
@@ -827,6 +882,7 @@ const LiveCardView: React.FC<{
         style={styles.cardHit}
         accessibilityRole="button"
         accessibilityLabel={card.title}
+        testID={`live-card-${card.id}`}
       />
       <View
         style={[
@@ -836,36 +892,8 @@ const LiveCardView: React.FC<{
         ]}
         pointerEvents="none"
       >
-      {card.variant === 'postnl' ? (
-        <>
-          <Image source={POSTNL_COVER} style={styles.cover} resizeMode="cover" />
-          <Svg style={styles.cover} pointerEvents="none">
-            <Defs>
-              <RadialGradient id="postnlVig" cx="50%" cy="50%" rx="70%" ry="60%">
-                <Stop offset="0" stopColor="#000000" stopOpacity="0" />
-                <Stop offset="1" stopColor="#000000" stopOpacity="0.25" />
-              </RadialGradient>
-              <SvgLinear id="postnlLin" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor="#000000" stopOpacity="0.42" />
-                <Stop offset="0.35" stopColor="#000000" stopOpacity="0.38" />
-                <Stop offset="0.7" stopColor="#000000" stopOpacity="0.62" />
-                <Stop offset="1" stopColor="#000000" stopOpacity="0.82" />
-              </SvgLinear>
-            </Defs>
-            <Rect width="100%" height="100%" fill="url(#postnlVig)" />
-            <Rect width="100%" height="100%" fill="url(#postnlLin)" />
-          </Svg>
-        </>
-      ) : card.variant === 'mcdonalds' ? (
-        <Svg style={styles.arches} width={150} height={150} viewBox="0 0 150 150">
-          <Path
-            d="M8 142 C8 60 20 10 45 10 C62 10 70 40 75 80 C80 40 88 10 105 10 C130 10 142 60 142 142 L120 142 C120 80 114 40 106 40 C100 40 96 70 94 142 L56 142 C54 70 50 40 44 40 C36 40 30 80 30 142z"
-            fill="rgba(255,199,44,0.55)"
-          />
-        </Svg>
-      ) : tone === 'asap' ? (
-        <BrandWatermark name={card.company} />
-      ) : null}
+      <Image source={listingCover(card.company, card.variant)} style={styles.cover} resizeMode="cover" />
+      <View style={[styles.cover, { backgroundColor: 'rgba(12,10,18,0.46)' }]} />
 
       {tone === 'asap' ? (
         <View style={[styles.liveBadge, styles.asapBadge]}>
@@ -908,11 +936,11 @@ const LiveCardView: React.FC<{
       <Tx
         pointerEvents="none"
         style={styles.role}
-        numberOfLines={tone === 'asap' ? 2 : 1}
-        adjustsFontSizeToFit={tone === 'asap'}
-        minimumFontScale={0.85}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.68}
       >
-        {tone === 'asap' ? shortRole(card.title, card.company) : card.title}
+        {tone === 'asap' ? shortRole(card.title, card.company, state.language) : card.title}
       </Tx>
       <View style={styles.netRow} pointerEvents="box-none">
         <View style={styles.netLeft} pointerEvents="box-none">
@@ -938,6 +966,11 @@ const LiveCardView: React.FC<{
           </Tx>
         </View>
       </View>
+      <View style={styles.spotsRow} pointerEvents="none">
+        <Tx style={[styles.spotsPill, { backgroundColor: spotTone.background, color: spotTone.color }]}>
+          {spots} {words.spots}
+        </Tx>
+      </View>
       <View style={styles.cardFoot}>
       <View style={styles.arriveWrap} pointerEvents="none">
         <View style={styles.arrive}>
@@ -948,7 +981,7 @@ const LiveCardView: React.FC<{
           )}
           <Tx pointerEvents="none" style={[styles.arriveText, poppinsTextStyle(12)]}>
             {tone === 'asap' ? (
-              <>Starts at <Tx style={styles.arriveTime}>{formatHM(parseHM(card.teamStart))}</Tx></>
+              <>{state.language === 'nl' ? 'Start om' : 'Starts at'} <Tx style={styles.arriveTime}>{formatHM(parseHM(card.teamStart))}</Tx></>
             ) : (
               <>
                 {words.arrive} <Tx style={styles.arriveTime}>{formatHM(pay.arriveMin)}</Tx>
@@ -968,7 +1001,7 @@ const LiveCardView: React.FC<{
           </View>
           <PlaceLine company={card.company} city={card.city} distance={distanceLabel(card.distanceKm)} />
         </View>
-        <Pressable onPress={onJump} hitSlop={8} style={styles.jump} accessibilityRole="button">
+        <Pressable onPress={onJump} hitSlop={8} style={styles.jump} accessibilityRole="button" accessibilityLabel="Jump in" testID={`jump-${card.id}`}>
           <Tx style={[styles.jumpText, poppinsTextStyle(13)]}>{words.jump}</Tx>
           <View style={iconSlotStyle(13)}><AmberBolt fontSize={13} /></View>
         </Pressable>
@@ -987,6 +1020,7 @@ function FullTimeCard({
   onOpen: () => void;
 }) {
   const brand = companyBrand(job.company);
+  const { state } = useApp();
   return (
     <View style={styles.ftCard}>
       <View style={[styles.ftFill, { backgroundColor: brand.color }]} pointerEvents="none">
@@ -995,13 +1029,13 @@ function FullTimeCard({
       <Pressable onPress={onOpen} style={styles.cardHit} accessibilityRole="button" accessibilityLabel={job.title} />
       <View style={styles.ftBadge} pointerEvents="none">
         <View style={iconSlotStyle(12)}><BuildingMark fontSize={12} /></View>
-        <Tx style={[styles.ftBadgeText, poppinsTextStyle(12)]} numberOfLines={1}>Full-time · {job.city}</Tx>
+        <Tx style={[styles.ftBadgeText, poppinsTextStyle(12)]} numberOfLines={1}>{state.language === 'nl' ? 'Vast' : 'Full-time'} · {job.city}</Tx>
       </View>
       <View pointerEvents="none" style={[styles.badge, /mcdonald/i.test(job.company) && styles.badgeMc]}>
         <BrandLogo name={job.company} size={36} />
       </View>
       <View style={styles.ftCopy} pointerEvents="box-none">
-        <Tx pointerEvents="none" style={styles.ftTitle} numberOfLines={2}>{job.title}</Tx>
+        <Tx pointerEvents="none" style={styles.ftTitle} numberOfLines={2}>{translateShiftTitle(job.title, state.language)}</Tx>
         <Tx pointerEvents="none" style={styles.ftSalary}>{formatEuroGroup(job.salaryMonth)} / month</Tx>
         <Tx pointerEvents="none" style={styles.ftMeta}>{job.hoursWeek} h/week</Tx>
         <Tx pointerEvents="none" style={styles.ftMeta} numberOfLines={2}>{job.contractType}</Tx>
@@ -1016,7 +1050,7 @@ function FullTimeCard({
             <PlaceLine company={job.company} city={job.city} distance={distanceLabel(job.distanceKm)} />
           </View>
           <Pressable onPress={onOpen} hitSlop={8} style={styles.jump} accessibilityRole="button">
-            <Tx style={[styles.jumpText, poppinsTextStyle(13)]}>Apply</Tx>
+            <Tx style={[styles.jumpText, poppinsTextStyle(13)]}>{state.language === 'nl' ? 'Solliciteer' : 'Apply'}</Tx>
           </Pressable>
         </View>
       </View>
@@ -1091,10 +1125,10 @@ function EmptyBoard({
       </View>
       <Tx style={styles.emptyTitle}>{title}</Tx>
       <Tx style={styles.emptyBody}>{body}</Tx>
-      <Pressable onPress={onWiden} style={styles.emptyBtn}>
+      <Pressable onPress={onWiden} style={styles.emptyBtn} testID="widen-distance" accessibilityRole="button" accessibilityLabel={widen}>
         <Tx style={styles.emptyBtnText}>{widen}</Tx>
       </Pressable>
-      <Pressable onPress={onAlerts} style={styles.emptyBtnGhost}>
+      <Pressable onPress={onAlerts} style={styles.emptyBtnGhost} testID="turn-on-alerts" accessibilityRole="button" accessibilityLabel={alerts}>
         <Tx style={styles.emptyBtnGhostText}>{alerts}</Tx>
       </Pressable>
     </View>
@@ -1239,9 +1273,9 @@ const styles = StyleSheet.create({
     zIndex: 5,
     paddingHorizontal: 20,
     paddingBottom: 10,
-    backgroundColor: 'transparent',
+    backgroundColor: 'rgba(255,255,255,0.78)',
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(255,255,255,0.6)',
+    borderBottomColor: 'rgba(231,217,255,0.7)',
     shadowColor: '#15131F',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.08,
@@ -1298,6 +1332,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     height: 46,
     borderRadius: 23,
+    borderCurve: 'continuous',
     backgroundColor: '#fff',
     flexDirection: 'row',
     padding: 4,
@@ -1306,8 +1341,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.07,
     shadowRadius: 12,
     elevation: 2,
-    borderWidth: 1,
-    borderColor: '#EFEBF8',
   },
   seg: { flex: 1, borderRadius: 19, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   segLabel: { height: poppinsLineHeight(14), flexDirection: 'row', alignItems: 'center' },
@@ -1361,11 +1394,10 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
+    borderCurve: 'continuous',
     backgroundColor: '#fff',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#EFEBF8',
     shadowColor: '#15131F',
     shadowOpacity: 0.08,
     shadowRadius: 10,
@@ -1377,6 +1409,47 @@ const styles = StyleSheet.create({
     bottom: 4,
     backgroundColor: '#fff',
     borderRadius: 8,
+  },
+  promise: {
+    marginHorizontal: 20,
+    marginTop: 14,
+    borderRadius: 22,
+    shadowColor: '#4C1D95',
+    shadowOpacity: 0.28,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 4,
+  },
+  promiseFill: {
+    borderRadius: 22,
+    minHeight: 92,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  promiseMark: {
+    width: 46,
+    height: 46,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  promiseText: { flex: 1, gap: 2 },
+  promiseKicker: { fontFamily: 'Poppins_600SemiBold', fontSize: 10, letterSpacing: 1.2, color: 'rgba(255,255,255,0.72)' },
+  promiseTitle: { fontFamily: 'Poppins_700Bold', fontSize: 15, lineHeight: 20, color: '#fff' },
+  promiseSub: { fontFamily: 'Poppins_400Regular', fontSize: 12, lineHeight: 17, color: 'rgba(255,255,255,0.88)' },
+  spotsRow: { marginTop: 8, marginHorizontal: 16, flexDirection: 'row' },
+  spotsPill: {
+    overflow: 'hidden',
+    borderRadius: 16,
+    borderCurve: 'continuous',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    fontFamily: 'Poppins_600SemiBold',
+    fontSize: 12,
   },
   info: {
     marginHorizontal: 20,
@@ -1527,8 +1600,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 15,
-    borderWidth: 2,
-    borderColor: '#fff',
+    borderCurve: 'continuous',
     backgroundColor: '#fff',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1546,10 +1618,10 @@ const styles = StyleSheet.create({
   role: {
     marginTop: 69,
     marginHorizontal: 16,
-    marginRight: 64,
+    marginRight: 18,
     color: '#fff',
     fontFamily: 'Poppins_700Bold',
-    fontSize: 30,
+    fontSize: 26,
     letterSpacing: -0.8,
     lineHeight: 34,
     textShadowColor: 'rgba(0,0,0,0.5)',
@@ -1674,8 +1746,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   place: {
-    alignSelf: 'flex-start',
-    flexGrow: 0,
+    alignSelf: 'center',
+    flexGrow: 1,
     flexShrink: 1,
     minWidth: 0,
     height: 32,
@@ -1687,7 +1759,7 @@ const styles = StyleSheet.create({
     flexWrap: 'nowrap',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 14,
+    paddingHorizontal: 10,
   },
   placeText: { flexGrow: 1, flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center' },
   placeName: { flexShrink: 1 },
@@ -1695,7 +1767,7 @@ const styles = StyleSheet.create({
   placeLine: {
     color: '#fff',
     fontFamily: 'Poppins_700Bold',
-    fontSize: 12.5,
+    fontSize: 11.5,
     lineHeight: 16,
     includeFontPadding: false,
     textAlignVertical: 'center',

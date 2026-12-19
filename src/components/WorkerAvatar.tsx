@@ -1,12 +1,11 @@
 import React from 'react';
-import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Image, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../theme/tokens';
-
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const DEFAULT_BRAND_MARK = require('../../assets/brand-logo-plus.png');
 
 interface WorkerAvatarProps {
   avatarUri?: string;
+  initials?: string;
   size?: number;
   borderRadius?: number;
   borderColor?: string;
@@ -17,11 +16,12 @@ interface WorkerAvatarProps {
 
 export const WorkerAvatar: React.FC<WorkerAvatarProps> = ({
   avatarUri,
+  initials,
   size = 46,
   borderRadius = 14,
   borderColor = theme.colors.border,
   borderWidth = 1,
-  backgroundColor = 'rgba(123, 47, 247, 0.08)',
+  backgroundColor = '#F4F0FE',
   style,
 }) => {
   if (avatarUri) {
@@ -44,7 +44,7 @@ export const WorkerAvatar: React.FC<WorkerAvatarProps> = ({
     );
   }
 
-  const innerSize = Math.max(24, Math.round(size * 0.86));
+  const letters = (initials || '').trim().slice(0, 2).toUpperCase();
 
   return (
     <View
@@ -61,11 +61,11 @@ export const WorkerAvatar: React.FC<WorkerAvatarProps> = ({
         style,
       ]}
     >
-      <Image
-        source={DEFAULT_BRAND_MARK}
-        style={{ width: innerSize, height: innerSize, borderRadius: Math.max(4, borderRadius - 4) }}
-        resizeMode="contain"
-      />
+      {letters ? (
+        <Text style={[styles.initials, { fontSize: Math.max(14, Math.round(size * 0.34)) }]}>{letters}</Text>
+      ) : (
+        <Ionicons name="person" size={Math.round(size * 0.46)} color="#7C3AED" />
+      )}
     </View>
   );
 };
@@ -75,5 +75,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
+  },
+  initials: {
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    color: '#5B21B6',
   },
 });

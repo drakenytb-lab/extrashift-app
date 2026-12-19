@@ -1,24 +1,26 @@
 import React, { useState } from 'react';
 import {
+  Image,
   Linking,
-  Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { brandConfig } from '../config/brand';
-import { AVAILABLE_CERTIFICATES } from '../data/seedShifts';
-import { formatEuro, getLanguageOption, interpolate } from '../i18n';
+import { formatEuro } from '../i18n';
 import { useApp } from '../state/AppContext';
+import { workerIsVerified } from '../utils/profileReady';
 import { LanguagePickerModal } from '../components/LanguagePickerModal';
+import { LanguageButton } from '../components/LanguageButton';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { WorkerAvatar } from '../components/WorkerAvatar';
 import type { RootStackParamList } from '../navigation/types';
@@ -26,9 +28,8 @@ import { AppBackground } from '../components/home/ScreenChrome';
 import { theme } from '../theme/tokens';
 import { showConfirm } from '../utils/alerts';
 import { hapticSuccess } from '../utils/haptics';
-import { pickLibraryImage } from '../utils/pickImage';
-import { workerCanApply } from '../utils/profileReady';
-
+import { pickLibraryImage, pickProfilePhoto } from '../utils/pickImage';
+import { workerDisplayName } from '../i18n/shiftCopy';
 type ProfilePanel = 'personal' | 'documents' | 'payments';
 
 function SettingRow({
@@ -75,7 +76,15 @@ export const ProfileScreen: React.FC = () => {
     toggleSpokenLanguage,
     logout,
     resetDemoData,
+    refreshRemote,
   } = useApp();
+  const [refreshing, setRefreshing] = useState(false);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      void refreshRemote();
+    }, [refreshRemote])
+  );
 
   const [langModalOpen, setLangModalOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -89,12 +98,11 @@ export const ProfileScreen: React.FC = () => {
   const [kvkNumber, setKvkNumber] = useState(state.profile.kvkNumber);
   const [btwNumber, setBtwNumber] = useState(state.profile.btwNumber);
 
-  const activeLang = getLanguageOption(state.language);
   const unreadMessages = state.threads.reduce((acc, th) => acc + th.unreadCount, 0);
-  const docLast4 = state.profile.idDocumentLast4 || state.profile.bsnLast4 || '0000';
   const recorded = state.applications.filter(
     (item) => item.status === 'paid' || item.status === 'approved' || item.status === 'submitted'
   );
+  const shiftsDone = recorded.length;
   const hoursWorked = recorded.reduce((acc, item) => acc + (item.workedMinutes ?? 0), 0) / 60;
   const earnedTotal = recorded.reduce(
     (acc, item) => acc + (item.grossEarnings ?? 0) + (item.travelCompensation ?? 0),
@@ -125,23 +133,44 @@ export const ProfileScreen: React.FC = () => {
     setEditing(false);
   };
 
-  const openLegal = (path: '/terms' | '/privacy') => {
-    if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      window.location.assign(path);
-      return;
+  const openLegal = (page: 'terms' | 'privacy') => {
+    navigation.navigate('Legal', { page });
+  };
+
+  const displayName = workerDisplayName(state.profile.fullName, state.profile.email || state.sessionEmail, state.language);
+  const initials = displayName
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('');
+
+  const handlePickCover = async () => {
+    const uri = await pickLibraryImage(
+      [16, 9],
+      0.85,
+      state.language === 'nl' ? 'Toegang tot foto’s' : 'Photo access',
+      state.language === 'nl'
+        ? 'Sta foto’s toe om een omslagfoto te kiezen.'
+        : 'Allow photos so you can set a cover photo.'
+    );
+    if (uri) {
+      hapticSuccess();
+      updateProfile({ coverUri: uri });
     }
-    Linking.openURL(
-      path === '/privacy' ? 'https://extrashift.nl/privacy.html' : 'https://extrashift.nl/'
-    ).catch(() => {});
   };
 
   const handlePickAvatar = async () => {
-    const uri = await pickLibraryImage(
-      [1, 1],
-      0.8,
-      t.profile.photoPermissionTitle,
-      t.profile.photoPermissionBody
-    );
+    const uri = await pickProfilePhoto({
+      title: state.language === 'nl' ? 'Profielfoto' : 'Profile photo',
+      library: state.language === 'nl' ? 'Kies uit foto’s' : 'Choose from library',
+      camera: state.language === 'nl' ? 'Maak een foto' : 'Take a photo',
+      cancel: state.language === 'nl' ? 'Annuleer' : 'Cancel',
+      deniedTitle: state.language === 'nl' ? 'Toegang nodig' : 'Access needed',
+      deniedBody: state.language === 'nl'
+        ? 'Sta foto’s of de camera toe om een profielfoto te kiezen.'
+        : 'Allow photos or the camera to set your profile photo.',
+    });
     if (uri) {
       hapticSuccess();
       updateProfile({ avatarUri: uri });
@@ -162,27 +191,63 @@ export const ProfileScreen: React.FC = () => {
   return (
     <View style={styles.root}>
       <AppBackground />
-      <SafeAreaView edges={['top']} style={styles.topHeader}>
+      <SafeAreaView edges={['top']} style={[styles.topHeader, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
         <Text style={styles.screenTitle}>{t.market.accountTitle}</Text>
+        <LanguageButton language={state.language === 'nl' ? 'nl' : 'en'} onPress={() => setLangModalOpen(true)} />
       </SafeAreaView>
 
-      <ScrollView showsVerticalScrollIndicator={false} style={{ marginBottom: 128 }} contentContainerStyle={styles.scroll}>
-        {/* Inset 24px Rounded ExtraShift Gradient Profile Card */}
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.scroll, { paddingBottom: 220 }]}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => {
+          setRefreshing(true);
+          void refreshRemote().finally(() => setRefreshing(false));
+        }} tintColor="#7A2CF5" />}
+      >
         <LinearGradient
-          colors={theme.gradients.brand}
+          colors={['#FFFFFF', '#FFFFFF']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={styles.heroCard}
+          style={[styles.heroCard, styles.heroCardLight]}
         >
+          <Pressable onPress={handlePickCover} style={styles.coverBanner}>
+            {state.profile.coverUri ? (
+              <Image source={{ uri: state.profile.coverUri }} style={styles.coverImage} resizeMode="cover" />
+            ) : (
+              <View style={styles.coverImage}>
+                <LinearGradient colors={['#1E1145', '#4C1D95', '#7C3AED']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+                <View style={styles.coverOrb} />
+                <View style={styles.coverOrbSmall} />
+                <View style={styles.coverBrandRow}>
+                  <View style={styles.coverMark}>
+                    <Text style={styles.coverMarkText}>ES</Text>
+                  </View>
+                  <View>
+                    <Text style={styles.defaultCoverMark}>Extra Shift</Text>
+                    <Text style={styles.coverTagline}>{state.language === 'nl' ? 'Werk wanneer jij wilt' : 'Work when you want'}</Text>
+                  </View>
+                </View>
+              </View>
+            )}
+            <View style={styles.coverAction}>
+              <Ionicons name="camera" size={14} color="#5B21B6" />
+              <Text style={styles.coverActionText}>
+                {state.profile.coverUri
+                  ? (state.language === 'nl' ? 'Omslagfoto wijzigen' : 'Change cover photo')
+                  : (state.language === 'nl' ? 'Omslagfoto toevoegen' : 'Add cover photo')}
+              </Text>
+            </View>
+          </Pressable>
           <View style={styles.profileRow}>
             <Pressable onPress={handlePickAvatar} style={styles.avatarTap}>
               <WorkerAvatar
                 avatarUri={state.profile.avatarUri}
+                initials={initials}
                 size={66}
-                borderRadius={22}
-                borderWidth={2}
+                borderRadius={33}
+                borderWidth={3}
                 borderColor={theme.colors.white}
-                backgroundColor="rgba(255, 255, 255, 0.2)"
+                backgroundColor="#EDE4FF"
               />
               <View style={styles.camBadge}>
                 <Ionicons name="camera" size={12} color={theme.colors.primaryDark} />
@@ -190,22 +255,24 @@ export const ProfileScreen: React.FC = () => {
             </Pressable>
             <View style={styles.profileMeta}>
               <View style={styles.nameRow}>
-                <Text style={styles.name} numberOfLines={1}>
-                  {state.profile.fullName.trim() || state.profile.email}
+                <Text style={[styles.name, styles.nameDark]} numberOfLines={1}>
+                  {displayName}
                 </Text>
-                <Text style={styles.ratingInline}>
+                <Text style={styles.ratingInline} numberOfLines={1}>
                   {state.profile.completedShiftsCount > 0 ? `${state.profile.rating.toFixed(1)} ★` : t.profile.noRating}
                 </Text>
               </View>
-              <Text style={styles.cityLine}>
+              <Text style={[styles.cityLine, styles.cityLineDark]}>
                 {state.profile.city ? `${state.profile.city} • ` : ''}
                 {state.profile.email}
               </Text>
               <View style={styles.badgeActionsRow}>
-                <View style={styles.verifiedPill}>
-                  <Ionicons name="checkmark-circle" size={13} color={theme.colors.primary} />
-                  <Text style={styles.verifiedText}>{t.profile.verifiedBadge}</Text>
-                </View>
+                {state.profile.verificationStatus === 'verified' || (state.profile.idVerified && state.profile.verificationStatus !== 'pending' && state.profile.bsnLast4 && state.profile.rightToWorkNl) ? (
+                  <View style={styles.verifiedPill}>
+                    <Ionicons name="checkmark-circle" size={13} color={theme.colors.primary} />
+                    <Text style={styles.verifiedText}>{t.profile.verifiedBadge}</Text>
+                  </View>
+                ) : null}
                 <Pressable onPress={handlePickAvatar} hitSlop={6}>
                   <Text style={styles.photoLink}>
                     {state.profile.avatarUri ? t.profile.changePhoto : t.profile.addPhoto}
@@ -223,69 +290,48 @@ export const ProfileScreen: React.FC = () => {
             </View>
           </View>
 
-          <View style={styles.metricsBar}>
+          <View style={[styles.metricsBar, styles.metricsBarLight]}>
             <View style={styles.metricItem}>
-              <Text style={styles.metricValue}>{state.profile.completedShiftsCount}</Text>
-              <Text style={styles.metricLabel}>Shifts done</Text>
+              <Text style={[styles.metricValue, styles.metricDark]}>{shiftsDone}</Text>
+              <Text style={[styles.metricLabel, styles.metricLabelDark]}>{state.language === 'nl' ? 'Shifts gedaan' : 'Shifts done'}</Text>
             </View>
             <View style={styles.metricDiv} />
             <View style={styles.metricItem}>
               <Text style={styles.metricValue}>{hoursWorked.toFixed(1)}</Text>
-              <Text style={styles.metricLabel}>Hours</Text>
+              <Text style={styles.metricLabel}>{state.language === 'nl' ? 'Uren' : 'Hours'}</Text>
             </View>
             <View style={styles.metricDiv} />
             <View style={styles.metricItem}>
               <Text style={styles.metricValue}>{formatEuro(earnedTotal)}</Text>
-              <Text style={styles.metricLabel}>Earned</Text>
+              <Text style={styles.metricLabel}>{state.language === 'nl' ? 'Verdiend' : 'Earned'}</Text>
             </View>
           </View>
         </LinearGradient>
 
         <View style={styles.group}>
-          <Text style={styles.groupLabel}>Account</Text>
+          <Text style={styles.groupLabel}>{state.language === 'nl' ? 'Account' : 'Account'}</Text>
           <View style={styles.groupCard}>
             <SettingRow
               icon="person-outline"
-              label="Personal details"
+              label={state.language === 'nl' ? 'Persoonlijke gegevens' : 'Personal details'}
               value={state.profile.city || undefined}
               onPress={() => navigation.navigate('ProfilePage', { page: 'personal' })}
-            />
-            <SettingRow
-              icon="language-outline"
-              label={t.profile.languageSection}
-              value={activeLang.nativeName}
-              onPress={() => navigation.navigate('ProfilePage', { page: 'language' })}
-            />
-            <SettingRow
-              icon="image-outline"
-              label={t.profile.coverPhoto}
-              onPress={async () => {
-                const uri = await pickLibraryImage([16, 9], 0.8, t.profile.photoPermissionTitle, t.profile.photoPermissionBody);
-                if (uri) updateProfile({ coverUri: uri });
-              }}
-            />
-            <SettingRow
-              icon="eye-outline"
-              label={t.profile.previewCompany}
-              onPress={() => navigation.navigate('ProfilePage', { page: 'preview' })}
-            />
-            <SettingRow
-              icon="briefcase-outline"
-              label={t.profile.workModeSection}
-              value={state.profile.workMode === 'direct' ? t.onboarding.directModeTitle : t.onboarding.flexModeTitle}
-              onPress={() => navigation.navigate('ProfilePage', { page: 'work' })}
               last
             />
           </View>
         </View>
 
         <View style={styles.group}>
-          <Text style={styles.groupLabel}>Documents & ID</Text>
+          <Text style={styles.groupLabel}>{state.language === 'nl' ? 'Documenten' : 'Documents & ID'}</Text>
           <View style={styles.groupCard}>
             <SettingRow
               icon="shield-checkmark-outline"
-              label="Identity"
-              value={state.profile.idVerified ? 'Verified' : 'Needed'}
+              label={state.language === 'nl' ? 'Verificatie' : 'Verification'}
+              value={workerIsVerified(state.profile)
+                ? (state.language === 'nl' ? 'Geverifieerd' : 'Verified')
+                : state.profile.verificationStatus === 'pending' || state.profile.verificationStatus === 'in_progress' || state.profile.verificationStatus === 'submitted'
+                  ? (state.language === 'nl' ? 'In behandeling' : 'In progress')
+                  : (state.language === 'nl' ? 'Vereist om te werken' : 'Required to work')}
               onPress={() => navigation.navigate('ProfilePage', { page: 'identity' })}
             />
             <SettingRow
@@ -293,29 +339,19 @@ export const ProfileScreen: React.FC = () => {
               label={t.profile.certificatesSection}
               value={String(state.profile.certificates.length)}
               onPress={() => navigation.navigate('ProfilePage', { page: 'certificates' })}
-            />
-            <SettingRow
-              icon="document-text-outline"
-              label="ID, BSN, contract"
-              onPress={() => navigation.navigate('ProfilePage', { page: 'documents' })}
               last
             />
           </View>
         </View>
 
         <View style={styles.group}>
-          <Text style={styles.groupLabel}>Payments</Text>
+          <Text style={styles.groupLabel}>{state.language === 'nl' ? 'Betalingen' : 'Payments'}</Text>
           <View style={styles.groupCard}>
             <SettingRow
               icon="card-outline"
               label={t.profile.iban}
-              value={state.profile.iban || 'Add'}
-              onPress={() => navigation.navigate('ProfilePage', { page: 'personal' })}
-            />
-            <SettingRow
-              icon="flash-outline"
-              label="Instant Payment"
-              onPress={() => navigation.navigate('MainTabs', { screen: 'Money' })}
+              value={state.profile.ibanPending ? (state.language === 'nl' ? 'In behandeling' : 'Pending') : (state.profile.iban || (state.language === 'nl' ? 'Toevoegen' : 'Add'))}
+              onPress={() => navigation.navigate('ProfilePage', { page: 'iban' })}
               last
             />
           </View>
@@ -325,24 +361,19 @@ export const ProfileScreen: React.FC = () => {
           <Text style={styles.groupLabel}>Support</Text>
           <View style={styles.groupCard}>
             <SettingRow
-              icon="call-outline"
-              label={t.profile.callSupport}
-              onPress={() => Linking.openURL(brandConfig.supportTelUrl).catch(() => {})}
-            />
-            <SettingRow
               icon="mail-outline"
-              label={t.profile.emailSupport}
+              label={brandConfig.supportEmail}
               onPress={() => Linking.openURL(`mailto:${brandConfig.supportEmail}`).catch(() => {})}
             />
             <SettingRow
               icon="chatbubbles-outline"
-              label="Extra Shift Support"
+              label="ES Support"
               value={unreadMessages > 0 ? String(unreadMessages) : undefined}
               onPress={() => navigation.navigate('Messages')}
             />
             <SettingRow
               icon="help-circle-outline"
-              label="Help and FAQ"
+              label={state.language === 'nl' ? 'Hulp en FAQ' : 'Help and FAQ'}
               onPress={() => navigation.navigate('Faq')}
               last
             />
@@ -352,8 +383,8 @@ export const ProfileScreen: React.FC = () => {
         <View style={styles.group}>
           <Text style={styles.groupLabel}>Legal</Text>
           <View style={styles.groupCard}>
-            <SettingRow icon="document-outline" label={t.market.terms} onPress={() => openLegal('/terms')} />
-            <SettingRow icon="lock-closed-outline" label={t.market.privacy} onPress={() => openLegal('/privacy')} last />
+            <SettingRow icon="document-outline" label={t.market.terms} onPress={() => openLegal('terms')} />
+            <SettingRow icon="lock-closed-outline" label={t.market.privacy} onPress={() => openLegal('privacy')} last />
           </View>
         </View>
 
@@ -413,14 +444,95 @@ const styles = StyleSheet.create({
   },
   heroCard: {
     borderRadius: 24,
-    padding: 20,
+    padding: 0,
+    overflow: 'hidden',
     ...theme.shadow.floating,
   },
+  coverBanner: {
+    height: 118,
+    backgroundColor: '#EDE4FF',
+  },
+  coverImage: {
+    width: '100%',
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  defaultCoverMark: {
+    color: '#FFFFFF',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 18,
+    letterSpacing: 0.2,
+  },
+  coverOrb: {
+    position: 'absolute',
+    width: 160,
+    height: 160,
+    borderRadius: 80,
+    right: -30,
+    top: -40,
+    backgroundColor: 'rgba(196,181,253,0.28)',
+  },
+  coverOrbSmall: {
+    position: 'absolute',
+    width: 90,
+    height: 90,
+    borderRadius: 45,
+    left: 24,
+    bottom: -28,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+  },
+  coverBrandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  coverMark: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.28)',
+  },
+  coverMarkText: { color: '#fff', fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 13 },
+  coverTagline: { color: 'rgba(255,255,255,0.78)', fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, marginTop: 1 },
+  coverScrim: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(21,19,31,0.08)',
+  },
+  coverAction: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255,255,255,0.94)',
+    borderRadius: 16,
+    borderCurve: 'continuous',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  coverActionText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 12,
+    color: '#5B21B6',
+  },
+  heroCardLight: {
+    borderWidth: 1,
+    borderColor: '#E7D9FF',
+  },
+  nameDark: { color: '#15131F', flex: 1 },
+  cityLineDark: { color: '#6B6880' },
+  metricsBarLight: { backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: '#E7D9FF', marginHorizontal: 20, marginBottom: 16 },
+  metricDark: { color: '#5B21B6' },
+  metricLabelDark: { color: '#6B6880' },
   profileRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
     marginBottom: 16,
+    marginTop: 16,
+    paddingHorizontal: 20,
   },
   avatarTap: {
     position: 'relative',
@@ -447,7 +559,7 @@ const styles = StyleSheet.create({
   photoLink: {
     fontSize: 11,
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    color: theme.colors.white,
+    color: theme.colors.primary,
     textDecorationLine: 'underline',
   },
   photoRemoveLink: {
@@ -464,7 +576,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   name: {
-    flex: 1,
     fontSize: 21,
     fontFamily: 'PlusJakartaSans_800ExtraBold',
     color: '#FFFFFF',
@@ -486,7 +597,8 @@ const styles = StyleSheet.create({
     gap: 4,
     alignSelf: 'flex-start',
     backgroundColor: '#F3ECFF',
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 9,
     paddingVertical: 3,
   },
@@ -512,12 +624,12 @@ const styles = StyleSheet.create({
   metricValue: {
     fontSize: 17,
     fontFamily: 'PlusJakartaSans_800ExtraBold',
-    color: '#FFFFFF',
+    color: '#5B21B6',
   },
   metricLabel: {
     fontSize: 11,
     fontFamily: 'PlusJakartaSans_600SemiBold',
-    color: 'rgba(255,255,255,0.7)',
+    color: '#6B6880',
     marginTop: 2,
   },
   card: {
@@ -526,7 +638,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
     padding: 18,
-    ...theme.shadow.card,
   },
   cardPressed: {
     opacity: 0.92,
@@ -642,7 +753,8 @@ const styles = StyleSheet.create({
   },
   changePill: {
     backgroundColor: theme.colors.secondarySurface,
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
@@ -744,7 +856,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
     backgroundColor: theme.colors.formSurface,
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
@@ -816,7 +929,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
     overflow: 'hidden',
-    ...theme.shadow.card,
   },
   settingRow: {
     flexDirection: 'row',

@@ -21,10 +21,12 @@ import {
   RequirementChips,
   SectionLabel,
   ShiftHero,
+  ShiftPayCard,
   TravelPills,
 } from '../../components/home/ShiftExperience';
 import { useAmsterdamClock, useLiveQuote } from '../../components/home/useLiveQuote';
-import { open9292 } from '../../components/home/placeLinks';
+import { isDemoMode } from '../../lib/supabaseClient';
+import { confirmOpenGoogleMaps, open9292 } from '../../components/home/placeLinks';
 import { iconSlotStyle, poppinsTextStyle } from '../../components/home/poppinsAlign';
 import { BrandLogo } from '../../components/home/BrandLogo';
 import { AmberBolt } from '../../components/home/tabMarks';
@@ -36,13 +38,14 @@ import {
   pushNotice,
   saveNotices,
   shiftFromCard,
-  workerReady,
   type HomeNotice,
 } from '../../data/homeCatalog';
 import {
   amsterdamClock,
   computeLivePay,
   demoLiveCards,
+  spotsAppearance,
+  formatDuration,
   formatEuro,
   formatEuroGroup,
   formatHM,
@@ -56,7 +59,10 @@ import { getShot } from '../../shot/iosShot';
 import { useApp } from '../../state/AppContext';
 import type { Shift } from '../../types';
 import { pickLibraryImage } from '../../utils/pickImage';
-import { last4 } from '../../utils/profileReady';
+import { last4, workerIsVerified } from '../../utils/profileReady';
+import { CheckMarkBox } from '../../components/CheckMarkBox';
+import { PhoneField } from '../../components/PhoneField';
+import { translateShiftTitle } from '../../i18n/shiftCopy';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -120,6 +126,8 @@ function Primary({
       onPressIn={() => Animated.spring(scale, { toValue: 0.97, useNativeDriver: true, speed: 40 }).start()}
       onPressOut={() => Animated.spring(scale, { toValue: 1, useNativeDriver: true, speed: 40 }).start()}
       accessibilityRole="button"
+      accessibilityLabel={label}
+      testID={`primary-${label.replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase()}`}
     >
       <Animated.View style={{ transform: [{ scale }], opacity: disabled ? 0.45 : 1 }}>
         <LinearGradient colors={['#7C3AED', '#A78BFA']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.primary}>
@@ -141,7 +149,7 @@ function Primary({
 
 function Secondary({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} style={styles.secondary} accessibilityRole="button">
+    <Pressable onPress={onPress} style={styles.secondary} accessibilityRole="button" accessibilityLabel={label} testID={`secondary-${label.replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase()}`}>
       <Tx style={styles.secondaryText}>{label}</Tx>
     </Pressable>
   );
@@ -180,7 +188,7 @@ function workedLabel(mins: number): string {
 }
 
 function cardFromShift(shift: Shift, language: 'en' | 'nl' | 'ro' | 'hu' | 'pl'): LiveCardInput {
-  const demo = demoLiveCards(amsterdamClock().minutes).find((item) => item.id === shift.id);
+  const demo = demoLiveCards(amsterdamClock().minutes, language).find((item) => item.id === shift.id);
   if (demo) return demo;
   const km = Math.max(shift.distanceKm, 0.4);
   const name = shift.companyName;
@@ -188,7 +196,7 @@ function cardFromShift(shift: Shift, language: 'en' | 'nl' | 'ro' | 'hu' | 'pl')
   return {
     id: shift.id,
     shiftId: shift.id,
-    title: shift.title[language],
+    title: translateShiftTitle(shift.title[language] || shift.title.en, language),
     company: name,
     city: shift.city,
     address: shift.address,
@@ -230,6 +238,7 @@ function noticeDetail(item: HomeNotice): string {
 
 export const NotificationsScreen: React.FC = () => {
   const navigation = useNavigation<Nav>();
+  const { state } = useApp();
   const [items, setItems] = useState<HomeNotice[]>([]);
   useEffect(() => {
     loadNotices().then(setItems).catch(() => {});
@@ -244,8 +253,8 @@ export const NotificationsScreen: React.FC = () => {
     <Shell
       title="Notifications"
       headerRight={
-        <Pressable onPress={() => update(items.map((item) => ({ ...item, read: true })))} hitSlop={8}>
-          <Tx style={styles.headerAction}>Mark read</Tx>
+        <Pressable onPress={() => update(items.map((item) => ({ ...item, read: true })))} hitSlop={8} style={({ pressed }) => pressed && { opacity: 0.6 }}>
+          <Tx style={styles.headerAction}>{state.language === 'nl' ? 'Alles als gelezen' : 'Mark all as read'}</Tx>
         </Pressable>
       }
     >
@@ -263,8 +272,8 @@ export const NotificationsScreen: React.FC = () => {
         >
           <BrandLogo name={noticeCompany(item.kind)} size={44} />
           <View style={{ flex: 1 }}>
-            <Tx style={styles.cardTitle} numberOfLines={1}>{item.title}</Tx>
-            <Tx style={styles.noticePreview} numberOfLines={1}>{item.body}</Tx>
+            <Tx style={styles.cardTitle}>{item.title}</Tx>
+            <Tx style={styles.noticePreview}>{item.body}</Tx>
           </View>
           <View style={styles.noticeMeta}>
             <Tx style={styles.noticeTime}>{noticeWhen(item.at)}</Tx>
@@ -290,7 +299,11 @@ export const NotificationDetailScreen: React.FC = () => {
     }).catch(() => {});
   }, [route.params.noticeId]);
   const company = noticeCompany(item?.kind || 'live');
-  const card = demoLiveCards(amsterdamClock().minutes).find((row) => row.company === company) || demoLiveCards(amsterdamClock().minutes)[0];
+  const { state } = useApp();
+  const liveSession = Boolean(state.sessionEmail) && !isDemoMode;
+  const card = liveSession
+    ? undefined
+    : demoLiveCards(amsterdamClock().minutes, state.language).find((row) => row.company === company) || demoLiveCards(amsterdamClock().minutes, state.language)[0];
   const pay = card ? computeLivePay(card, amsterdamClock().minutes) : null;
   const openShift = () => {
     if (!card) return;
@@ -412,22 +425,65 @@ export const InstantPayHelpScreen: React.FC = () => {
   );
 };
 
-export const FaqScreen: React.FC = () => (
-  <Shell title="Help">
-    {[
-      ['Who employs me?', 'The agency or the company on the shift. Extra Shift is only the platform.'],
-      ['When am I paid?', '90% after check-out as a wage advance. The rest with payroll. Pending means the employer escrow is not released yet.'],
-      ['What if I need a certificate?', 'Open the requirement on the shift. The course, duration and cost are listed. You can still see every shift.'],
-      ['How do I check in?', 'Join, sign the contract, then check in at the address. A three-step safety briefing follows.'],
-      ['Can I change language?', 'Profile → language. English, Dutch and Romanian are supported, plus the other app languages.'],
-    ].map(([q, a]) => (
-      <View key={q} style={styles.card}>
-        <Tx style={styles.cardTitle}>{q}</Tx>
-        <Tx style={styles.body}>{a}</Tx>
-      </View>
-    ))}
-  </Shell>
-);
+const FAQ: Array<{ q: string; a: string; qNl: string; aNl: string }> = [
+  {
+    q: 'How do shifts work?',
+    qNl: 'Hoe werken shifts?',
+    a: 'Open a live, ASAP or full-time shift, read the pay and the contract, then tap Jump in. You sign that shift’s contract and go to the address. Verification can be done earlier and is not required to join.',
+    aNl: 'Open een live, ASAP of vaste shift, lees de betaling en het contract, en tik op Jump in. Je tekent het contract van die shift en gaat naar het adres. Verificatie kan eerder en is niet nodig om mee te doen.',
+  },
+  {
+    q: 'Contract, tax and insurance',
+    qNl: 'Contract, belasting en verzekering',
+    a: 'Every shift comes with a contract. You are employed by the company or the agency on that contract. Wage tax is withheld and insurance sits with the employment. Extra Shift is the platform.',
+    aNl: 'Elke shift heeft een contract. Je werkt voor het bedrijf of het bureau op dat contract. Loonbelasting wordt ingehouden en de verzekering hoort bij het dienstverband. Extra Shift is het platform.',
+  },
+  {
+    q: 'Pay and the instant advance',
+    qNl: 'Betaling en het directe voorschot',
+    a: 'Net is an estimate after wage tax. After check-out the hours wait for employer approval. Only then can 90% be requested as Instant Payment. The other 10% follows with the payslip. The Extra Shift fee is €0,00.',
+    aNl: 'Netto is een schatting na loonbelasting. Na uitchecken wachten de uren op goedkeuring van de werkgever. Pas daarna kun je 90% als Instant Payment aanvragen. De andere 10% volgt met de loonstrook. De Extra Shift-fee is €0,00.',
+  },
+  {
+    q: 'IBAN',
+    qNl: 'IBAN',
+    a: 'You add your IBAN when you register. Afterwards you change it from the IBAN row. That change is a request Extra Shift approves, and the account must be in the same name.',
+    aNl: 'Je vult je IBAN in bij je registratie. Daarna wijzig je hem via de IBAN-rij. Die wijziging is een verzoek dat Extra Shift goedkeurt, en de rekening moet op dezelfde naam staan.',
+  },
+  {
+    q: 'Verification',
+    qNl: 'Verificatie',
+    a: 'Identity verification is required before you can book. Submit your ID, BSN and right to work from Profile. Booking stays closed while the review is pending.',
+    aNl: 'Identiteitsverificatie is verplicht voordat je boekt. Dien je ID, BSN en werkrecht in via Profiel. Boeken blijft dicht zolang de controle loopt.',
+  },
+  {
+    q: 'Cancelling',
+    qNl: 'Annuleren',
+    a: 'Cancel from the shift you joined, before it starts. If it has already started, write to ES Support.',
+    aNl: 'Annuleer via de shift waar je je voor hebt aangemeld, voordat die begint. Is de shift al begonnen, schrijf dan ES Support.',
+  },
+  {
+    q: 'Contact support',
+    qNl: 'Contact met support',
+    a: 'Open ES Support for the assistant or a message to an agent, or email info@extrashift.nl.',
+    aNl: 'Open ES Support voor de assistent of een bericht aan een medewerker, of mail info@extrashift.nl.',
+  },
+];
+
+export const FaqScreen: React.FC = () => {
+  const { state } = useApp();
+  const nl = state.language === 'nl';
+  return (
+    <Shell title={nl ? 'Hulp' : 'Help'}>
+      {FAQ.map((item) => (
+        <View key={item.q} style={styles.card}>
+          <Tx style={styles.cardTitle}>{nl ? item.qNl : item.q}</Tx>
+          <Tx style={styles.body}>{nl ? item.aNl : item.a}</Tx>
+        </View>
+      ))}
+    </Shell>
+  );
+};
 
 export const CertificateGuideScreen: React.FC = () => {
   const route = useRoute<RouteProp<RootStackParamList, 'CertificateGuide'>>();
@@ -505,44 +561,45 @@ function useShift(shiftId: string | undefined) {
   return useMemo(() => {
     const stored = state.shifts.find((item) => item.id === shiftId);
     if (stored || !shiftId) return stored;
-    const card = demoLiveCards(amsterdamClock().minutes).find((item) => item.id === shiftId);
+    if (state.sessionEmail && !isDemoMode) return undefined;
+    const card = demoLiveCards(amsterdamClock().minutes, state.language).find((item) => item.id === shiftId);
     return card ? shiftFromCard(card) : undefined;
-  }, [state.shifts, shiftId]);
+  }, [state.shifts, shiftId, state.language]);
 }
 
-function tasksFor(title: string): string[] {
+function tasksFor(title: string, nl = false): string[] {
   const text = title.toLowerCase();
   if (/ept|pallet|reach/.test(text)) {
-    return ['Move pallets with an electric pallet truck', 'Load and unload trucks', 'Keep the aisles clear', 'Follow the site safety rules'];
+    return nl
+      ? ['Verplaats pallets met een elektrische palletwagen', 'Laad en los vrachtwagens', 'Houd de gangpaden vrij', 'Volg de veiligheidsregels op locatie']
+      : ['Move pallets with an electric pallet truck', 'Load and unload trucks', 'Keep the aisles clear', 'Follow the site safety rules'];
   }
   if (/kitchen|crew|barista/.test(text)) {
-    return ['Take orders and pack meals', 'Keep the counter and kitchen clean', 'Restock during the rush', 'Hand off the station at the end'];
+    return nl
+      ? ['Neem bestellingen aan en pak maaltijden in', 'Houd de balie en de keuken schoon', 'Vul bij tijdens de drukte', 'Draag het station over aan het eind']
+      : ['Take orders and pack meals', 'Keep the counter and kitchen clean', 'Restock during the rush', 'Hand off the station at the end'];
   }
   if (/parcel|sorter|warehouse/.test(text)) {
-    return ['Sort parcels onto the right lane', 'Scan labels as they pass', 'Clear jams on the belt', 'Keep your lane tidy'];
+    return nl
+      ? ['Sorteer pakketten naar de juiste baan', 'Scan labels terwijl ze voorbijkomen', 'Los vastlopers op de band op', 'Houd je baan netjes']
+      : ['Sort parcels onto the right lane', 'Scan labels as they pass', 'Clear jams on the belt', 'Keep your lane tidy'];
   }
-  return ['Follow the team lead on site', 'Do the tasks they assign', 'Take the break the company sets', 'Check out in the app when you finish'];
+  return nl
+    ? ['Volg de teamleider op locatie', 'Doe de taken die zij geven', 'Neem de pauze die het bedrijf instelt', 'Check uit in de app als je klaar bent']
+    : ['Follow the team lead on site', 'Do the tasks they assign', 'Take the break the company sets', 'Check out in the app when you finish'];
 }
 
-function jobSlots(card: { id: string; teamStart: string; end: string }) {
-  const extras: Array<[string, string, string, number]> = [
-    ['Tomorrow', '07:30', '16:00', 4],
-    ['Tomorrow', '14:00', '22:00', 2],
-    ['Wed', '08:00', '16:30', 3],
-    ['Thu', '16:00', '00:15', 5],
-    ['Fri', '06:00', '14:30', 1],
-  ];
-  const count = 3 + (card.id.length % 4);
-  return [
-    { id: `${card.id}-0`, dateLabel: 'Today', start: card.teamStart, end: card.end, spots: 2 },
-    ...extras.slice(0, count - 1).map((row, index) => ({
-      id: `${card.id}-${index + 1}`,
-      dateLabel: row[0],
-      start: row[1],
-      end: row[2],
-      spots: row[3],
-    })),
-  ];
+function jobSlots(card: { id: string; shiftId?: string; teamStart: string; end: string; spotsLeft?: number }, nowMinutes: number) {
+  const shiftId = card.shiftId || card.id;
+  const start = parseHM(card.teamStart);
+  const end = parseHM(card.end);
+  const overnight = end <= start;
+  const slots = [];
+  if (overnight || end > nowMinutes) {
+    slots.push({ id: `${shiftId}-today`, dateLabel: 'Today', start: card.teamStart, end: card.end, spots: card.spotsLeft ?? 1 });
+  }
+  slots.push({ id: `${shiftId}-tomorrow`, dateLabel: 'Tomorrow', start: card.teamStart, end: card.end, spots: card.spotsLeft ?? 1 });
+  return slots;
 }
 
 export const HomeShiftScreen: React.FC = () => {
@@ -570,21 +627,34 @@ export const HomeShiftScreen: React.FC = () => {
     );
   }
   const address = card.address || shift.address;
-  const slots = jobSlots(card);
+  const slots = jobSlots(card, clock);
   const slot = slots.find((item) => item.id === slotId) || slots[0];
+  if (!slot) {
+    return (
+      <Shell title="Shift">
+        <View style={styles.card}>
+          <Tx style={styles.cardTitle}>This shift is no longer available</Tx>
+          <Tx style={styles.body}>Go back to the live list and pick another one.</Tx>
+        </View>
+      </Shell>
+    );
+  }
   const dates = [...new Set(slots.map((item) => item.dateLabel))];
   const mode = trip ?? live.mode;
   const travelMin = mode === 'walk' ? card.walkMin : mode === 'bike' ? card.bikeMin : mode === 'car' ? card.carMin : Math.max(8, Math.round(card.distanceKm * 3));
   const shiftStart = parseHM(slot.start);
   const arriveAt = plannedArrival(shiftStart, travelMin);
-  const chosen = { ...card, teamStart: slot.start, end: slot.end, id: slot.id, shiftId: slot.id };
+  const chosen = { ...card, teamStart: slot.start, end: slot.end, shiftId: card.shiftId || card.id };
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, { minHeight: 0 }]}>
       <AppBackground />
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 280, backgroundColor: '#1A120C' }} />
       <ScrollView
-        style={{ flex: 1 }}
+        style={{ flex: 1, minHeight: 0 }}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 12) + 96 }}
+        bounces={false}
+        overScrollMode="never"
+        contentContainerStyle={{ paddingBottom: 28 }}
         ref={(node) => {
           if (getShot()?.screen === 'travel') {
             setTimeout(() => node?.scrollTo({ y: 640, animated: false }), 700);
@@ -594,20 +664,28 @@ export const HomeShiftScreen: React.FC = () => {
         <ShiftHero
           card={card}
           pay={live}
-          when={`${slot.dateLabel} · ${slot.start}–${slot.end}`}
-          spots={`${slot.spots} spots left`}
           onBack={() => navigation.goBack()}
           onInfo={() => navigation.navigate('PaySheet', { card })}
           onLogo={() => navigation.navigate('CompanyPublic', { companyName: card.company })}
         />
+        <View style={styles.detailSheet}>
+          <ShiftPayCard
+            card={{ ...card, spotsLeft: slot.spots }}
+            when={`${slot.start}–${slot.end}`}
+            spots={`${slot.spots} ${state.language === 'nl' ? 'plekken vrij' : 'spots left'}`}
+            onInfo={() => navigation.navigate('PaySheet', { card })}
+          />
         <View style={styles.detailBody}>
-          <SectionLabel>Choose your shift</SectionLabel>
-          <View style={styles.wrapChips}>
+          <Tx style={styles.listingHeading}>{state.language === 'nl' ? 'Kies je shift' : 'Choose your shift'}</Tx>
+          <View style={styles.listingDays}>
             {dates.map((date) => {
               const on = slot.dateLabel === date;
+              const label = state.language === 'nl'
+                ? ({ Today: 'Vandaag', Tomorrow: 'Morgen', Wed: 'Wo', Thu: 'Do', Fri: 'Vr' } as Record<string, string>)[date] || date
+                : date;
               return (
-                <Pressable key={date} onPress={() => setSlotId(slots.find((item) => item.dateLabel === date)?.id || null)} style={[styles.dateChip, on && styles.dateChipOn]}>
-                  <Tx style={[styles.dateChipText, on && styles.dateChipTextOn]}>{date}</Tx>
+                <Pressable key={date} onPress={() => setSlotId(slots.find((item) => item.dateLabel === date)?.id || null)} style={({ pressed }) => [styles.dateChip, on && styles.dateChipOn, pressed && { opacity: 0.86 }]}>
+                  <Tx style={[styles.dateChipText, on && styles.dateChipTextOn]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72}>{label}</Tx>
                 </Pressable>
               );
             })}
@@ -615,49 +693,83 @@ export const HomeShiftScreen: React.FC = () => {
           {slots.filter((item) => item.dateLabel === slot.dateLabel).map((item) => {
             const on = item.id === slot.id;
             return (
-              <Pressable key={item.id} onPress={() => setSlotId(item.id)} style={[styles.slotRow, on && styles.slotOn]}>
-                <Tx style={styles.cardTitle}>{item.start} – {item.end}</Tx>
-                <Tx style={styles.meta}>{item.spots} spots left</Tx>
+              <Pressable key={item.id} onPress={() => setSlotId(item.id)} style={({ pressed }) => [styles.slotRow, on && styles.slotOn, pressed && { opacity: 0.86 }]}>
+                <Tx style={styles.slotTime}>{item.start} – {item.end}</Tx>
+                <Tx style={[styles.slotSpots, { color: spotsAppearance(item.spots).color }]}>{item.spots} {state.language === 'nl' ? 'plekken vrij' : 'spots left'}</Tx>
               </Pressable>
             );
           })}
-          <SectionLabel>What you'll do</SectionLabel>
-          <View style={styles.card}>
-            {tasksFor(card.title).map((task) => (
-              <Tx key={task} style={styles.bullet}>• {task}</Tx>
+          <Tx style={styles.listingHeading}>{state.language === 'nl' ? 'Wat je doet' : "What you'll do"}</Tx>
+          <View style={styles.listingCard}>
+            {tasksFor(card.title, state.language === 'nl').map((task) => (
+              <View key={task} style={styles.taskRow}>
+                <View style={styles.taskMark} />
+                <Tx style={styles.taskText}>{task}</Tx>
+              </View>
             ))}
           </View>
-          <SectionLabel>Requirements</SectionLabel>
+          <Tx style={styles.listingHeading}>{state.language === 'nl' ? 'Voorwaarden' : 'Requirements'}</Tx>
           <RequirementChips
-            items={card.requirements ?? ['18+ Years']}
+            items={(card.requirements ?? ['18+ Years']).map((item) => {
+              if (state.language !== 'nl') return item;
+              if (/18\+/.test(item)) return '18+ jaar';
+              if (/safety shoe/i.test(item)) return 'S3 veiligheidsschoenen';
+              if (/haccp|hygiene/i.test(item)) return 'Voedselhygiëne / HACCP';
+              return item;
+            })}
             onPress={(item) => {
               const guide = guideForRequirement(item);
               if (guide) navigation.navigate('CertificateGuide', { cert: guide.cert });
             }}
           />
-          <SectionLabel>This shift</SectionLabel>
-          <View style={styles.card}>
-            <InfoRow icon="time-outline" label="Shift time" value={`${slot.start} – ${slot.end}`} />
-            <InfoRow icon="cafe-outline" label="Break" value={`${card.breakMin} min, set by ${card.company}`} />
-            <InfoRow icon="navigate-outline" label="Arrive" value={`${formatHM(arriveAt)} · ${mode === 'transit' ? '9292' : mode}`} />
+          <Tx style={styles.listingHeading}>{state.language === 'nl' ? 'Deze shift' : 'This shift'}</Tx>
+          <View style={styles.listingCard}>
+            <InfoRow icon="time-outline" label={state.language === 'nl' ? 'Shiftijd' : 'Shift time'} value={`${slot.start} – ${slot.end}`} />
+            <InfoRow icon="cafe-outline" label={state.language === 'nl' ? 'Pauze' : 'Break'} value={`${card.breakMin} min`} />
+            <InfoRow icon="navigate-outline" label={state.language === 'nl' ? 'Aankomst' : 'Arrive'} value={`${formatHM(arriveAt)} · ${mode === 'transit' ? '9292' : mode === 'walk' ? (state.language === 'nl' ? 'lopen' : 'walk') : mode === 'bike' ? (state.language === 'nl' ? 'fiets' : 'bike') : (state.language === 'nl' ? 'auto' : 'car')}`} />
           </View>
           <MapThumb address={address} />
-          <SectionLabel>How to get there</SectionLabel>
+          <Tx style={styles.listingHeading}>{state.language === 'nl' ? 'Hoe je er komt' : 'How to get there'}</Tx>
           <TravelPills card={card} selected={mode} onSelect={setTrip} address={address} />
-          <Pressable onPress={() => navigation.navigate('CompanyPublic', { companyName: card.company })} style={styles.linkRow}>
+          <View style={styles.routeSummary}>
+            <Tx style={styles.routeSummaryText}>
+              {mode === 'transit' ? '9292' : mode === 'walk' ? (state.language === 'nl' ? 'Lopen' : 'Walk') : mode === 'bike' ? (state.language === 'nl' ? 'Fiets' : 'Bike') : (state.language === 'nl' ? 'Auto' : 'Car')}
+              {` · ${card.distanceKm.toFixed(1).replace('.', ',')} km · ${formatDuration(travelMin)}`}
+            </Tx>
+          </View>
+          <Pressable
+            onPress={() => confirmOpenGoogleMaps(address, mode === 'transit' ? 'car' : mode, state.language)}
+            style={({ pressed }) => [styles.mapsBtn, pressed && { opacity: 0.86, transform: [{ scale: 0.985 }] }]}
+            accessibilityRole="button"
+          >
+            <Ionicons name="map-outline" size={18} color="#5B21B6" />
+            <Tx style={styles.mapsBtnText}>{state.language === 'nl' ? 'Open in Google Maps' : 'Open in Google Maps'}</Tx>
+          </Pressable>
+          <Pressable onPress={() => navigation.navigate('CompanyPublic', { companyName: card.company })} style={({ pressed }) => [styles.linkRow, styles.listingLink, pressed && { opacity: 0.86 }]}>
             <BrandLogo name={card.company} size={28} />
-            <Tx style={styles.linkText}>More from {card.company}</Tx>
+            <Tx style={styles.linkText}>{state.language === 'nl' ? `Meer van ${card.company}` : `More from ${card.company}`}</Tx>
             <Ionicons name="chevron-forward" size={16} color="#8A8799" />
           </Pressable>
-          <Pressable onPress={() => navigation.navigate('ContractExplainer')} style={styles.linkRow}>
+          <Pressable onPress={() => navigation.navigate('ContractExplainer')} style={({ pressed }) => [styles.linkRow, styles.listingLink, pressed && { opacity: 0.86 }]}>
             <Ionicons name="document-text-outline" size={18} color="#7C3AED" />
-            <Tx style={styles.linkText}>Contract and pay · employed by {card.eor}</Tx>
+            <Tx style={styles.linkText}>{state.language === 'nl' ? `Contract en betaling · in dienst bij ${card.eor}` : `Contract and pay · employed by ${card.eor}`}</Tx>
             <Ionicons name="chevron-forward" size={16} color="#8A8799" />
           </Pressable>
         </View>
+        </View>
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-        <Primary label="Jump in" bolt onPress={() => navigation.navigate('JumpIn', { card: chosen })} />
+        <Primary
+          label={state.language === 'nl' ? 'Doe mee' : 'Jump in'}
+          bolt
+          onPress={() => {
+            if (!workerIsVerified(state.profile)) {
+              navigation.navigate('ProfilePage', { page: 'identity' });
+              return;
+            }
+            navigation.navigate('JumpIn', { card: chosen });
+          }}
+        />
       </View>
     </View>
   );
@@ -670,44 +782,45 @@ export const ContractPreviewScreen: React.FC = () => {
   const shift = useShift(route.params.shiftId);
   const card = useMemo(() => (shift ? cardFromShift(shift, state.language) : null), [shift, state.language]);
   const live = useLiveQuote(card);
-  const [agreed, setAgreed] = useState(false);
+  const [agreed, setAgreed] = useState(getShot()?.screen === 'contract');
   if (!shift) {
     return (
-      <Shell title="Contract">
-        <View style={styles.card}><Tx style={styles.body}>Shift not found.</Tx></View>
+      <Shell title={state.language === 'nl' ? 'Contract' : 'Contract'}>
+        <View style={styles.card}><Tx style={styles.body}>{state.language === 'nl' ? 'Shift niet gevonden.' : 'Shift not found.'}</Tx></View>
       </Shell>
     );
   }
+  const nl = state.language === 'nl';
   const sign = () => {
     if (!agreed) return;
-    if (!workerReady(state.profile)) {
-      navigation.navigate('JoinOnboarding', { shiftId: shift.id });
-      return;
-    }
     const applicationId = joinShiftNow(shift);
     if (!applicationId) return;
     pushNotice({
       id: `n-${applicationId}`,
       kind: 'contract',
-      title: 'Contract signed',
-      body: `${shift.title.en} at ${shift.companyName}. You are employed by the agency or company on the contract.`,
+      title: nl ? 'Contract getekend' : 'Contract signed',
+      body: nl
+        ? `${shift.title.nl || shift.title.en} bij ${shift.companyName}. Je bent in dienst bij het bureau of het bedrijf op het contract.`
+        : `${shift.title.en} at ${shift.companyName}. You are employed by the agency or company on the contract.`,
       at: new Date().toISOString(),
       read: false,
     }).catch(() => {});
     navigation.navigate('YoureIn', { shiftId: shift.id, applicationId });
   };
   return (
-    <Shell title="Shift contract" footer={<Primary label="Sign and continue" onPress={sign} disabled={!agreed} />}>
+    <Shell title={nl ? 'Shiftcontract' : 'Shift contract'} footer={<Primary label={nl ? 'Tekenen en doorgaan' : 'Sign and continue'} onPress={sign} disabled={!agreed} />}>
       <View style={styles.card}>
-        <Tx style={styles.cardTitle}>{shift.title.en}</Tx>
+        <Tx style={styles.cardTitle}>{nl ? (shift.title.nl || shift.title.en) : shift.title.en}</Tx>
         <Tx style={styles.body}>
-          Short assignment at {shift.companyName}. The employer is the agency or the company on this shift, not Extra Shift. The break is {shift.breakMinutes} minutes. The shift ends at {shift.endTime} and cannot run longer than 12 hours.
+          {nl
+            ? `Korte opdracht bij ${shift.companyName}. De werkgever is het bureau of het bedrijf op deze shift, niet Extra Shift. De pauze is ${shift.breakMinutes} minuten. De shift eindigt om ${shift.endTime} en duurt nooit langer dan 12 uur.`
+            : `Short assignment at ${shift.companyName}. The employer is the agency or the company on this shift, not Extra Shift. The break is ${shift.breakMinutes} minutes. The shift ends at ${shift.endTime} and cannot run longer than 12 hours.`}
         </Tx>
       </View>
       {live ? <PayWords pay={live} /> : null}
       <Pressable onPress={() => setAgreed((value) => !value)} style={styles.checkRow}>
-        <View style={[styles.box, agreed && styles.boxOn]} />
-        <Tx style={styles.checkLabel}>I have read this contract and I sign it.</Tx>
+        <CheckMarkBox checked={agreed} />
+        <Tx style={styles.checkLabel}>{nl ? 'Ik heb dit contract gelezen en ik teken het.' : 'I have read this contract and I sign it.'}</Tx>
       </Pressable>
     </Shell>
   );
@@ -716,7 +829,7 @@ export const ContractPreviewScreen: React.FC = () => {
 export const JoinOnboardingScreen: React.FC = () => {
   const navigation = useNavigation<Nav>();
   const route = useRoute<RouteProp<RootStackParamList, 'JoinOnboarding'>>();
-  const { state, updateProfile } = useApp();
+  const { state, updateProfile, submitVerification } = useApp();
   const shift = useShift(route.params.shiftId);
   const [name, setName] = useState(state.profile.fullName);
   const [phone, setPhone] = useState(state.profile.phone);
@@ -727,22 +840,19 @@ export const JoinOnboardingScreen: React.FC = () => {
 
   const save = () => {
     if (name.trim().length < 2 || phone.trim().length < 8 || iban.replace(/\s/g, '').length < 8) return;
-    if (bsn.replace(/\D/g, '').length < 8 && !state.profile.bsnLast4) return;
     if (!photo || !signed) return;
     updateProfile({
       fullName: name.trim(),
       phone: phone.trim(),
       iban: iban.trim(),
-      idVerified: true,
-      idPhotoUri: photo,
-      bsnLast4: bsn.replace(/\D/g, '').length >= 4 ? last4(bsn) : state.profile.bsnLast4,
       frameworkSigned: true,
     });
-    if (!shift) {
-      navigation.goBack();
-      return;
-    }
-    navigation.navigate('ContractPreview', { shiftId: shift.id });
+    void submitVerification({
+      bsnLast4: state.profile.bsnLast4 || '',
+      rightToWorkNl: true,
+      idPhotoUri: photo,
+    });
+    navigation.navigate('ProfilePage', { page: 'identity' });
   };
 
   return (
@@ -750,13 +860,12 @@ export const JoinOnboardingScreen: React.FC = () => {
       <View style={styles.card}>
         <Tx style={styles.body}>These details stay on this phone. Only the last 4 digits of your BSN are kept.</Tx>
         <Field label="Full name" value={name} onChangeText={setName} />
-        <Field label="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
-        <Field label="IBAN" value={iban} onChangeText={setIban} autoCapitalize="characters" />
-        <View style={styles.bsnCard}>
-          <Tx style={styles.cardTitle}>BSN</Tx>
-          <Tx style={styles.body}>Your citizen service number is only used to sign the contract. We keep the last 4 digits, never the full number.</Tx>
-          <Field label="9 digits" value={bsn} onChangeText={setBsn} keyboardType="number-pad" placeholder={state.profile.bsnLast4 ? `On file ••••${state.profile.bsnLast4}` : '123456789'} />
+        <View style={{ marginTop: 10 }}>
+          <Tx style={styles.meta}>Phone</Tx>
+          <PhoneField value={phone} onChange={setPhone} language={state.language} />
         </View>
+        <Field label="IBAN" value={iban} onChangeText={setIban} autoCapitalize="characters" />
+        <Tx style={styles.body}>A BSN is not collected before employment. Identity is checked with Persona.</Tx>
       </View>
       <Pressable
         onPress={async () => {
@@ -769,7 +878,7 @@ export const JoinOnboardingScreen: React.FC = () => {
         <Tx style={styles.linkText}>{photo ? 'ID photo added' : 'Upload ID photo'}</Tx>
       </Pressable>
       <Pressable onPress={() => setSigned((value) => !value)} style={styles.checkRow}>
-        <View style={[styles.box, signed && styles.boxOn]} />
+        <CheckMarkBox checked={signed} />
         <Tx style={styles.checkLabel}>I sign the framework employment contract.</Tx>
       </Pressable>
     </Shell>
@@ -794,16 +903,20 @@ export const YoureInScreen: React.FC = () => {
   const card = useMemo(() => (shift ? cardFromShift(shift, state.language) : null), [shift, state.language]);
   const live = useLiveQuote(card);
   return (
-    <Shell title="You're in" footer={<Primary label="Check in" onPress={() => navigation.navigate('CheckIn', route.params)} />}>
+    <Shell title={state.language === 'nl' ? 'Geboekt' : 'Booked'} footer={<Primary label={state.language === 'nl' ? 'Check in als je er bent' : 'Check in when you arrive'} onPress={() => navigation.navigate('CheckIn', route.params)} />}>
       <View style={styles.successMark}>
         <Ionicons name="checkmark" size={28} color="#fff" />
       </View>
-      <Tx style={styles.successTitle}>{shift?.title.en ?? 'Shift confirmed'}</Tx>
-      <Tx style={styles.body}>No call needed. Go to the address, check in, then a short safety briefing. The timer starts after that.</Tx>
+      <Tx style={styles.successTitle}>{shift?.title.en ?? 'Shift booked'}</Tx>
+      <Tx style={styles.body}>
+        {state.language === 'nl'
+          ? 'Je shift staat op Geboekt / Aankomend. Er is nog geen geld bijgeschreven. Check in als je op locatie bent.'
+          : 'This shift is Booked / Upcoming. No money is credited yet. Check in when you arrive at the location.'}
+      </Tx>
       {live ? (
         <View style={styles.card}>
           <Tx style={styles.cardTitle}>Arrive at {formatHM(live.arriveMin)}</Tx>
-          <Tx style={styles.payLine}>€{live.net} net · €{live.instant} right after the shift</Tx>
+          <Tx style={styles.payLine}>€{live.net} net · €{live.instant} after employer approval</Tx>
         </View>
       ) : null}
       {shift?.address ? <MapThumb address={shift.address} /> : null}
@@ -814,9 +927,10 @@ export const YoureInScreen: React.FC = () => {
 export const CheckInScreen: React.FC = () => {
   const navigation = useNavigation<Nav>();
   const route = useRoute<RouteProp<RootStackParamList, 'CheckIn'>>();
-  const { checkInShift } = useApp();
+  const { state, checkInShift } = useApp();
+  const nl = state.language === 'nl';
   const shift = useShift(route.params.shiftId);
-  const [note, setNote] = useState('We use your location only to confirm you are at the shift.');
+  const [note, setNote] = useState(nl ? 'We gebruiken je locatie alleen om te bevestigen dat je op de shift bent.' : 'We use your location only to confirm you are at the shift.');
   const [manual, setManual] = useState(false);
 
   const go = () => {
@@ -828,31 +942,31 @@ export const CheckInScreen: React.FC = () => {
     try {
       const perm = await Location.requestForegroundPermissionsAsync();
       if (perm.status !== 'granted') {
-        setNote('Location is off. If you are at the address you can still check in.');
+        setNote(nl ? 'Locatie staat uit. Als je op het adres bent, kun je nog steeds inchecken.' : 'Location is off. If you are at the address you can still check in.');
         setManual(true);
         return;
       }
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      setNote(`Location received (${pos.coords.latitude.toFixed(3)}, ${pos.coords.longitude.toFixed(3)}).`);
+      setNote(nl ? `Locatie ontvangen (${pos.coords.latitude.toFixed(3)}, ${pos.coords.longitude.toFixed(3)}).` : `Location received (${pos.coords.latitude.toFixed(3)}, ${pos.coords.longitude.toFixed(3)}).`);
       go();
     } catch {
-      setNote('Location is unavailable here. Check in if you are on site.');
+      setNote(nl ? 'Locatie is hier niet beschikbaar. Check in als je op locatie bent.' : 'Location is unavailable here. Check in if you are on site.');
       setManual(true);
     }
   };
 
-  const card = useMemo(() => (shift ? cardFromShift(shift, 'en') : null), [shift]);
+  const card = useMemo(() => (shift ? cardFromShift(shift, state.language) : null), [shift, state.language]);
   const live = useLiveQuote(card);
   return (
     <Shell
-      title="Check in"
+      title={nl ? 'Inchecken' : 'Check in'}
       center
       footer={
         <View style={{ gap: 8 }}>
-          <Primary label="Use my location" onPress={locate} />
+          <Primary label={nl ? 'Gebruik mijn locatie' : 'Use my location'} onPress={locate} />
           {manual ? (
             <Pressable onPress={go} style={styles.linkRow} accessibilityRole="button">
-              <Tx style={styles.linkText}>I am at the location</Tx>
+              <Tx style={styles.linkText}>{nl ? 'Ik ben op locatie' : 'I am at the location'}</Tx>
             </Pressable>
           ) : null}
         </View>
@@ -861,12 +975,12 @@ export const CheckInScreen: React.FC = () => {
       <View style={styles.heroIcon}>
         <Ionicons name="location" size={42} color="#7C3AED" />
       </View>
-      <Tx style={styles.heroHeading}>{shift?.title.en ?? 'This shift'}</Tx>
+      <Tx style={styles.heroHeading}>{shift ? (nl ? (shift.title.nl || shift.title.en) : shift.title.en) : (nl ? 'Deze shift' : 'This shift')}</Tx>
       <Tx style={styles.heroSub}>{shift?.companyName}</Tx>
       <View style={styles.card}>
-        <InfoRow icon="time-outline" label="Arrive" value={live ? formatHM(live.arriveMin) : 'When you get there'} />
-        <InfoRow icon="navigate-outline" label="Distance" value={shift ? `${shift.distanceKm.toFixed(1).replace('.', ',')} km` : '—'} />
-        <InfoRow icon="radio-outline" label="Status" value={manual ? 'Location off · you can still check in' : note} />
+        <InfoRow icon="time-outline" label={nl ? 'Aankomst' : 'Arrive'} value={live ? formatHM(live.arriveMin) : (nl ? 'Als je er bent' : 'When you get there')} />
+        <InfoRow icon="navigate-outline" label={nl ? 'Afstand' : 'Distance'} value={shift ? `${shift.distanceKm.toFixed(1).replace('.', ',')} km` : '—'} />
+        <InfoRow icon="radio-outline" label="Status" value={manual ? (nl ? 'Locatie uit · je kunt nog inchecken' : 'Location off · you can still check in') : note} />
       </View>
       {shift?.address ? <MapThumb address={shift.address} /> : null}
     </Shell>
@@ -879,18 +993,27 @@ const SLIDES: Array<{ icon: keyof typeof Ionicons.glyphMap; title: string; body:
   { icon: 'alert-circle-outline', title: 'If something feels unsafe', body: 'Stop and tell the team lead. Then confirm below.' },
 ];
 
+const SLIDES_NL: Array<{ icon: keyof typeof Ionicons.glyphMap; title: string; body: string }> = [
+  { icon: 'eye-outline', title: 'Let op waar je loopt', body: 'Kijk waar je loopt. Draag een hesje en dichte schoenen als de locatie dat vraagt.' },
+  { icon: 'cafe-outline', title: 'Pauzes en uren', body: 'Het bedrijf bepaalt de pauze. Werk niet langer dan 12 uur.' },
+  { icon: 'alert-circle-outline', title: 'Als iets onveilig voelt', body: 'Stop en zeg het tegen de teamleider. Bevestig daarna hieronder.' },
+];
+
 export const SafetyBriefingScreen: React.FC = () => {
   const navigation = useNavigation<Nav>();
   const route = useRoute<RouteProp<RootStackParamList, 'SafetyBriefing'>>();
+  const { state } = useApp();
+  const nl = state.language === 'nl';
+  const slides = nl ? SLIDES_NL : SLIDES;
   const [step, setStep] = useState(0);
   const [ok, setOk] = useState(false);
-  const last = step === SLIDES.length - 1;
-  const slide = SLIDES[step];
+  const last = step === slides.length - 1;
+  const slide = slides[step];
   return (
     <Shell
-      title={`Safety ${step + 1} / ${SLIDES.length}`}
+      title={nl ? `Veiligheid ${step + 1} / ${slides.length}` : `Safety ${step + 1} / ${slides.length}`}
       center
-      footer={<Primary label={last ? 'Start shift' : 'Next'} disabled={last && !ok} onPress={() => {
+      footer={<Primary label={last ? (nl ? 'Start shift' : 'Start shift') : (nl ? 'Volgende' : 'Next')} disabled={last && !ok} onPress={() => {
         if (!last) {
           setStep((value) => value + 1);
           return;
@@ -900,7 +1023,7 @@ export const SafetyBriefingScreen: React.FC = () => {
       }} />}
     >
       <View style={styles.dots}>
-        {SLIDES.map((item, index) => (
+        {slides.map((item, index) => (
           <View key={item.title} style={[styles.dot, index === step && styles.dotOn]} />
         ))}
       </View>
@@ -911,8 +1034,8 @@ export const SafetyBriefingScreen: React.FC = () => {
       <Tx style={[styles.heroSub, { textAlign: 'center', marginBottom: 8 }]}>{slide.body}</Tx>
       {last ? (
         <Pressable onPress={() => setOk((value) => !value)} style={styles.checkCard}>
-          <View style={[styles.box, ok && styles.boxOn]} />
-          <Tx style={styles.checkLabel}>I understand the briefing.</Tx>
+          <CheckMarkBox checked={ok} />
+          <Tx style={styles.checkLabel}>{nl ? 'Ik begrijp de briefing.' : 'I understand the briefing.'}</Tx>
         </Pressable>
       ) : null}
     </Shell>
@@ -922,7 +1045,7 @@ export const SafetyBriefingScreen: React.FC = () => {
 export const ActiveShiftScreen: React.FC = () => {
   const navigation = useNavigation<Nav>();
   const route = useRoute<RouteProp<RootStackParamList, 'ActiveShift'>>();
-  const { state, checkOutShift, demoApproveHours } = useApp();
+  const { state, checkOutShift, rateShift } = useApp();
   const shift = useShift(route.params.shiftId);
   const card = useMemo(() => (shift ? cardFromShift(shift, state.language) : null), [shift, state.language]);
   const quote = useLiveQuote(card);
@@ -934,9 +1057,10 @@ export const ActiveShiftScreen: React.FC = () => {
   const [done, setDone] = useState(false);
   const [onBreak, setOnBreak] = useState(false);
   useEffect(() => {
+    if (done) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [done]);
   const payStart = pay?.paidStartMin ?? parseHM(card?.teamStart || shift?.startTime || '09:00');
   const payEnd = pay?.endMin ?? parseHM(card?.end || shift?.endTime || '17:00');
   const breakMin = card?.breakMin ?? shift?.breakMinutes ?? 0;
@@ -953,15 +1077,21 @@ export const ActiveShiftScreen: React.FC = () => {
   const clockLabel = `${eh}h ${String(em).padStart(2, '0')}m`;
   const hourlyNet = pay && pay.hours > 0 ? pay.net / pay.hours : 0;
   const earned = Math.min(pay?.net ?? 0, Math.max(0, hourlyNet * (elapsed / 3600)));
-  const workedMin = Math.round((pay?.hours ?? 0) * 60);
+  const application = state.applications.find((item) => item.id === route.params.applicationId);
+  const checkedInMs = application?.checkedInAt ? Date.parse(application.checkedInAt) : startedAt;
+  const elapsedMin = Math.max(1, Math.round((now - checkedInMs) / 60000));
+  const scheduledMin = Math.round((pay?.hours ?? 0) * 60);
+  const [breakStartedAt, setBreakStartedAt] = useState<number | null>(null);
+  const [breakTakenMin, setBreakTakenMin] = useState(0);
+  const liveBreakMin = breakStartedAt ? Math.max(0, Math.round((now - breakStartedAt) / 60000)) : 0;
+  const workedMin = Math.max(1, Math.min(scheduledMin || elapsedMin, elapsedMin - breakTakenMin - liveBreakMin));
   const finish = () => {
-    checkOutShift(route.params.applicationId, workedMin, breakMin, rating);
-    demoApproveHours(route.params.applicationId);
+    checkOutShift(route.params.applicationId, workedMin, breakTakenMin + liveBreakMin, rating);
     pushNotice({
       id: `pay-${route.params.applicationId}`,
       kind: 'pay',
-      title: 'Payment received',
-      body: '90% is on the way to your IBAN. The rest is pending with payroll.',
+      title: state.language === 'nl' ? 'Uren ingediend' : 'Hours submitted',
+      body: state.language === 'nl' ? 'De werkgever moet je uren goedkeuren voordat Instant Payment beschikbaar is.' : 'The employer must approve your hours before Instant Payment is available.',
       at: new Date().toISOString(),
       read: false,
     }).catch(() => {});
@@ -970,15 +1100,27 @@ export const ActiveShiftScreen: React.FC = () => {
   const endsAt = formatHM(payEnd);
   return (
     <Shell
-      title={done ? 'Shift summary' : 'On shift'}
+      title={done ? (state.language === 'nl' ? 'Shiftoverzicht' : 'Shift summary') : (state.language === 'nl' ? 'Op shift' : 'On shift')}
       footer={done ? (
-        <Primary label="Open Money" onPress={() => navigation.navigate('MainTabs', { screen: 'Money' })} />
+        <Primary label={state.language === 'nl' ? 'Naar Geld' : 'Open Money'} onPress={() => navigation.navigate('MainTabs', { screen: 'Money' })} />
       ) : (
         <View>
           {breakMin > 0 ? (
-            <Secondary label={onBreak ? 'End break' : 'Take break'} onPress={() => setOnBreak((value) => !value)} />
+            <Secondary
+              label={onBreak ? (state.language === 'nl' ? 'Pauze beëindigen' : 'End break') : (state.language === 'nl' ? 'Pauze nemen' : 'Take break')}
+              onPress={() => {
+                if (onBreak && breakStartedAt) {
+                  setBreakTakenMin((value) => value + Math.max(0, Math.round((Date.now() - breakStartedAt) / 60000)));
+                  setBreakStartedAt(null);
+                  setOnBreak(false);
+                  return;
+                }
+                setBreakStartedAt(Date.now());
+                setOnBreak(true);
+              }}
+            />
           ) : null}
-          <Primary label="Check out" onPress={finish} />
+          <Primary label={state.language === 'nl' ? 'Uitchecken' : 'Check out'} onPress={finish} />
         </View>
       )}
     >
@@ -988,24 +1130,35 @@ export const ActiveShiftScreen: React.FC = () => {
             <View style={styles.successOrb}>
               <Ionicons name="checkmark" size={52} color="#fff" />
             </View>
-            <Tx style={styles.successTitle}>Checked out</Tx>
+            <Tx style={styles.successTitle}>{state.language === 'nl' ? 'Uitgecheckt' : 'Checked out'}</Tx>
           </View>
           <View style={styles.card}>
-            <Tx style={styles.meta}>Hours worked</Tx>
+            <Tx style={styles.meta}>{state.language === 'nl' ? 'Gewerkte uren' : 'Hours worked'}</Tx>
             <Tx style={styles.sumHours}>{workedLabel(workedMin)}</Tx>
             <Tx style={styles.body}>
-              {formatHM(payStart)}–{formatHM(payEnd)}{breakMin > 0 ? ` minus ${breakMin} min break` : ''}
+              {formatHM(payStart)}–{formatHM(payEnd)}{breakMin > 0 ? (state.language === 'nl' ? ` min ${breakMin} min pauze` : ` minus ${breakMin} min break`) : ''}
             </Tx>
             <View style={styles.sumRule} />
-            <Tx style={styles.sumNet}>€{pay?.net ?? 0} net</Tx>
-            <Tx style={styles.body}>€{pay?.instant ?? 0} sent to your IBAN now</Tx>
-            <Tx style={styles.body}>€{pay?.rest ?? 0} with payroll</Tx>
+            <Tx style={styles.sumNet}>€{pay?.net ?? 0} {state.language === 'nl' ? 'netto' : 'net'}</Tx>
+            <Tx style={styles.body}>
+              {state.language === 'nl'
+                ? 'Wacht op goedkeuring van de werkgever. Je saldo wordt nog niet bijgeschreven.'
+                : 'Pending employer approval. Your balance is not credited yet.'}
+            </Tx>
+            <Tx style={styles.body}>{state.language === 'nl' ? `€${pay?.instant ?? 0} Instant Payment na goedkeuring · €${pay?.rest ?? 0} via salaris` : `€${pay?.instant ?? 0} Instant Payment after approval · €${pay?.rest ?? 0} with payroll`}</Tx>
           </View>
           <View style={styles.card}>
-            <Tx style={styles.cardTitle}>Rate the shift</Tx>
+            <Tx style={styles.cardTitle}>{state.language === 'nl' ? 'Beoordeel de shift' : 'Rate the shift'}</Tx>
             <View style={styles.rateRow}>
               {[1, 2, 3, 4, 5].map((value) => (
-                <Pressable key={value} onPress={() => setRating(value)} style={[styles.rate, rating === value && styles.rateOn]}>
+                <Pressable
+                  key={value}
+                  onPress={() => {
+                    setRating(value);
+                    rateShift(route.params.applicationId, value);
+                  }}
+                  style={[styles.rate, rating === value && styles.rateOn]}
+                >
                   <Tx style={[styles.rateText, rating === value && styles.rateTextOn]}>{value}</Tx>
                 </Pressable>
               ))}
@@ -1017,18 +1170,20 @@ export const ActiveShiftScreen: React.FC = () => {
           <View style={styles.timerCard}>
             <Tx style={styles.timer}>{clockLabel}</Tx>
             <Tx style={styles.timerSec}>{String(es).padStart(2, '0')}s</Tx>
-            <Tx style={styles.timerSub} numberOfLines={1}>{shift?.title.en} · {shift?.companyName}</Tx>
+            <Tx style={styles.timerSub} numberOfLines={1}>{shift ? (state.language === 'nl' ? (shift.title.nl || shift.title.en) : shift.title.en) : ''} · {shift?.companyName}</Tx>
           </View>
           <View style={styles.card}>
-            <Tx style={styles.meta}>Earned so far</Tx>
+            <Tx style={styles.meta}>{state.language === 'nl' ? 'Tot nu toe verdiend' : 'Earned so far'}</Tx>
             <Tx style={styles.payLine}>{formatEuro(earned)}</Tx>
             <View style={styles.track}>
               <View style={[styles.trackFill, { width: `${Math.round(progress * 1000) / 10}%` }]} />
             </View>
             <Tx style={styles.body}>
-              {elapsed === 0 ? `Pay starts at ${formatHM(payStart)}. ` : ''}Ends at {endsAt}. Break {breakMin} min, set by {shift?.companyName}.
+              {state.language === 'nl'
+                ? `${elapsed === 0 ? `Betaling start om ${formatHM(payStart)}. ` : ''}Eindigt om ${endsAt}. Pauze ${breakMin} min, bepaald door ${shift?.companyName}.`
+                : `${elapsed === 0 ? `Pay starts at ${formatHM(payStart)}. ` : ''}Ends at ${endsAt}. Break ${breakMin} min, set by ${shift?.companyName}.`}
             </Tx>
-            {onBreak ? <Tx style={styles.breakNote}>On break · {breakMin} min</Tx> : null}
+            {onBreak ? <Tx style={styles.breakNote}>{state.language === 'nl' ? `Op pauze · ${breakMin} min` : `On break · ${breakMin} min`}</Tx> : null}
           </View>
         </>
       )}
@@ -1038,15 +1193,81 @@ export const ActiveShiftScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#fff' },
-  detailBody: {
-    marginTop: -18,
-    paddingHorizontal: 16,
-    paddingTop: 20,
-    gap: 8,
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+  detailSheet: {
+    marginTop: -12,
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 36,
+    borderTopRightRadius: 36,
+    overflow: 'visible',
+    paddingTop: 10,
+    paddingBottom: 8,
   },
+  listingHeading: {
+    marginTop: 26,
+    marginBottom: 12,
+    fontFamily: 'Poppins_600SemiBold',
+    fontSize: 13,
+    letterSpacing: 1.1,
+    textTransform: 'uppercase',
+    color: '#6B6578',
+  },
+  listingCard: {
+    backgroundColor: '#fff',
+    borderRadius: 20,
+    borderCurve: 'continuous',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    shadowColor: '#15131F',
+    shadowOpacity: 0.04,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 4 },
+  },
+  listingLink: {
+    borderColor: '#EFEAF6',
+    shadowColor: '#15131F',
+    shadowOpacity: 0.04,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+  },
+  detailBody: {
+    paddingHorizontal: 16,
+    paddingTop: 4,
+    gap: 8,
+  },
+  routeSummary: {
+    marginTop: 10,
+    alignSelf: 'flex-start',
+    backgroundColor: '#F6F3FB',
+    borderRadius: 16,
+    borderCurve: 'continuous',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  routeSummaryText: {
+    fontFamily: 'Poppins_500Medium',
+    fontSize: 13,
+    color: '#3A3748',
+    letterSpacing: 0.1,
+  },
+  taskRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 7 },
+  taskMark: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#7C3AED', marginTop: 7 },
+  taskText: { flex: 1, fontFamily: 'Poppins_500Medium', fontSize: 15, lineHeight: 22, color: '#241F2E' },
+  mapsBtn: {
+    marginTop: 12,
+    minHeight: 52,
+    borderRadius: 18,
+    borderCurve: 'continuous',
+    backgroundColor: '#fff',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    shadowColor: '#15131F',
+    shadowOpacity: 0.04,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+  },
+  mapsBtnText: { color: '#5B21B6', fontFamily: 'Poppins_600SemiBold', fontSize: 15, letterSpacing: 0.1 },
   footer: {
     paddingHorizontal: 16,
     paddingTop: 8,
@@ -1057,10 +1278,9 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: '#fff',
     borderRadius: 18,
+    borderCurve: 'continuous',
     padding: 16,
     marginTop: 0,
-    borderWidth: 1,
-    borderColor: '#EFEBF8',
     shadowColor: '#15131F',
     shadowOpacity: 0.04,
     shadowRadius: 12,
@@ -1080,12 +1300,40 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   wrapChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-  dateChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: '#D9D0EE', backgroundColor: '#fff' },
-  dateChipOn: { backgroundColor: '#7C3AED', borderColor: '#7C3AED' },
-  dateChipText: { fontFamily: 'Poppins_600SemiBold', color: '#5B21B6' },
+  listingDays: { flexDirection: 'row', flexWrap: 'nowrap', gap: 4 },
+  dateChip: {
+    flex: 1,
+    minWidth: 0,
+    height: 40,
+    paddingHorizontal: 2,
+    borderRadius: 20,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: '#E7DFF4',
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dateChipOn: { backgroundColor: '#5B21B6', borderColor: '#5B21B6' },
+  dateChipText: { fontFamily: 'Poppins_600SemiBold', fontSize: 10, letterSpacing: -0.3, color: '#5B21B6', textAlign: 'center' },
   dateChipTextOn: { color: '#fff' },
-  slotRow: { marginTop: 8, backgroundColor: '#fff', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: '#EFEBF8', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  slotOn: { borderColor: '#7C3AED' },
+  slotRow: {
+    marginTop: 8,
+    minHeight: 48,
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    borderCurve: 'continuous',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: '#EFEAF6',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  slotTime: { fontFamily: 'Poppins_700Bold', fontSize: 16, lineHeight: 20, color: '#15131F', includeFontPadding: false },
+  slotSpots: { fontFamily: 'Poppins_500Medium', fontSize: 12, lineHeight: 16, includeFontPadding: false },
+  slotOn: { borderColor: '#5B21B6', backgroundColor: '#F8F5FF' },
   bullet: { fontFamily: 'Poppins_500Medium', fontSize: 14, lineHeight: 22, color: '#3A3748' },
   primary: {
     backgroundColor: '#7C3AED',
@@ -1109,6 +1357,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Poppins_500Medium',
     fontSize: 15,
     color: '#15131F',
+    letterSpacing: 0,
   },
   timerCard: {
     marginTop: 8,
@@ -1232,9 +1481,8 @@ const styles = StyleSheet.create({
     gap: 12,
     backgroundColor: '#fff',
     borderRadius: 20,
+    borderCurve: 'continuous',
     padding: 14,
-    borderWidth: 1,
-    borderColor: '#EFEBF8',
     shadowColor: '#15131F',
     shadowOpacity: 0.06,
     shadowRadius: 12,

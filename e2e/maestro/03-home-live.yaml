@@ -1,0 +1,18 @@
+appId: nl.extrashift.app
+name: 03 Worker home LIVE with shifts
+---
+- runFlow: helpers/open-worker.yaml
+- tapOn:
+    id: "widen-distance"
+    optional: true
+- takeScreenshot: 17-home-live-cards
+- assertVisible: "LIVE"
+- assertVisible: "Jump in"
+- takeScreenshot: 18-live-card-pay-spots
+- scroll
+- takeScreenshot: 19-live-cards-scrolled
+- tapOn:
+    id: "home-location"
+- takeScreenshot: 20-live-location-pill-open
+- tapOn:
+    id: "apply-location"

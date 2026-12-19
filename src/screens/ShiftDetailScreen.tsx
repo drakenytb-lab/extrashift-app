@@ -268,18 +268,6 @@ export const ShiftDetailScreen: React.FC = () => {
                 variant="detailed"
                 workerRating={existingApplication.workerRating}
               />
-              {existingApplication.status === 'pending' && (
-                <PrimaryButton
-                  label={t.schedule.demoClientSelect}
-                  variant="secondary"
-                  icon="sparkles-outline"
-                  compact
-                  onPress={() => {
-                    hapticSelection();
-                    simulateClientSelected(existingApplication.id);
-                  }}
-                />
-              )}
               {existingApplication.status === 'confirmed' && (
                 <PrimaryButton
                   label={t.schedule.checkIn}
@@ -542,7 +530,8 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   photoDutchPill: {
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 11,
     paddingVertical: 5,
   },
@@ -680,7 +669,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
     padding: 18,
-    ...theme.shadow.card,
   },
   cardHeader: {
     flexDirection: 'row',

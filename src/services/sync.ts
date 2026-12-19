@@ -1,5 +1,4 @@
-import { isPreLaunch } from '../config/preLaunch';
-import type { CompanyApplicant, CompanyProfile, Shift, ShiftApplication } from '../types';
+import type { CompanyApplicant, CompanyProfile, PayoutRecord, Shift, ShiftApplication, WorkerProfile } from '../types';
 import { supabase } from '../lib/supabaseClient';
 
 export interface RemoteBundle {
@@ -7,6 +6,9 @@ export interface RemoteBundle {
   applications: ShiftApplication[];
   applicants: CompanyApplicant[];
   company: Partial<CompanyProfile> | null;
+  payouts: PayoutRecord[];
+  verification: Partial<WorkerProfile> | null;
+  workerProfile?: Partial<WorkerProfile> | null;
 }
 
 async function userId(): Promise<string | null> {
@@ -20,7 +22,6 @@ function errorText(error: { message: string } | null): string | null {
 }
 
 export async function pushCompany(profile: CompanyProfile): Promise<string | null> {
-  if (isPreLaunch) return null;
   const client = supabase;
   const id = await userId();
   if (!client || !id) return null;
@@ -41,7 +42,6 @@ export async function pushCompany(profile: CompanyProfile): Promise<string | nul
 }
 
 export async function pushShift(shift: Shift): Promise<string | null> {
-  if (isPreLaunch) return null;
   const client = supabase;
   const id = await userId();
   if (!client || !id) return null;
@@ -64,23 +64,51 @@ export async function pushApplication(
   application: ShiftApplication,
   applicant: CompanyApplicant | null
 ): Promise<string | null> {
-  if (isPreLaunch) return null;
   const client = supabase;
   const id = await userId();
   if (!client || !id) return null;
   const status =
     application.outcome === 'rejected'
       ? 'rejected'
-      : application.outcome === 'completed'
-        ? 'completed'
-        : application.outcome === 'no_show'
-          ? 'no_show'
-          : application.status === 'cancelled'
-            ? 'cancelled'
-            : application.status === 'selected' || application.status === 'confirmed'
-              ? 'accepted'
-              : 'pending';
-  const result = await client.from('applications').upsert({
+      : application.outcome === 'no_show'
+        ? 'no_show'
+        : application.status === 'cancelled'
+          ? 'cancelled'
+          : application.status === 'paid'
+            ? 'paid'
+            : application.status === 'approved'
+              ? 'approved'
+              : application.status === 'submitted'
+                ? 'submitted'
+                : application.status === 'checked_in'
+                  ? 'checked_in'
+                  : application.status === 'selected' || application.status === 'confirmed'
+                    ? 'accepted'
+                    : 'pending';
+  const existing = await client.from('applications').select('id, worker_id').eq('id', application.id).maybeSingle();
+  if (existing.error) return existing.error.message;
+  if (existing.data) {
+    const result = await client
+      .from('applications')
+      .update({ status, payload: { application, applicant } })
+      .eq('id', application.id);
+    return errorText(result.error);
+  }
+  const prior = await client
+    .from('applications')
+    .select('id')
+    .eq('shift_id', application.shiftId)
+    .eq('worker_id', id)
+    .maybeSingle();
+  if (prior.error) return prior.error.message;
+  if (prior.data?.id) {
+    const result = await client
+      .from('applications')
+      .update({ status, payload: { application, applicant } })
+      .eq('id', prior.data.id);
+    return errorText(result.error);
+  }
+  const result = await client.from('applications').insert({
     id: application.id,
     shift_id: application.shiftId,
     worker_id: id,
@@ -92,10 +120,9 @@ export async function pushApplication(
 
 export async function pushApplicationStatus(
   applicationId: string,
-  status: 'pending' | 'accepted' | 'rejected' | 'completed' | 'no_show' | 'cancelled',
+  status: 'pending' | 'accepted' | 'rejected' | 'completed' | 'no_show' | 'cancelled' | 'checked_in' | 'submitted' | 'approved' | 'paid',
   payload?: { application?: ShiftApplication; applicant?: CompanyApplicant }
 ): Promise<string | null> {
-  if (isPreLaunch) return null;
   const client = supabase;
   if (!client) return null;
   const result = await client
@@ -106,16 +133,26 @@ export async function pushApplicationStatus(
 }
 
 export async function pullMarketplace(): Promise<RemoteBundle | null> {
-  if (isPreLaunch) return null;
   const client = supabase;
   const id = await userId();
   if (!client || !id) return null;
 
-  const [{ data: shiftRows }, { data: appRows }, { data: companyRow }] = await Promise.all([
+  const [shiftsResult, appsResult, companyResult, payoutsResult, verificationResult, profileResult] = await Promise.all([
     client.from('shifts').select('payload, hourly_pay, urgent, spots_left'),
     client.from('applications').select('payload, status, worker_id, shift_id, id'),
     client.from('companies').select('*').eq('id', id).maybeSingle(),
+    client.from('payouts').select('*').eq('worker_id', id),
+    client.from('verifications').select('*').eq('worker_id', id).maybeSingle(),
+    client.from('profiles').select('verified, iban, full_name, phone, city').eq('id', id).maybeSingle(),
   ]);
+  const queryError = shiftsResult.error || appsResult.error || companyResult.error || payoutsResult.error || verificationResult.error || profileResult.error;
+  if (queryError) throw new Error(queryError.message);
+  const shiftRows = shiftsResult.data;
+  const appRows = appsResult.data;
+  const companyRow = companyResult.data;
+  const payoutRows = payoutsResult.data;
+  const verificationRow = verificationResult.data;
+  const profileRow = profileResult.data;
 
   const shifts: Shift[] = [];
   for (const row of shiftRows ?? []) {
@@ -126,6 +163,8 @@ export async function pullMarketplace(): Promise<RemoteBundle | null> {
       hourlyRate: Number(row.hourly_pay ?? payload.hourlyRate),
       urgent: Boolean(row.urgent),
       spotsLeft: Number(row.spots_left ?? payload.spotsLeft),
+      isCompanyOwned: true,
+      ownerEmail: payload.ownerEmail || 'supabase',
     });
   }
 
@@ -145,11 +184,18 @@ export async function pullMarketplace(): Promise<RemoteBundle | null> {
       };
     }
     if (application) {
-      if (rowStatus === 'accepted') application = { ...application, status: 'selected', spotHeld: true };
-      else if (rowStatus === 'rejected' || rowStatus === 'cancelled') {
+      const payloadStatus = payload?.application?.status;
+      if (payloadStatus) application = { ...application, status: payloadStatus };
+      if (rowStatus === 'accepted' && (!payloadStatus || payloadStatus === 'pending' || payloadStatus === 'selected')) {
+        application = { ...application, status: 'confirmed', spotHeld: true };
+      } else if (rowStatus === 'rejected' || rowStatus === 'cancelled') {
         application = { ...application, status: 'cancelled', outcome: 'rejected' };
-      } else if (rowStatus === 'completed') {
+      } else if (rowStatus === 'completed' || rowStatus === 'approved') {
         application = { ...application, status: 'approved', outcome: 'completed' };
+      } else if (rowStatus === 'paid') {
+        application = { ...application, status: 'paid' };
+      } else if (rowStatus === 'checked_in' || rowStatus === 'submitted') {
+        application = { ...application, status: rowStatus };
       } else if (rowStatus === 'no_show') {
         application = { ...application, outcome: 'no_show' };
       }
@@ -193,7 +239,163 @@ export async function pullMarketplace(): Promise<RemoteBundle | null> {
       }
     : null;
 
-  return { shifts, applications, applicants, company };
+  const payouts: PayoutRecord[] = (payoutRows ?? []).map((row) => ({
+    id: String(row.id),
+    createdAt: String(row.created_at || new Date().toISOString()),
+    type: row.type === 'standard' ? 'standard' : 'directpay',
+    applicationIds: Array.isArray(row.application_ids) ? row.application_ids.map(String) : [],
+    grossAmount: Number(row.gross_amount ?? 0),
+    feeAmount: 0,
+    netAmount: Number(row.net_amount ?? 0),
+    ibanMasked: String(row.iban_masked || ''),
+    status: row.status === 'paid' ? 'paid' : 'processing',
+  }));
+
+  const verification: Partial<WorkerProfile> | null = verificationRow
+    ? {
+        verificationStatus: ['verified', 'approved', 'rejected', 'pending', 'in_progress', 'submitted'].includes(verificationRow.status)
+          ? verificationRow.status
+          : 'pending',
+        idVerified: verificationRow.status === 'verified' || verificationRow.status === 'approved' || Boolean(profileRow?.verified),
+        bsnLast4: verificationRow.bsn_last4 ?? undefined,
+        rightToWorkNl: Boolean(verificationRow.right_to_work_nl),
+        idPhotoUri: verificationRow.id_photo_path ?? undefined,
+        personaInquiryId: verificationRow.persona_inquiry_id ?? undefined,
+        personaStatus: verificationRow.persona_status ?? undefined,
+        verificationNote: verificationRow.note ?? undefined,
+      }
+    : profileRow?.verified
+      ? { verificationStatus: 'verified' as const, idVerified: true }
+      : null;
+
+  const workerProfile: Partial<WorkerProfile> | null = profileRow
+    ? {
+        ...(profileRow.full_name ? { fullName: String(profileRow.full_name) } : {}),
+        ...(profileRow.phone ? { phone: String(profileRow.phone) } : {}),
+        ...(profileRow.city ? { city: String(profileRow.city) } : {}),
+        ...(profileRow.iban ? { iban: String(profileRow.iban) } : {}),
+      }
+    : null;
+
+  return { shifts, applications, applicants, company, payouts, verification, workerProfile };
+}
+
+export async function fetchWorkerProfile(): Promise<Partial<WorkerProfile> | null> {
+  const client = supabase;
+  const id = await userId();
+  if (!client || !id) return null;
+  const { data, error } = await client.from('profiles').select('full_name, phone, city, iban, verified').eq('id', id).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+  return {
+    fullName: data.full_name ? String(data.full_name) : '',
+    phone: data.phone ? String(data.phone) : '',
+    city: data.city ? String(data.city) : '',
+    iban: data.iban ? String(data.iban) : '',
+    idVerified: Boolean(data.verified),
+  };
+}
+
+async function uploadVerificationPhoto(userIdValue: string, uri: string): Promise<string | null> {
+  const client = supabase;
+  if (!client || !uri) return null;
+  try {
+    const response = await fetch(uri);
+    const blob = await response.blob();
+    const path = `${userIdValue}/id-${Date.now()}.jpg`;
+    const uploaded = await client.storage.from('verification-docs').upload(path, blob, {
+      contentType: blob.type || 'image/jpeg',
+      upsert: true,
+    });
+    if (uploaded.error) return null;
+    return path;
+  } catch {
+    return null;
+  }
+}
+
+export async function currentUserId(): Promise<string | null> {
+  return userId();
+}
+
+export async function pushVerification(input: {
+  bsnLast4: string;
+  rightToWorkNl: boolean;
+  idPhotoUri?: string;
+  personaInquiryId?: string;
+  personaStatus?: string;
+  status?: 'pending' | 'approved' | 'verified' | 'rejected';
+}): Promise<string | null> {
+  const client = supabase;
+  const id = await userId();
+  if (!client || !id) return 'Sign in to submit verification.';
+  const storedPath = input.idPhotoUri ? await uploadVerificationPhoto(id, input.idPhotoUri) : null;
+  const result = await client.from('verifications').upsert({
+    worker_id: id,
+    status: input.status === 'rejected' ? 'rejected' : 'pending',
+    bsn_last4: input.bsnLast4,
+    right_to_work_nl: input.rightToWorkNl,
+    id_photo_path: storedPath || input.idPhotoUri || null,
+    persona_inquiry_id: input.personaInquiryId || null,
+    persona_status: input.personaStatus || null,
+    provider: 'persona',
+    submitted_at: new Date().toISOString(),
+  });
+  if (result.error) {
+    return result.error.message || 'Supabase rejected the verification.';
+  }
+  return null;
+}
+
+export async function confirmPayoutReceived(payoutId: string): Promise<string | null> {
+  const client = supabase;
+  const id = await userId();
+  if (!client || !id) return null;
+  return 'Payout receipt is confirmed by Extra Shift, not by the worker.';
+}
+
+export async function pushPayout(payout: PayoutRecord): Promise<string | null> {
+  const client = supabase;
+  const id = await userId();
+  if (!client || !id) return null;
+  const row = {
+    id: payout.id,
+    worker_id: id,
+    application_ids: payout.applicationIds,
+    gross_amount: payout.grossAmount,
+    net_amount: payout.netAmount,
+    iban_masked: payout.ibanMasked,
+    status: payout.status === 'paid' ? 'paid' : 'processing',
+    created_at: payout.createdAt,
+    type: payout.type,
+  };
+  const result = await client.from('payouts').upsert(row);
+  if (result.error && /type/i.test(result.error.message)) {
+    const { type: _type, ...withoutType } = row;
+    const retry = await client.from('payouts').upsert(withoutType);
+    return errorText(retry.error);
+  }
+  return errorText(result.error);
+}
+
+export async function pushWorkerProfile(profile: WorkerProfile): Promise<string | null> {
+  const client = supabase;
+  const id = await userId();
+  if (!client || !id) return null;
+  const current = await client.from('profiles').select('role').eq('id', id).maybeSingle();
+  if (current.error) return current.error.message;
+  if (current.data?.role === 'employer') return null;
+  const result = await client.from('profiles').upsert({
+    id,
+    role: current.data?.role === 'employer' ? 'employer' : 'worker',
+    full_name: profile.fullName,
+    city: profile.city,
+    phone: profile.phone,
+    iban: profile.iban || null,
+    certificates: profile.certificates ?? [],
+    languages_spoken: profile.languagesSpoken ?? [],
+  });
+  return errorText(result.error);
 }
 
 export interface RemoteAuthInput {
@@ -209,7 +411,6 @@ export interface RemoteAuthInput {
 export async function remoteSignUp(
   input: RemoteAuthInput
 ): Promise<{ ok: true; needsEmailConfirm: boolean; warning?: string } | { ok: false; message: string }> {
-  if (isPreLaunch) return { ok: false, message: 'Sign-up is closed during the preview.' };
   const client = supabase;
   if (!client) return { ok: false, message: 'Supabase is not configured.' };
   const { data, error } = await client.auth.signUp({
@@ -243,7 +444,6 @@ export async function remoteSignIn(
   email: string,
   password: string
 ): Promise<{ ok: true } | { ok: false; message: string }> {
-  if (isPreLaunch) return { ok: false, message: 'Live sign-in is closed during the preview.' };
   const client = supabase;
   if (!client) return { ok: false, message: 'Supabase is not configured.' };
   const { error } = await client.auth.signInWithPassword({ email, password });

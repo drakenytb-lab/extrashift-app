@@ -323,7 +323,8 @@ const styles = StyleSheet.create({
   },
   stepPill: {
     backgroundColor: theme.colors.secondarySurface,
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 12,
     paddingVertical: 5,
   },
@@ -379,7 +380,6 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 14,
     gap: 6,
-    ...theme.shadow.card,
   },
   roleCardActive: {
     backgroundColor: theme.colors.secondarySurface,
@@ -467,6 +467,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: 'PlusJakartaSans_600SemiBold',
     color: theme.colors.ink,
+    letterSpacing: 0,
   },
   modeRow: {
     flexDirection: 'row',
@@ -510,7 +511,8 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     backgroundColor: theme.colors.surface,
     borderWidth: 1,
     borderColor: theme.colors.border,

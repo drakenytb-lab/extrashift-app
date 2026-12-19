@@ -35,7 +35,7 @@ export const CompanyLogo: React.FC<CompanyLogoProps> = ({
       ]}
     >
       {logoUri ? (
-        <Image source={{ uri: logoUri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+        <Image source={{ uri: logoUri }} style={[StyleSheet.absoluteFill, { margin: 6 }]} resizeMode="contain" />
       ) : (
         <Text style={[styles.text, { fontSize: Math.max(11, size * 0.34) }]}>{text}</Text>
       )}

@@ -28,7 +28,15 @@ export type LiveCardInput = {
   address?: string;
   requirements?: string[];
   dateLabel?: string;
+  spotsLeft?: number;
 };
+
+/** Red at 10 or fewer, orange above 10, green above 20. */
+export function spotsAppearance(spots: number): { background: string; color: string } {
+  if (spots > 20) return { background: '#DCFCE7', color: '#166534' };
+  if (spots > 10) return { background: '#FFEDD5', color: '#C2410C' };
+  return { background: '#FEE2E2', color: '#B91C1C' };
+}
 
 export type LivePay = {
   rate: number;
@@ -191,8 +199,10 @@ export function computeLivePay(input: LiveCardInput, nowMinutes: number, nowSeco
   const arrive = slot + travel;
   const paidStart = Math.ceil(arrive / 15) * 15;
   let end = parseHM(input.end);
-  if (end <= slot) end += 1440;
-  const hours = paidHoursBetween(paidStart, end, input.breakMin);
+  const startClock = parseHM(input.teamStart);
+  if (end <= startClock) end += 1440;
+  const ended = slot >= end;
+  const hours = ended ? 0 : paidHoursBetween(Math.max(paidStart, startClock), end, input.breakMin);
   const gross = Math.round(rate * hours * 100) / 100;
   const net = Math.round(gross * input.netRatio);
   const instant = Math.round(net * 0.9);
@@ -218,7 +228,7 @@ export function computeLivePay(input: LiveCardInput, nowMinutes: number, nowSeco
     hours,
     paidStartMin: paidStart,
     endMin: end,
-    arriveMin: plannedArrival(parseHM(input.teamStart), travel),
+    arriveMin: slot >= parseHM(input.teamStart) ? slot : plannedArrival(parseHM(input.teamStart), travel),
     remainMin,
     remainSec,
     mode: best.mode,
@@ -301,18 +311,19 @@ export function startsInLabel(input: LiveCardInput, nowMinutes: number): string 
 }
 
 /** Role only. The company already sits in the location pill. */
-export function shortRole(title: string, company: string): string {
+export function shortRole(title: string, company: string, language: string = 'en'): string {
   const hay = `${title} ${company}`.toLowerCase();
-  if (/ept|pallet|reach/.test(hay)) return 'EPT driver';
-  if (/grocery|picker|boodschap|order/.test(hay)) return 'Grocery picker';
-  if (/courier|bike|delivery|bezorg/.test(hay)) return 'Bike courier';
-  if (/parcel|sorter/.test(hay)) return 'Parcel sorter';
-  if (/kitchen|crew|barista/.test(hay) && /mcdonald|kitchen/.test(hay)) return 'Kitchen crew';
+  const nl = language === 'nl';
+  if (/ept|pallet|reach/.test(hay)) return nl ? 'EPT-chauffeur' : 'EPT driver';
+  if (/grocery|picker|boodschap|order/.test(hay)) return nl ? 'Boodschappenpicker' : 'Grocery picker';
+  if (/courier|bike|delivery|bezorg/.test(hay)) return nl ? 'Fietskoerier' : 'Bike courier';
+  if (/parcel|sorter|pakket/.test(hay)) return nl ? 'Pakketsorteerder' : 'Parcel sorter';
+  if (/kitchen|crew|barista|keuken/.test(hay) && /mcdonald|kitchen|keuken/.test(hay)) return nl ? 'Keukenmedewerker' : 'Kitchen crew';
   if (/barista|coffee/.test(hay)) return 'Barista';
-  if (/clean|facility/.test(hay)) return 'Cleaner';
-  if (/bakery|baker/.test(hay)) return 'Baker';
+  if (/clean|facility|schoon/.test(hay)) return nl ? 'Schoonmaker' : 'Cleaner';
+  if (/bakery|baker|bakker/.test(hay)) return nl ? 'Bakker' : 'Baker';
   if (/hotel|housekeep|guest/.test(hay)) return 'Housekeeping';
-  if (/warehouse|operator/.test(hay)) return 'Warehouse operator';
+  if (/warehouse|operator|magazijn/.test(hay)) return nl ? 'Magazijnmedewerker' : 'Warehouse operator';
   const stripped = title
     .replace(new RegExp(company.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig'), '')
     .replace(/\(.*?\)/g, '')
@@ -332,7 +343,7 @@ export function formatEuroGroup(amount: number): string {
 const DEMO_BASE: LiveCardInput[] = [
   {
     id: 'demo-postnl',
-    title: 'Parcel sorter',
+    title: 'PostNL Warehouse Parcel Sorter (8h Shift)',
     company: 'PostNL',
     city: 'Tilburg',
     via: 'Tempo-Team',
@@ -349,6 +360,7 @@ const DEMO_BASE: LiveCardInput[] = [
     breakMin: 30,
     eor: 'Tempo-Team',
     variant: 'postnl',
+    spotsLeft: 2,
   },
   {
     id: 'demo-mcdonalds',
@@ -368,6 +380,27 @@ const DEMO_BASE: LiveCardInput[] = [
     breakMin: 30,
     eor: "McDonald's",
     variant: 'mcdonalds',
+    spotsLeft: 14,
+  },
+  {
+    id: 'demo-idlogistics',
+    title: 'EPT driver',
+    company: 'ID Logistics',
+    city: 'Tilburg',
+    address: 'ID Logistics, Asteriastraat 20, Tilburg',
+    requirements: ['18+ Years', 'EPT / Forklift Cert'],
+    distanceKm: 6.1,
+    rate: 17.25,
+    netRatio: 0.85,
+    teamStart: '07:00',
+    end: '15:30',
+    walkMin: 74,
+    bikeMin: 20,
+    carMin: 12,
+    breakMin: 30,
+    eor: 'ID Logistics',
+    variant: 'plain',
+    spotsLeft: 3,
   },
 ];
 
@@ -379,10 +412,11 @@ const DEMO_BASE: LiveCardInput[] = [
 const DEMO_WINDOWS = [
   { remainMin: 8 * 60, durationMin: 9 * 60 },
   { remainMin: 90, durationMin: 7.5 * 60 },
+  { remainMin: 5 * 60, durationMin: 8.5 * 60 },
 ];
 let frozenDemo: LiveCardInput[] | null = null;
 
-export function demoLiveCards(nowMinutes: number): LiveCardInput[] {
+export function demoLiveCards(nowMinutes: number, language: string = 'en'): LiveCardInput[] {
   if (!frozenDemo) {
     frozenDemo = DEMO_BASE.map((card, index) => {
       const spec = DEMO_WINDOWS[index] ?? DEMO_WINDOWS[0];
@@ -396,5 +430,15 @@ export function demoLiveCards(nowMinutes: number): LiveCardInput[] {
       };
     });
   }
-  return frozenDemo;
+  if (language !== 'nl') return frozenDemo;
+  return frozenDemo.map((card) => ({
+    ...card,
+    title: card.title === 'PostNL Warehouse Parcel Sorter (8h Shift)' ? 'PostNL magazijn pakketsorteerder (8u shift)' : card.title === 'Kitchen crew' ? 'Keukenmedewerker' : card.title,
+    requirements: (card.requirements ?? []).map((item) => {
+      if (/18\+/.test(item)) return '18+ jaar';
+      if (/safety shoe/i.test(item)) return 'S3 veiligheidsschoenen';
+      if (/haccp|hygiene/i.test(item)) return 'Voedselhygiëne / HACCP';
+      return item;
+    }),
+  }));
 }

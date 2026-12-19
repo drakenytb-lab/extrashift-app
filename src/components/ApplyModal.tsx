@@ -123,8 +123,7 @@ export const ApplyModal: React.FC<ApplyModalProps> = ({
       }
     }
     if (step === 'identity') {
-      const bsnDigits = bsn.replace(/\D/g, '');
-      if (idNumber.trim().length < 6 || bsnDigits.length < 8 || bsnDigits.length > 9) {
+      if (idNumber.trim().length < 6) {
         setError(t.applyModal.missingFields);
         return;
       }
@@ -153,8 +152,9 @@ export const ApplyModal: React.FC<ApplyModalProps> = ({
               city: city.trim(),
               iban: iban.replace(/\s/g, '').toUpperCase(),
               idVerified: true,
+              rightToWorkNl: true,
               idDocumentLast4: last4(idNumber),
-              bsnLast4: last4(bsn.replace(/\D/g, '')),
+              bsnLast4: profile.bsnLast4,
               certificates: savedSkills,
             }
           : savedSkills.join('|') !== profile.certificates.join('|')
@@ -589,7 +589,8 @@ const styles = StyleSheet.create({
   },
   choiceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   choice: {
-    borderRadius: 999,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     borderWidth: 1,
     borderColor: theme.colors.border,
     backgroundColor: theme.colors.surface,
@@ -638,7 +639,8 @@ const styles = StyleSheet.create({
   checkText: { flex: 1, fontSize: 13, fontFamily: 'PlusJakartaSans_600SemiBold', color: theme.colors.ink, lineHeight: 18 },
   skillWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   skillChip: {
-    borderRadius: 999,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     borderWidth: 1,
     borderColor: theme.colors.border,
     paddingHorizontal: 11,

@@ -10,8 +10,24 @@ export function workerCanApply(profile: WorkerProfile): boolean {
     profile.fullName.trim().length >= 2 &&
     digits(profile.phone).length >= 8 &&
     profile.iban.replace(/\s/g, '').length >= 8 &&
-    profile.idVerified
+    workerIsVerified(profile)
   );
+}
+
+/** Identity verification required before booking a real shift. */
+export function workerIsVerified(profile: WorkerProfile): boolean {
+  if (profile.verificationStatus === 'verified' || profile.verificationStatus === 'approved') return true;
+  if (
+    profile.verificationStatus === 'pending' ||
+    profile.verificationStatus === 'in_progress' ||
+    profile.verificationStatus === 'submitted' ||
+    profile.verificationStatus === 'rejected'
+  ) return false;
+  return Boolean(profile.idVerified && profile.rightToWorkNl);
+}
+
+export function workerVerificationPending(profile: WorkerProfile): boolean {
+  return profile.verificationStatus === 'pending' || profile.verificationStatus === 'in_progress' || profile.verificationStatus === 'submitted';
 }
 
 export function last4(value: string): string {

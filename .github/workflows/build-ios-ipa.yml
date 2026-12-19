@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - cursor/worker-v32-05f1
 
 jobs:
   build-unsigned-ipa:

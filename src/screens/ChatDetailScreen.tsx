@@ -108,7 +108,7 @@ export const ChatDetailScreen: React.FC = () => {
                       isWorker ? styles.bubbleTextWorker : styles.bubbleTextOther,
                     ]}
                   >
-                    {item.localizedText ? item.localizedText[state.language] : item.text}
+                    {(item.localizedText ? item.localizedText[state.language === 'nl' ? 'nl' : 'en'] : item.text).replace(/\{name\}/g, (state.profile.fullName.trim().split(/\s+/)[0] || ''))}
                   </Text>
                   <Text
                     style={[

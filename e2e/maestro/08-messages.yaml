@@ -1,0 +1,32 @@
+appId: nl.extrashift.app
+name: 08 Messages notifications and support
+---
+- runFlow: helpers/open-worker.yaml
+- tapOn:
+    id: "home-notifications"
+- takeScreenshot: 58-notifications
+- assertVisible: "Notifications"
+- tapOn:
+    id: "nav-back"
+- tapOn:
+    id: "home-chat"
+- takeScreenshot: 59-messages
+- assertVisible: "ES Support"
+- tapOn: "AI Assistant"
+- takeScreenshot: 60-support-ai
+- tapOn:
+    id: "nav-back"
+- tapOn: "Live Agent"
+- takeScreenshot: 61-support-live-agent
+- tapOn:
+    text: "Cancel"
+    optional: true
+- tapOn:
+    id: "nav-back"
+    optional: true
+- tapOn:
+    id: "tab-Profile"
+- tapOn: "Help and FAQ"
+- takeScreenshot: 62-faq
+- tapOn:
+    id: "nav-back"
