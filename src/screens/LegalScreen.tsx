@@ -9,7 +9,7 @@ import { AppBackground } from '../components/home/ScreenChrome';
 import { useApp } from '../state/AppContext';
 import type { RootStackParamList } from '../navigation/types';
 
-const COMPANY = 'Extra Shift, eenmanszaak of Catalin Marian, KVK 42249586, vestigingsnummer 000067574289, Aphroditestraat 35, 5047 TW Tilburg. info@extrashift.nl · https://extrashift.nl';
+const COMPANY = 'Extra Shift, KVK 42249586, Tilburg, Netherlands. info@extrashift.nl · https://extrashift.nl';
 
 export const LegalScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();

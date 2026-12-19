@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Image,
   Linking,
   Pressable,
   ScrollView,
@@ -25,7 +26,8 @@ import { AppBackground } from '../components/home/ScreenChrome';
 import { theme } from '../theme/tokens';
 import { showConfirm } from '../utils/alerts';
 import { hapticSuccess } from '../utils/haptics';
-import { pickProfilePhoto } from '../utils/pickImage';
+import { pickLibraryImage, pickProfilePhoto } from '../utils/pickImage';
+import { workerDisplayName } from '../i18n/shiftCopy';
 type ProfilePanel = 'personal' | 'documents' | 'payments';
 
 function SettingRow({
@@ -125,6 +127,29 @@ export const ProfileScreen: React.FC = () => {
     navigation.navigate('Legal', { page });
   };
 
+  const displayName = workerDisplayName(state.profile.fullName, state.profile.email || state.sessionEmail, state.language);
+  const initials = displayName
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('');
+
+  const handlePickCover = async () => {
+    const uri = await pickLibraryImage(
+      [16, 9],
+      0.85,
+      state.language === 'nl' ? 'Toegang tot foto’s' : 'Photo access',
+      state.language === 'nl'
+        ? 'Sta foto’s toe om een omslagfoto te kiezen.'
+        : 'Allow photos so you can set a cover photo.'
+    );
+    if (uri) {
+      hapticSuccess();
+      updateProfile({ coverUri: uri });
+    }
+  };
+
   const handlePickAvatar = async () => {
     const uri = await pickProfilePhoto({
       title: state.language === 'nl' ? 'Profielfoto' : 'Profile photo',
@@ -168,15 +193,32 @@ export const ProfileScreen: React.FC = () => {
           end={{ x: 1, y: 1 }}
           style={[styles.heroCard, styles.heroCardLight]}
         >
+          <Pressable onPress={handlePickCover} style={styles.coverBanner}>
+            {state.profile.coverUri ? (
+              <Image source={{ uri: state.profile.coverUri }} style={styles.coverImage} resizeMode="cover" />
+            ) : (
+              <LinearGradient colors={['#EDE4FF', '#D8C6FF', '#C4B5FD']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.coverImage} />
+            )}
+            <View style={styles.coverScrim} />
+            <View style={styles.coverAction}>
+              <Ionicons name="camera" size={14} color="#5B21B6" />
+              <Text style={styles.coverActionText}>
+                {state.profile.coverUri
+                  ? (state.language === 'nl' ? 'Omslagfoto wijzigen' : 'Change cover photo')
+                  : (state.language === 'nl' ? 'Omslagfoto toevoegen' : 'Add cover photo')}
+              </Text>
+            </View>
+          </Pressable>
           <View style={styles.profileRow}>
             <Pressable onPress={handlePickAvatar} style={styles.avatarTap}>
               <WorkerAvatar
                 avatarUri={state.profile.avatarUri}
+                initials={initials}
                 size={66}
-                borderRadius={22}
-                borderWidth={2}
+                borderRadius={33}
+                borderWidth={3}
                 borderColor={theme.colors.white}
-                backgroundColor="rgba(255, 255, 255, 0.2)"
+                backgroundColor="#F4F0FE"
               />
               <View style={styles.camBadge}>
                 <Ionicons name="camera" size={12} color={theme.colors.primaryDark} />
@@ -185,7 +227,7 @@ export const ProfileScreen: React.FC = () => {
             <View style={styles.profileMeta}>
               <View style={styles.nameRow}>
                 <Text style={[styles.name, styles.nameDark]}>
-                  {state.profile.fullName.trim() || state.profile.email}
+                  {displayName}
                 </Text>
                 <Text style={styles.ratingInline}>
                   {state.profile.completedShiftsCount > 0 ? `${state.profile.rating.toFixed(1)} ★` : t.profile.noRating}
@@ -369,8 +411,38 @@ const styles = StyleSheet.create({
   },
   heroCard: {
     borderRadius: 24,
-    padding: 20,
+    padding: 0,
+    overflow: 'hidden',
     ...theme.shadow.floating,
+  },
+  coverBanner: {
+    height: 118,
+    backgroundColor: '#EDE4FF',
+  },
+  coverImage: {
+    width: '100%',
+    height: '100%',
+  },
+  coverScrim: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(21,19,31,0.08)',
+  },
+  coverAction: {
+    position: 'absolute',
+    right: 12,
+    bottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255,255,255,0.94)',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  coverActionText: {
+    fontFamily: 'PlusJakartaSans_700Bold',
+    fontSize: 12,
+    color: '#5B21B6',
   },
   heroCardLight: {
     borderWidth: 1,
@@ -378,7 +450,7 @@ const styles = StyleSheet.create({
   },
   nameDark: { color: '#15131F', flex: 1 },
   cityLineDark: { color: '#6B6880' },
-  metricsBarLight: { backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: '#E7D9FF' },
+  metricsBarLight: { backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: '#E7D9FF', marginHorizontal: 20, marginBottom: 16 },
   metricDark: { color: '#5B21B6' },
   metricLabelDark: { color: '#6B6880' },
   profileRow: {
@@ -386,6 +458,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 14,
     marginBottom: 16,
+    marginTop: -28,
+    paddingHorizontal: 20,
   },
   avatarTap: {
     position: 'relative',

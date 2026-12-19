@@ -1,12 +1,14 @@
 import React, { useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { FULL_TIME_JOBS } from '../data/homeCatalog';
+import { companyCover } from '../data/companyCovers';
 import { formatEuro, formatShortDate } from '../i18n';
+import { translateShiftTitle } from '../i18n/shiftCopy';
 import { useApp } from '../state/AppContext';
 import { BrandLogo, brandKey } from '../components/home/BrandLogo';
 import { ExtraShiftLogo } from '../components/ExtraShiftLogo';
@@ -73,19 +75,18 @@ export const CompanyPublicScreen: React.FC = () => {
   return (
     <View style={styles.root}>
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
-        <LinearGradient colors={['#3B0764', '#6D28D9']} style={styles.cover}>
+        <View style={styles.cover}>
+          <Image source={companyCover(name)} style={styles.coverImage} resizeMode="cover" />
+          <LinearGradient colors={['rgba(12,10,18,0.18)', 'rgba(12,10,18,0.55)']} style={StyleSheet.absoluteFill} />
           <SafeAreaView edges={['top']}>
             <Pressable onPress={() => navigation.goBack()} hitSlop={8} style={({ pressed }) => [styles.back, pressed && { opacity: 0.75 }]}>
               <Ionicons name="arrow-back" size={20} color="#15131F" />
             </Pressable>
           </SafeAreaView>
-          <View style={styles.coverMark} pointerEvents="none">
-            <ExtraShiftLogo variant="dark" size="lg" showWordmark={false} />
-          </View>
           <View style={styles.logoWrap}>
-            {brandKey(name) === 'other' ? <ExtraShiftLogo variant="light" size="md" showWordmark={false} /> : <BrandLogo name={name} size={64} />}
+            {brandKey(name) === 'other' ? <ExtraShiftLogo variant="light" size="md" showWordmark={false} /> : <BrandLogo name={name} size={52} />}
           </View>
-        </LinearGradient>
+        </View>
         <View style={styles.body}>
           <Text style={styles.name}>{name}</Text>
           <View style={styles.factRow}>
@@ -113,7 +114,7 @@ export const CompanyPublicScreen: React.FC = () => {
             <Pressable key={shift.id} onPress={() => navigation.navigate('HomeShift', { shiftId: shift.id })} style={styles.card}>
               <BrandLogo name={shift.companyName} size={42} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.cardTitle}>{shift.title[state.language] || shift.title.en}</Text>
+                <Text style={styles.cardTitle}>{translateShiftTitle(shift.title[state.language] || shift.title.en, state.language)}</Text>
                 <Text style={styles.cardMeta}>
                   {formatShortDate(shift.dateISO, state.language)} · {shift.startTime}–{shift.endTime}
                 </Text>
@@ -126,7 +127,7 @@ export const CompanyPublicScreen: React.FC = () => {
             <Pressable key={job.id} onPress={() => navigation.navigate('FullTimeDetail', { jobId: job.id })} style={styles.card}>
               <BrandLogo name={job.company} size={42} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.cardTitle}>{job.title}</Text>
+                <Text style={styles.cardTitle}>{translateShiftTitle(job.title, state.language)}</Text>
                 <Text style={styles.cardMeta}>{nl ? 'Vast' : 'Full-time'} · {job.city}</Text>
               </View>
               <Text style={styles.pay}>{formatEuro(job.salaryMonth)}{nl ? '/mnd' : '/mo'}</Text>
@@ -140,7 +141,8 @@ export const CompanyPublicScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#F7F5FB' },
-  cover: { height: 150, paddingHorizontal: 16 },
+  cover: { height: 188, paddingHorizontal: 16, overflow: 'hidden', backgroundColor: '#3B0764' },
+  coverImage: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
   coverMark: { position: 'absolute', right: 18, bottom: 18, opacity: 0.35 },
   back: {
     width: 36,
@@ -161,6 +163,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     alignItems: 'center',
     justifyContent: 'center',
+    padding: 10,
+    overflow: 'hidden',
     shadowColor: '#15131F',
     shadowOpacity: 0.12,
     shadowRadius: 12,

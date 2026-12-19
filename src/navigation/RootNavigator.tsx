@@ -1,13 +1,11 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { FloatingTabBar } from '../components/FloatingTabBar';
-import { ExtraShiftLogo } from '../components/ExtraShiftLogo';
+import { AppLoading } from '../components/AppLoading';
 import { useApp } from '../state/AppContext';
 import { theme } from '../theme/tokens';
 import { WelcomeAuthScreen } from '../screens/WelcomeAuthScreen';
@@ -186,13 +184,7 @@ export const RootNavigator: React.FC = () => {
   const { hydrated, state } = useApp();
 
   if (!hydrated) {
-    return (
-      <LinearGradient colors={theme.gradients.whiteSplash} style={styles.loadingRoot}>
-        <View style={styles.loadingLogo}>
-          <ExtraShiftLogo variant="light" size="lg" />
-        </View>
-      </LinearGradient>
-    );
+    return <AppLoading />;
   }
 
   if (!state.onboardingComplete) {
@@ -243,15 +235,3 @@ export const RootNavigator: React.FC = () => {
     </NavigationContainer>
   );
 };
-
-const styles = StyleSheet.create({
-  loadingRoot: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  loadingLogo: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});

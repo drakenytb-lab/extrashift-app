@@ -201,11 +201,8 @@ function buildInitialState(): AppState {
   };
 }
 
-function correctedFullName(fullName: string | undefined, email: string | undefined): string {
-  const clean = (fullName || '').trim().replace(/\s+/g, ' ');
-  const mail = (email || '').trim().toLowerCase();
-  if (/^catalin marian hai$/i.test(clean) || mail === 'drakenytb@gmail.com') return 'Catalin Marian';
-  return clean;
+function correctedFullName(fullName: string | undefined, _email?: string): string {
+  return (fullName || '').trim().replace(/\s+/g, ' ');
 }
 
 function keepUpcoming(shifts: Shift[]): Shift[] {
@@ -247,7 +244,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             sessionEmail: parsed.sessionEmail ?? '',
             localAccounts: Array.isArray(parsed.localAccounts) ? parsed.localAccounts : [],
             language: normalizeLanguage(
-              entry.portal === 'employer' ? entryLanguage : (parsed.language ?? prev.language)
+              entry.lang ?? (entry.portal === 'employer' ? entryLanguage : (parsed.language ?? prev.language))
             ),
             ...(getShot()?.screen === 'login'
               ? { onboardingComplete: false, languageSelected: true }
@@ -276,7 +273,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         } else if (active) {
           setState((prev) => ({
             ...prev,
-            language: entryLanguage,
+            language: entry.lang ?? entryLanguage,
             languageSelected: true,
           }));
         }

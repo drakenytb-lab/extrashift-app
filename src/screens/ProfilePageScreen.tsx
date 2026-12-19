@@ -9,6 +9,7 @@ import { PrimaryButton } from '../components/PrimaryButton';
 import { AppBackground } from '../components/home/ScreenChrome';
 import type { RootStackParamList } from '../navigation/types';
 import { pickLibraryImage } from '../utils/pickImage';
+import { formatIban, workerDisplayName } from '../i18n/shiftCopy';
 
 export const ProfilePageScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -66,7 +67,7 @@ export const ProfilePageScreen: React.FC = () => {
           <View style={styles.card}>
             <Text style={styles.field}>{t.profile.name}</Text>
             <View style={styles.locked}>
-              <Text style={styles.lockedText}>{state.profile.fullName}</Text>
+              <Text style={styles.lockedText}>{workerDisplayName(state.profile.fullName, state.profile.email, state.language)}</Text>
             </View>
             <Text style={styles.hint}>
               {nl
@@ -161,7 +162,16 @@ export const ProfilePageScreen: React.FC = () => {
               </View>
             ) : (
               <>
-                <Field label={nl ? 'Nieuw IBAN' : 'New IBAN'} value={iban} onChangeText={setIban} placeholder="NL00 BANK 0000 0000 00" autoCapitalize="characters" focused={focus === 'iban'} onFocus={() => setFocus('iban')} />
+                <Field
+                  label={nl ? 'Nieuw IBAN' : 'New IBAN'}
+                  value={iban}
+                  onChangeText={(value) => setIban(formatIban(value))}
+                  placeholder="NL00 BANK 0000 0000 00"
+                  autoCapitalize="characters"
+                  focused={focus === 'iban'}
+                  onFocus={() => setFocus('iban')}
+                  iban
+                />
                 <PrimaryButton label={nl ? 'Verzoek indienen' : 'Submit request'} onPress={requestIban} />
               </>
             )}
@@ -181,6 +191,7 @@ function Field({
   onFocus,
   keyboardType,
   autoCapitalize,
+  iban,
 }: {
   label: string;
   value: string;
@@ -190,6 +201,7 @@ function Field({
   onFocus?: () => void;
   keyboardType?: 'default' | 'email-address' | 'phone-pad';
   autoCapitalize?: 'none' | 'characters';
+  iban?: boolean;
 }) {
   return (
     <View style={{ marginBottom: 12 }}>
@@ -202,7 +214,9 @@ function Field({
         onFocus={onFocus}
         keyboardType={keyboardType}
         autoCapitalize={autoCapitalize || 'sentences'}
-        style={[styles.input, focused && styles.inputOn]}
+        style={[styles.input, focused && styles.inputOn, iban && styles.ibanInput]}
+        autoCorrect={false}
+        spellCheck={false}
       />
     </View>
   );
@@ -229,6 +243,7 @@ const styles = StyleSheet.create({
     color: '#15131F',
   },
   inputOn: { borderColor: '#7C3AED', backgroundColor: '#fff' },
+  ibanInput: { letterSpacing: 0, fontFamily: 'PlusJakartaSans_600SemiBold' },
   locked: { backgroundColor: '#F4F0FE', borderRadius: 14, minHeight: 48, justifyContent: 'center', paddingHorizontal: 14 },
   lockedText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 16, color: '#15131F' },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: '#F3ECFF', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },

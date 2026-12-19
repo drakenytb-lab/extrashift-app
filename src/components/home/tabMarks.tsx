@@ -1,14 +1,14 @@
 import React from 'react';
 import Svg, { Path, Rect } from 'react-native-svg';
 
-const AMBER = '#F5C400';
+const AMBER = '#FACC15';
 
 /** Visible ink height, about a full cap plus a little (0.85–1.0 × fontSize). */
 function markHeight(fontSize: number): number {
   return Math.round(fontSize * 0.95);
 }
 
-export function AmberBolt({ fontSize }: { fontSize: number }) {
+export function AmberBolt({ fontSize, outlined = false }: { fontSize: number; outlined?: boolean }) {
   const height = markHeight(fontSize);
   const width = Math.round(height * (9.8 / 14));
   return (
@@ -16,8 +16,8 @@ export function AmberBolt({ fontSize }: { fontSize: number }) {
       <Path
         d="M9.4 1.1 3.2 8.8h3.8l-.9 6.1 6.6-8.2H8.7L9.4 1.1z"
         fill={AMBER}
-        stroke="#111111"
-        strokeWidth={0.9}
+        stroke={outlined ? '#111111' : 'none'}
+        strokeWidth={outlined ? 0.9 : 0}
         strokeLinejoin="round"
       />
     </Svg>

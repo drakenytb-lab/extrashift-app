@@ -190,7 +190,7 @@ export const CompanyProfileScreen: React.FC = () => {
           <Text style={styles.coverSubtitle}>{t.companyProfile.coverSubtitle}</Text>
 
           <View style={styles.coverPreviewBox}>
-            <Image source={coverSource} style={StyleSheet.absoluteFill} resizeMode="cover" />
+            <Image source={coverSource} style={StyleSheet.absoluteFill} resizeMode="contain" />
             <LinearGradient
               colors={['transparent', 'rgba(17,24,39,0.34)']}
               locations={[0.5, 1]}
@@ -546,9 +546,10 @@ const styles = StyleSheet.create({
     width: '100%',
     aspectRatio: 16 / 9,
     position: 'relative',
-    borderRadius: 16,
     overflow: 'hidden',
-    backgroundColor: theme.colors.mutedSurface,
+    backgroundColor: '#F4F0FE',
+    padding: 8,
+    borderRadius: 16,
     marginBottom: 12,
   },
   coverOverlay: {

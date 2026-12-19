@@ -76,6 +76,7 @@ import {
 } from '../components/home/livePay';
 import { BrandLogo, BrandWatermark } from '../components/home/BrandLogo';
 import { companyBrand } from '../components/home/companyBrand';
+import { translateShiftTitle } from '../i18n/shiftCopy';
 
 const ES_LOGO = require('../../assets/es-logo.png');
 const POSTNL_COVER = require('../../assets/postnl-cover-hd.png');
@@ -226,11 +227,14 @@ function PlaceLine({ company, city, distance }: { company: string; city: string;
   const nudge = Platform.OS === 'ios' ? { transform: [{ translateY: 2 }] } : null;
   return (
     <View style={styles.placeText}>
-      <Tx pointerEvents="none" style={[styles.placeLine, styles.placeName, nudge]}>
-        {company} · {city}
-      </Tx>
-      <Tx pointerEvents="none" style={[styles.placeLine, styles.placeKm, nudge]}>
-        {` · ${distance}`}
+      <Tx
+        pointerEvents="none"
+        style={[styles.placeLine, nudge]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.78}
+      >
+        {company} · {city} · {distance}
       </Tx>
     </View>
   );
@@ -243,7 +247,7 @@ function fromShift(shift: Shift, language: LanguageCode): LiveCardInput {
   return {
     id: shift.id,
     shiftId: shift.id,
-    title: shift.title[language],
+    title: translateShiftTitle(shift.title[language] || shift.title.en, language),
     company: name,
     city: shift.city,
     address: shift.address,
@@ -326,7 +330,7 @@ export const HomeMockScreen: React.FC<{
     const real = shiftsForWorkerBrowse(state.shifts, isDemoMode).filter(
       (shift) => shift.urgent && shift.dateISO === today && shift.spotsLeft > 0 && !shift.id.startsWith('demo-')
     );
-    if (real.length === 0) return demoLiveCards(amsterdamClock().minutes);
+    if (real.length === 0) return demoLiveCards(amsterdamClock().minutes, state.language);
     return real.map((shift) => fromShift(shift, state.language));
   }, [state.shifts, state.language, halfHour]);
 
@@ -359,7 +363,7 @@ export const HomeMockScreen: React.FC<{
       .filter((shift) => shift.spotsLeft > 0 && (shift.dateISO === today || shift.dateISO === tomorrow))
       .map((shift) => ({
         ...fromShift(shift, state.language),
-        dateLabel: shift.dateISO === today ? 'Today' : 'Tomorrow',
+        dateLabel: shift.dateISO === today ? (state.language === 'nl' ? 'Vandaag' : 'Today') : (state.language === 'nl' ? 'Morgen' : 'Tomorrow'),
       }))
       .filter((card) => {
         if (!passesHomeCard(card, { origin, radius, minRate, categories, travelMode })) return false;
@@ -451,11 +455,11 @@ export const HomeMockScreen: React.FC<{
       if (shot.screen === 'note') navigation.navigate('NotificationDetail', { noticeId: 'n-live' });
       if (shot.screen === 'profile') navigation.navigate('MainTabs', { screen: 'Profile' });
       if (shot.screen === 'pay' || shot.screen === 'drag') {
-        const card = demoLiveCards(amsterdamClock().minutes)[0];
+        const card = demoLiveCards(amsterdamClock().minutes, state.language)[0];
         if (card) navigation.navigate('PaySheet', { card });
       }
       if ((shot.screen !== 'detail' && shot.screen !== 'travel') || shotDetailOpened.current) return;
-      const card = demoLiveCards(amsterdamClock().minutes).find((item) => item.id === 'demo-postnl');
+      const card = demoLiveCards(amsterdamClock().minutes, state.language).find((item) => item.id === 'demo-postnl');
       if (!card) return;
       shotDetailOpened.current = true;
       ensureShift(shiftFromCard(card));
@@ -603,8 +607,9 @@ export const HomeMockScreen: React.FC<{
         }}
         style={styles.list}
         showsVerticalScrollIndicator={false}
-        bounces={false}
-        overScrollMode="never"
+        bounces
+        alwaysBounceVertical
+        overScrollMode="always"
         contentInsetAdjustmentBehavior="never"
         automaticallyAdjustsScrollIndicatorInsets={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#7A2CF5" />}
@@ -922,7 +927,7 @@ const LiveCardView: React.FC<{
         adjustsFontSizeToFit={tone === 'asap'}
         minimumFontScale={0.85}
       >
-        {tone === 'asap' ? shortRole(card.title, card.company) : card.title}
+        {tone === 'asap' ? shortRole(card.title, card.company, state.language) : card.title}
       </Tx>
       <View style={styles.netRow} pointerEvents="box-none">
         <View style={styles.netLeft} pointerEvents="box-none">
@@ -963,7 +968,7 @@ const LiveCardView: React.FC<{
           )}
           <Tx pointerEvents="none" style={[styles.arriveText, poppinsTextStyle(12)]}>
             {tone === 'asap' ? (
-              <>Starts at <Tx style={styles.arriveTime}>{formatHM(parseHM(card.teamStart))}</Tx></>
+              <>{state.language === 'nl' ? 'Start om' : 'Starts at'} <Tx style={styles.arriveTime}>{formatHM(parseHM(card.teamStart))}</Tx></>
             ) : (
               <>
                 {words.arrive} <Tx style={styles.arriveTime}>{formatHM(pay.arriveMin)}</Tx>
@@ -1002,6 +1007,7 @@ function FullTimeCard({
   onOpen: () => void;
 }) {
   const brand = companyBrand(job.company);
+  const { state } = useApp();
   return (
     <View style={styles.ftCard}>
       <View style={[styles.ftFill, { backgroundColor: brand.color }]} pointerEvents="none">
@@ -1010,13 +1016,13 @@ function FullTimeCard({
       <Pressable onPress={onOpen} style={styles.cardHit} accessibilityRole="button" accessibilityLabel={job.title} />
       <View style={styles.ftBadge} pointerEvents="none">
         <View style={iconSlotStyle(12)}><BuildingMark fontSize={12} /></View>
-        <Tx style={[styles.ftBadgeText, poppinsTextStyle(12)]} numberOfLines={1}>Full-time · {job.city}</Tx>
+        <Tx style={[styles.ftBadgeText, poppinsTextStyle(12)]} numberOfLines={1}>{state.language === 'nl' ? 'Vast' : 'Full-time'} · {job.city}</Tx>
       </View>
       <View pointerEvents="none" style={[styles.badge, /mcdonald/i.test(job.company) && styles.badgeMc]}>
         <BrandLogo name={job.company} size={36} />
       </View>
       <View style={styles.ftCopy} pointerEvents="box-none">
-        <Tx pointerEvents="none" style={styles.ftTitle} numberOfLines={2}>{job.title}</Tx>
+        <Tx pointerEvents="none" style={styles.ftTitle} numberOfLines={2}>{translateShiftTitle(job.title, state.language)}</Tx>
         <Tx pointerEvents="none" style={styles.ftSalary}>{formatEuroGroup(job.salaryMonth)} / month</Tx>
         <Tx pointerEvents="none" style={styles.ftMeta}>{job.hoursWeek} h/week</Tx>
         <Tx pointerEvents="none" style={styles.ftMeta} numberOfLines={2}>{job.contractType}</Tx>
@@ -1031,7 +1037,7 @@ function FullTimeCard({
             <PlaceLine company={job.company} city={job.city} distance={distanceLabel(job.distanceKm)} />
           </View>
           <Pressable onPress={onOpen} hitSlop={8} style={styles.jump} accessibilityRole="button">
-            <Tx style={[styles.jumpText, poppinsTextStyle(13)]}>Apply</Tx>
+            <Tx style={[styles.jumpText, poppinsTextStyle(13)]}>{state.language === 'nl' ? 'Solliciteer' : 'Apply'}</Tx>
           </Pressable>
         </View>
       </View>
@@ -1729,8 +1735,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   place: {
-    alignSelf: 'flex-start',
-    flexGrow: 0,
+    alignSelf: 'center',
+    flexGrow: 1,
     flexShrink: 1,
     minWidth: 0,
     height: 32,
@@ -1742,7 +1748,7 @@ const styles = StyleSheet.create({
     flexWrap: 'nowrap',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 14,
+    paddingHorizontal: 10,
   },
   placeText: { flexGrow: 1, flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center' },
   placeName: { flexShrink: 1 },
@@ -1750,7 +1756,7 @@ const styles = StyleSheet.create({
   placeLine: {
     color: '#fff',
     fontFamily: 'Poppins_700Bold',
-    fontSize: 12.5,
+    fontSize: 11.5,
     lineHeight: 16,
     includeFontPadding: false,
     textAlignVertical: 'center',

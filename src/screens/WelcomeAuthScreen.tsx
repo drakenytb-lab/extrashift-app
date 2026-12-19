@@ -25,6 +25,7 @@ import {
 } from '../data/testAccounts';
 import { readWebEntry } from '../lib/deviceLanguage';
 import { isDemoMode, supabase } from '../lib/supabaseClient';
+import { signInWithApple, signInWithGoogle } from '../lib/oauth';
 import { remoteSignIn, remoteSignUp } from '../services/sync';
 import { interpolate } from '../i18n';
 import { useApp } from '../state/AppContext';
@@ -330,6 +331,52 @@ export const WelcomeAuthScreen: React.FC = () => {
     completeOnboarding({}, 'company');
   };
 
+  const finishOAuth = (emailValue: string, nameValue: string) => {
+    const cleanEmail = emailValue.trim().toLowerCase();
+    if (!cleanEmail) {
+      setView('details');
+      return;
+    }
+    setEmail(cleanEmail);
+    if (nameValue.trim()) setFullName(nameValue.trim());
+    setAuthRole('worker');
+    setView('details');
+  };
+
+  const handleGoogle = async () => {
+    hapticSelection();
+    setBusy(true);
+    setErrorMsg('');
+    const result = await signInWithGoogle(state.language);
+    setBusy(false);
+    if (!result.ok) {
+      if (!result.cancelled && result.message) {
+        hapticError();
+        setErrorMsg(result.message);
+      }
+      return;
+    }
+    hapticSuccess();
+    finishOAuth(result.email, result.fullName);
+  };
+
+  const handleApple = async () => {
+    hapticSelection();
+    setBusy(true);
+    setErrorMsg('');
+    const result = await signInWithApple(state.language);
+    setBusy(false);
+    if (!result.ok) {
+      if (!result.cancelled && result.message) {
+        hapticError();
+        setErrorMsg(result.message);
+      }
+      return;
+    }
+    hapticSuccess();
+    finishOAuth(result.email, result.fullName);
+  };
+
   const sendEmailCode = async () => {
     const cleanEmail = email.trim().toLowerCase();
     setCode('');
@@ -532,65 +579,83 @@ export const WelcomeAuthScreen: React.FC = () => {
   }
 
   if (view === 'landing') {
+    const nl = state.language === 'nl';
     return (
       <View style={styles.root}>
-      <AppBackground />
+        <AppBackground />
         <SafeAreaView style={styles.landingSafe}>
-          <View style={[styles.landingTopBar, { justifyContent: 'flex-end' }]}>
+          <View style={styles.loginHeader}>
+            <View />
             <LanguageButton
-              language={state.language}
-              label={t.common.languageBtnLabel}
+              language={state.language === 'nl' ? 'nl' : 'en'}
               onPress={() => setLangModalOpen(true)}
             />
           </View>
 
-          <View style={styles.heroCenter}>
-            <Pressable onLongPress={() => setDevAccounts(true)} delayLongPress={700}>
-              <Image source={require('../../assets/brand-logo-plus.png')} style={styles.loginMark} resizeMode="contain" />
-            </Pressable>
-            <Text style={[styles.authTitle, { marginTop: 28 }]}>{state.language === 'nl' ? 'Je e-mail' : 'Your email'}</Text>
-            <TextInput
-              value={email}
-              onChangeText={(txt) => {
-                setErrorMsg('');
-                setEmail(txt);
-              }}
-              placeholder={t.welcomeAuth.emailPlaceholder}
-              placeholderTextColor={theme.colors.inkMuted}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              style={[styles.input, { marginTop: 28, alignSelf: 'stretch' }]}
-            />
-            {errorMsg ? <Text style={[styles.errorText, { marginTop: 12 }]}>{errorMsg}</Text> : null}
-          </View>
-
-          <View style={styles.bottomActions}>
-            <Pressable
-              onPress={() => {
-                const cleanEmail = email.trim().toLowerCase();
-                if (!isEmail(cleanEmail)) {
-                  hapticError();
-                  setErrorMsg(t.welcomeAuth.errorEmail);
-                  return;
-                }
-                setAuthRole('worker');
-                setAuthMode('signup');
-                setErrorMsg('');
-                void sendEmailCode();
-              }}
-              style={({ pressed }) => [styles.primaryBtnOuter, pressed && styles.btnPressed]}
+          <KeyboardAvoidingView style={styles.flex1} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.loginScroll}
+              showsVerticalScrollIndicator={false}
             >
-              <LinearGradient
-                colors={theme.gradients.primaryButton}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.primaryBtnInner}
+              <Pressable onLongPress={() => setDevAccounts(true)} delayLongPress={700} style={styles.loginLogoWrap}>
+                <Image source={require('../../assets/brand-logo-plus.png')} style={styles.loginMark} resizeMode="contain" />
+              </Pressable>
+              <Text style={styles.loginTitle}>{nl ? 'Inloggen of aanmelden' : 'Log in or sign up'}</Text>
+              <Text style={styles.loginSub}>
+                {nl
+                  ? 'Log in op je account of meld je aan als nieuwe gebruiker met je e-mailadres.'
+                  : 'Log in to your account or sign up as a new user with your email address.'}
+              </Text>
+              <TextInput
+                value={email}
+                onChangeText={(txt) => {
+                  setErrorMsg('');
+                  setEmail(txt);
+                }}
+                placeholder="Email"
+                placeholderTextColor={theme.colors.inkMuted}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="email"
+                style={styles.loginInput}
+              />
+              {errorMsg ? <Text style={[styles.errorText, { marginTop: 12 }]}>{errorMsg}</Text> : null}
+              <Pressable
+                onPress={() => {
+                  const cleanEmail = email.trim().toLowerCase();
+                  if (!isEmail(cleanEmail)) {
+                    hapticError();
+                    setErrorMsg(t.welcomeAuth.errorEmail);
+                    return;
+                  }
+                  setAuthRole('worker');
+                  setAuthMode('signup');
+                  setErrorMsg('');
+                  void sendEmailCode();
+                }}
+                style={({ pressed }) => [styles.nextPill, pressed && styles.btnPressed]}
               >
-                <Text style={styles.primaryBtnText}>{state.language === 'nl' ? 'Volgende' : 'Next'}</Text>
-              </LinearGradient>
-            </Pressable>
-          </View>
+                <Text style={styles.nextPillText}>{busy ? (nl ? 'Even geduld…' : 'Please wait…') : (nl ? 'Volgende' : 'Next')}</Text>
+              </Pressable>
+
+              <View style={styles.orRow}>
+                <View style={styles.orLine} />
+                <Text style={styles.orText}>{nl ? 'of' : 'or'}</Text>
+                <View style={styles.orLine} />
+              </View>
+
+              <Pressable onPress={() => { void handleApple(); }} style={({ pressed }) => [styles.oauthBtn, pressed && styles.btnPressed]}>
+                <AppleMark />
+                <Text style={styles.oauthText}>{nl ? 'Ga verder met Apple' : 'Continue with Apple'}</Text>
+              </Pressable>
+              <Pressable onPress={() => { void handleGoogle(); }} style={({ pressed }) => [styles.oauthBtn, pressed && styles.btnPressed]}>
+                <GoogleMark />
+                <Text style={styles.oauthText}>{nl ? 'Ga verder met Google' : 'Continue with Google'}</Text>
+              </Pressable>
+            </ScrollView>
+          </KeyboardAvoidingView>
         </SafeAreaView>
 
         <LanguagePickerModal
@@ -1129,7 +1194,78 @@ const styles = StyleSheet.create({
     color: theme.colors.ink,
     marginBottom: 2,
   },
-  loginMark: { width: 128, height: 128 },
+  loginMark: { width: 108, height: 108 },
+  loginHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 8,
+    minHeight: 44,
+  },
+  loginScroll: {
+    flexGrow: 1,
+    paddingTop: 28,
+    paddingBottom: 32,
+  },
+  loginLogoWrap: { alignItems: 'center', marginBottom: 28 },
+  loginTitle: {
+    fontSize: 30,
+    lineHeight: 36,
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    color: theme.colors.ink,
+    letterSpacing: -0.7,
+    textAlign: 'center',
+  },
+  loginSub: {
+    marginTop: 10,
+    marginBottom: 28,
+    fontSize: 15,
+    lineHeight: 22,
+    fontFamily: 'PlusJakartaSans_500Medium',
+    color: theme.colors.inkSecondary,
+    textAlign: 'center',
+    paddingHorizontal: 8,
+  },
+  loginInput: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E7DFF4',
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    height: 54,
+    fontSize: 16,
+    fontFamily: 'PlusJakartaSans_600SemiBold',
+    color: theme.colors.ink,
+  },
+  nextPill: {
+    marginTop: 14,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: '#7C3AED',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  nextPillText: {
+    fontSize: 16,
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    color: '#FFFFFF',
+  },
+  orRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 22, marginBottom: 14 },
+  orLine: { flex: 1, height: 1, backgroundColor: '#E7DFF4' },
+  orText: { fontFamily: 'PlusJakartaSans_600SemiBold', fontSize: 13, color: '#8A8799' },
+  oauthBtn: {
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E7DFF4',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    marginTop: 10,
+  },
+  oauthText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: '#15131F' },
   codeScroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingBottom: 24, gap: 16 },
   codeBar: {
     backgroundColor: '#F4F1FA',

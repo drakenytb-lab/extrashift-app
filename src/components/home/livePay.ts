@@ -309,18 +309,19 @@ export function startsInLabel(input: LiveCardInput, nowMinutes: number): string 
 }
 
 /** Role only. The company already sits in the location pill. */
-export function shortRole(title: string, company: string): string {
+export function shortRole(title: string, company: string, language: string = 'en'): string {
   const hay = `${title} ${company}`.toLowerCase();
-  if (/ept|pallet|reach/.test(hay)) return 'EPT driver';
-  if (/grocery|picker|boodschap|order/.test(hay)) return 'Grocery picker';
-  if (/courier|bike|delivery|bezorg/.test(hay)) return 'Bike courier';
-  if (/parcel|sorter/.test(hay)) return 'Parcel sorter';
-  if (/kitchen|crew|barista/.test(hay) && /mcdonald|kitchen/.test(hay)) return 'Kitchen crew';
+  const nl = language === 'nl';
+  if (/ept|pallet|reach/.test(hay)) return nl ? 'EPT-chauffeur' : 'EPT driver';
+  if (/grocery|picker|boodschap|order/.test(hay)) return nl ? 'Boodschappenpicker' : 'Grocery picker';
+  if (/courier|bike|delivery|bezorg/.test(hay)) return nl ? 'Fietskoerier' : 'Bike courier';
+  if (/parcel|sorter|pakket/.test(hay)) return nl ? 'Pakketsorteerder' : 'Parcel sorter';
+  if (/kitchen|crew|barista|keuken/.test(hay) && /mcdonald|kitchen|keuken/.test(hay)) return nl ? 'Keukenmedewerker' : 'Kitchen crew';
   if (/barista|coffee/.test(hay)) return 'Barista';
-  if (/clean|facility/.test(hay)) return 'Cleaner';
-  if (/bakery|baker/.test(hay)) return 'Baker';
+  if (/clean|facility|schoon/.test(hay)) return nl ? 'Schoonmaker' : 'Cleaner';
+  if (/bakery|baker|bakker/.test(hay)) return nl ? 'Bakker' : 'Baker';
   if (/hotel|housekeep|guest/.test(hay)) return 'Housekeeping';
-  if (/warehouse|operator/.test(hay)) return 'Warehouse operator';
+  if (/warehouse|operator|magazijn/.test(hay)) return nl ? 'Magazijnmedewerker' : 'Warehouse operator';
   const stripped = title
     .replace(new RegExp(company.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig'), '')
     .replace(/\(.*?\)/g, '')
@@ -392,7 +393,7 @@ const DEMO_WINDOWS = [
 ];
 let frozenDemo: LiveCardInput[] | null = null;
 
-export function demoLiveCards(nowMinutes: number): LiveCardInput[] {
+export function demoLiveCards(nowMinutes: number, language: string = 'en'): LiveCardInput[] {
   if (!frozenDemo) {
     frozenDemo = DEMO_BASE.map((card, index) => {
       const spec = DEMO_WINDOWS[index] ?? DEMO_WINDOWS[0];
@@ -406,5 +407,15 @@ export function demoLiveCards(nowMinutes: number): LiveCardInput[] {
       };
     });
   }
-  return frozenDemo;
+  if (language !== 'nl') return frozenDemo;
+  return frozenDemo.map((card) => ({
+    ...card,
+    title: card.title === 'Parcel sorter' ? 'Pakketsorteerder' : card.title === 'Kitchen crew' ? 'Keukenmedewerker' : card.title,
+    requirements: (card.requirements ?? []).map((item) => {
+      if (/18\+/.test(item)) return '18+ jaar';
+      if (/safety shoe/i.test(item)) return 'S3 veiligheidsschoenen';
+      if (/haccp|hygiene/i.test(item)) return 'Voedselhygiëne / HACCP';
+      return item;
+    }),
+  }));
 }

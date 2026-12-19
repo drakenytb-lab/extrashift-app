@@ -3,6 +3,7 @@ import { StackActions, useNavigation, useRoute, type RouteProp } from '@react-na
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { companyCover } from '../../data/companyCovers';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,7 +11,7 @@ import { BackButton, FittedSheet, SheetCloseButton } from './ScreenChrome';
 import { iconSlotStyle, poppinsTextStyle } from './poppinsAlign';
 import { AmberBolt } from './tabMarks';
 import { shiftFromCard } from '../../data/homeCatalog';
-import { openGoogleMaps } from './placeLinks';
+import { confirmOpenGoogleMaps } from './placeLinks';
 import { useApp } from '../../state/AppContext';
 import { useLiveQuote } from './useLiveQuote';
 import type { RootStackParamList } from '../../navigation/types';
@@ -95,14 +96,21 @@ export function ShiftHero({
   const wash = heroWash(card.company);
   return (
     <View style={styles.hero}>
+      <Image source={companyCover(card.company)} style={StyleSheet.absoluteFill} resizeMode="cover" />
+      <LinearGradient
+        colors={['rgba(12,10,18,0.28)', 'rgba(12,10,18,0.42)', 'rgba(12,10,18,0.78)']}
+        locations={[0, 0.45, 1]}
+        start={{ x: 0.5, y: 0 }}
+        end={{ x: 0.5, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
       <LinearGradient
         colors={wash}
         locations={[0, 0.38, 0.74, 1]}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
-        style={StyleSheet.absoluteFill}
+        style={[StyleSheet.absoluteFill, { opacity: 0.28 }]}
       />
-      <View style={styles.heroHighlight} />
       <View style={{ position: 'absolute', left: 16, top: Math.max(insets.top, 16) + 6, zIndex: 2 }}>
         <BackButton onPress={onBack} />
       </View>
@@ -242,8 +250,9 @@ function IllustratedMap() {
 }
 
 export function MapThumb({ address }: { address: string }) {
+  const { state } = useApp();
   const open = () => {
-    openGoogleMaps(address, 'car').catch(() => {});
+    confirmOpenGoogleMaps(address, 'car', state.language);
   };
   const [failed, setFailed] = React.useState(false);
   const [box, setBox] = React.useState({ w: 340, h: 120 });
@@ -550,7 +559,7 @@ const styles = StyleSheet.create({
     borderColor: '#EFEBF8',
   },
   badgeInitials: { fontFamily: 'Poppins_700Bold', color: '#7C3AED', fontSize: 14 },
-  hero: { minHeight: 236, justifyContent: 'flex-end' },
+  hero: { minHeight: 236, justifyContent: 'flex-end', overflow: 'hidden' },
   heroImage: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' },
   heroHighlight: {
     position: 'absolute',

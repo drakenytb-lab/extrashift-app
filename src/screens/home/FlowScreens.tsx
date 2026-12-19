@@ -25,7 +25,7 @@ import {
   TravelPills,
 } from '../../components/home/ShiftExperience';
 import { useAmsterdamClock, useLiveQuote } from '../../components/home/useLiveQuote';
-import { openGoogleMaps, open9292 } from '../../components/home/placeLinks';
+import { confirmOpenGoogleMaps, open9292 } from '../../components/home/placeLinks';
 import { iconSlotStyle, poppinsTextStyle } from '../../components/home/poppinsAlign';
 import { BrandLogo } from '../../components/home/BrandLogo';
 import { AmberBolt } from '../../components/home/tabMarks';
@@ -59,6 +59,7 @@ import { useApp } from '../../state/AppContext';
 import type { Shift } from '../../types';
 import { pickLibraryImage } from '../../utils/pickImage';
 import { last4 } from '../../utils/profileReady';
+import { translateShiftTitle } from '../../i18n/shiftCopy';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -182,7 +183,7 @@ function workedLabel(mins: number): string {
 }
 
 function cardFromShift(shift: Shift, language: 'en' | 'nl' | 'ro' | 'hu' | 'pl'): LiveCardInput {
-  const demo = demoLiveCards(amsterdamClock().minutes).find((item) => item.id === shift.id);
+  const demo = demoLiveCards(amsterdamClock().minutes, language).find((item) => item.id === shift.id);
   if (demo) return demo;
   const km = Math.max(shift.distanceKm, 0.4);
   const name = shift.companyName;
@@ -190,7 +191,7 @@ function cardFromShift(shift: Shift, language: 'en' | 'nl' | 'ro' | 'hu' | 'pl')
   return {
     id: shift.id,
     shiftId: shift.id,
-    title: shift.title[language],
+    title: translateShiftTitle(shift.title[language] || shift.title.en, language),
     company: name,
     city: shift.city,
     address: shift.address,
@@ -293,7 +294,8 @@ export const NotificationDetailScreen: React.FC = () => {
     }).catch(() => {});
   }, [route.params.noticeId]);
   const company = noticeCompany(item?.kind || 'live');
-  const card = demoLiveCards(amsterdamClock().minutes).find((row) => row.company === company) || demoLiveCards(amsterdamClock().minutes)[0];
+  const { state } = useApp();
+  const card = demoLiveCards(amsterdamClock().minutes, state.language).find((row) => row.company === company) || demoLiveCards(amsterdamClock().minutes, state.language)[0];
   const pay = card ? computeLivePay(card, amsterdamClock().minutes) : null;
   const openShift = () => {
     if (!card) return;
@@ -551,9 +553,9 @@ function useShift(shiftId: string | undefined) {
   return useMemo(() => {
     const stored = state.shifts.find((item) => item.id === shiftId);
     if (stored || !shiftId) return stored;
-    const card = demoLiveCards(amsterdamClock().minutes).find((item) => item.id === shiftId);
+    const card = demoLiveCards(amsterdamClock().minutes, state.language).find((item) => item.id === shiftId);
     return card ? shiftFromCard(card) : undefined;
-  }, [state.shifts, shiftId]);
+  }, [state.shifts, shiftId, state.language]);
 }
 
 function tasksFor(title: string, nl = false): string[] {
@@ -579,23 +581,14 @@ function tasksFor(title: string, nl = false): string[] {
 }
 
 function jobSlots(card: { id: string; teamStart: string; end: string }) {
-  const extras: Array<[string, string, string, number]> = [
-    ['Tomorrow', '07:30', '16:00', 4],
-    ['Tomorrow', '14:00', '22:00', 2],
-    ['Wed', '08:00', '16:30', 3],
-    ['Thu', '16:00', '00:15', 24],
-    ['Fri', '06:00', '14:30', 1],
-  ];
-  const count = 3 + (card.id.length % 4);
   return [
     { id: `${card.id}-0`, dateLabel: 'Today', start: card.teamStart, end: card.end, spots: 2 },
-    ...extras.slice(0, count - 1).map((row, index) => ({
-      id: `${card.id}-${index + 1}`,
-      dateLabel: row[0],
-      start: row[1],
-      end: row[2],
-      spots: row[3],
-    })),
+    { id: `${card.id}-today-2`, dateLabel: 'Today', start: '16:00', end: '22:30', spots: 4 },
+    { id: `${card.id}-1`, dateLabel: 'Tomorrow', start: '07:30', end: '16:00', spots: 4 },
+    { id: `${card.id}-2`, dateLabel: 'Tomorrow', start: '14:00', end: '22:00', spots: 2 },
+    { id: `${card.id}-3`, dateLabel: 'Wed', start: '08:00', end: '16:30', spots: 3 },
+    { id: `${card.id}-4`, dateLabel: 'Thu', start: '16:00', end: '00:15', spots: 24 },
+    { id: `${card.id}-5`, dateLabel: 'Fri', start: '06:00', end: '14:30', spots: 1 },
   ];
 }
 
@@ -722,7 +715,7 @@ export const HomeShiftScreen: React.FC = () => {
             </Tx>
           </View>
           <Pressable
-            onPress={() => openGoogleMaps(address, mode === 'transit' ? 'car' : mode).catch(() => {})}
+            onPress={() => confirmOpenGoogleMaps(address, mode === 'transit' ? 'car' : mode, state.language)}
             style={({ pressed }) => [styles.mapsBtn, pressed && { opacity: 0.86, transform: [{ scale: 0.985 }] }]}
             accessibilityRole="button"
           >
@@ -1125,6 +1118,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 36,
     borderTopRightRadius: 36,
+    overflow: 'hidden',
     paddingTop: 8,
     paddingBottom: 8,
     shadowColor: '#15131F',
@@ -1250,11 +1244,11 @@ const styles = StyleSheet.create({
   dateChipTextOn: { color: '#fff' },
   slotRow: {
     marginTop: 8,
-    minHeight: 56,
+    minHeight: 44,
     backgroundColor: '#fff',
-    borderRadius: 18,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    borderRadius: 22,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     borderWidth: 1,
     borderColor: '#EFEAF6',
     flexDirection: 'row',

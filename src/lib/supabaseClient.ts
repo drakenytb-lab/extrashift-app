@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { resolveSupabasePublicConfig } from '../config/supabasePublic';
 
@@ -10,8 +11,10 @@ export const supabase: SupabaseClient | null = isDemoMode
   ? null
   : createClient(url, anonKey, {
       auth: {
+        storage: AsyncStorage,
         persistSession: true,
         autoRefreshToken: true,
-        detectSessionInUrl: true,
+        detectSessionInUrl: false,
+        flowType: 'pkce',
       },
     });

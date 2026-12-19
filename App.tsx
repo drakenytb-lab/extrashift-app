@@ -19,6 +19,7 @@ import {
 import { AppProvider } from './src/state/AppContext';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { applyShotUrl } from './src/shot/iosShot';
+import { AppLoading } from './src/components/AppLoading';
 
 // Default font for any text without an explicit family.
 function applyDefaultFont(Component: unknown) {
@@ -50,7 +51,7 @@ export default function App({ shot }: { shot?: string }) {
     Poppins_700Bold,
     Poppins_800ExtraBold_Italic,
   });
-  if (!loaded) return null;
+  if (!loaded) return <AppLoading />;
   return (
     <SafeAreaProvider>
       <AppProvider>

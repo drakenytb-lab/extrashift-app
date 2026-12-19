@@ -85,12 +85,30 @@ export function allCertGuides(): CertGuide[] {
   return CERTS;
 }
 
+function dutchCopy(text: string): string {
+  return text
+    .replace(/Parcel sorter/g, 'Pakketsorteerder')
+    .replace(/Kitchen crew/g, 'Keukenmedewerker')
+    .replace(/ at /g, ' bij ')
+    .replace(/ in /g, ' in ')
+    .replace(/You are employed by /g, 'Je bent in dienst bij ')
+    .replace(/Extra Shift is the platform, not your employer\./g, 'Extra Shift is het platform, niet je werkgever.')
+    .replace(/Follow the team lead on site/g, 'Volg de teamleider op locatie')
+    .replace(/Take the paid break the company sets/g, 'Neem de pauze die het bedrijf instelt')
+    .replace(/Check out in the app when the shift ends/g, 'Check uit in de app als de shift eindigt')
+    .replace(/Closed shoes\. Safety briefing is on site before you start\./g, 'Dichte schoenen. De veiligheidsbriefing is op locatie voordat je begint.')
+    .replace(/18\+ Years/g, '18+ jaar')
+    .replace(/S3 Safety Shoes/g, 'S3 veiligheidsschoenen')
+    .replace(/Food Hygiene \/ HACCP/g, 'Voedselhygiëne / HACCP');
+}
+
 function loc(text: string): LocalizedText {
-  return { en: text, nl: text, ro: text, hu: text, pl: text };
+  return { en: text, nl: dutchCopy(text), ro: text, hu: text, pl: text };
 }
 
 function locList(items: string[]): LocalizedList {
-  return { en: items, nl: items, ro: items, hu: items, pl: items };
+  const nl = items.map(dutchCopy);
+  return { en: items, nl, ro: items, hu: items, pl: items };
 }
 
 export function workerReady(profile: WorkerProfile): boolean {

@@ -4,7 +4,6 @@ import Svg, { Path } from 'react-native-svg';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '../theme/tokens';
-import { FrostedGlass } from './home/FrostedGlass';
 import { poppinsTextStyle } from './home/poppinsAlign';
 import { hapticSelection } from '../utils/haptics';
 
@@ -15,9 +14,8 @@ function TabIcon({ name, active }: { name: string; active: boolean }) {
         <Path
           d="M13 2 4.5 13.2h6.2L10.2 22 20 9.6h-6.4L13 2z"
           fill={active ? '#F5C400' : '#6B6880'}
-          stroke="#111111"
-          strokeWidth={1.15}
-          strokeLinejoin="round"
+          stroke="none"
+          strokeWidth={0}
         />
       </Svg>
     );
@@ -43,7 +41,7 @@ export const FloatingTabBar: React.FC<BottomTabBarProps> = ({ state, descriptors
       ]}
     >
       <View style={styles.shadow}>
-        <FrostedGlass style={styles.glass}>
+        <View style={styles.glass}>
           <View style={styles.row}>
             {state.routes.map((route, index) => {
               const { options } = descriptors[route.key];
@@ -85,7 +83,7 @@ export const FloatingTabBar: React.FC<BottomTabBarProps> = ({ state, descriptors
               );
             })}
           </View>
-        </FrostedGlass>
+        </View>
       </View>
     </View>
   );
@@ -111,8 +109,9 @@ const styles = StyleSheet.create({
     height: 64,
     borderRadius: 30,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.6)',
-    backgroundColor: 'transparent',
+    borderColor: '#EFEBF8',
+    backgroundColor: '#FFFFFF',
+    overflow: 'hidden',
   },
   row: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 7 },
   item: {
@@ -124,7 +123,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   itemActive: {
-    backgroundColor: 'rgba(255,255,255,0.78)',
+    backgroundColor: '#F4F0FE',
   },
   label: { fontSize: 11, fontFamily: 'Poppins_500Medium', color: '#6B6880' },
   labelOn: { fontFamily: 'Poppins_600SemiBold', color: '#7C3AED' },
