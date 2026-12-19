@@ -23,6 +23,8 @@ export const LanguageButton: React.FC<LanguageButtonProps> = ({
       hitSlop={6}
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}
       accessibilityRole="button"
+      accessibilityLabel="Language"
+      testID="lang-button"
     >
       <Text style={styles.flag}>{current.flag}</Text>
       <Text style={styles.code} numberOfLines={1}>

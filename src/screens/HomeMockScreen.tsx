@@ -18,6 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { AppBackground, BackButton, BottomSheet } from '../components/home/ScreenChrome';
 import { FrostedGlass } from '../components/home/FrostedGlass';
 import { getShot, subscribeShot } from '../shot/iosShot';
+import { getE2eMode } from '../e2e/launch';
 import { iconSlotStyle, poppinsLineHeight, poppinsTextStyle } from '../components/home/poppinsAlign';
 import { AmberBolt, BuildingMark } from '../components/home/tabMarks';
 import { TravelMark } from '../components/home/ShiftExperience';
@@ -299,7 +300,7 @@ export const HomeMockScreen: React.FC<{
   const [headerHeight, setHeaderHeight] = useState(0);
   const [clock, setClock] = useState(() => Date.now());
   const [origin, setOrigin] = useState<PlaceHit>({ name: state.profile.city || 'Tilburg', lat: 51.5606, lng: 5.0919 });
-  const [radius, setRadius] = useState(5);
+  const [radius, setRadius] = useState(getE2eMode() === 'worker' ? 25 : 5);
   const [toast, setToast] = useState('');
   const [locOpen, setLocOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -549,6 +550,7 @@ export const HomeMockScreen: React.FC<{
               style={styles.bell}
               accessibilityRole="button"
               accessibilityLabel="Chat"
+              testID="home-chat"
             >
               <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
                 <Path
@@ -568,6 +570,7 @@ export const HomeMockScreen: React.FC<{
               style={styles.bell}
               accessibilityRole="button"
               accessibilityLabel="Notifications"
+              testID="home-notifications"
             >
               <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
                 <Path
@@ -581,7 +584,7 @@ export const HomeMockScreen: React.FC<{
                 <Path d="M10 21h4" stroke={unread ? '#7C3AED' : '#15131F'} strokeWidth={1.8} strokeLinecap="round" />
               </Svg>
             </Pressable>
-            <Pressable onPress={() => setFilterOpen(true)} style={styles.bell} accessibilityRole="button" accessibilityLabel="Filter">
+            <Pressable onPress={() => setFilterOpen(true)} style={styles.bell} accessibilityRole="button" accessibilityLabel="Filter" testID="home-filter">
               <Svg width={21} height={21} viewBox="0 0 24 24" fill="none">
                 <Path d="M3 7h9M17 7h4M3 17h3M11 17h10" stroke="#15131F" strokeWidth={1.8} strokeLinecap="round" />
                 <Circle cx={14.5} cy={7} r={2.4} stroke="#15131F" strokeWidth={1.8} />
@@ -597,19 +600,19 @@ export const HomeMockScreen: React.FC<{
           </View>
         </View>
         <View style={styles.toggle}>
-          <Pressable style={[styles.seg, tab === 'live' && styles.segOn]} onPress={() => setTab('live')}>
+          <Pressable style={[styles.seg, tab === 'live' && styles.segOn]} onPress={() => setTab('live')} testID="tab-live" accessibilityRole="button" accessibilityLabel="LIVE">
             <View style={styles.segLabel}>
               <View style={iconSlotStyle(14)}><View style={styles.segDot} /></View>
               <Tx style={[tab === 'live' ? styles.segOnText : styles.segText, poppinsTextStyle(14)]}>LIVE</Tx>
             </View>
           </Pressable>
-          <Pressable style={[styles.seg, tab === 'asap' && styles.segOn]} onPress={() => setTab('asap')}>
+          <Pressable style={[styles.seg, tab === 'asap' && styles.segOn]} onPress={() => setTab('asap')} testID="tab-asap" accessibilityRole="button" accessibilityLabel="ASAP">
             <View style={styles.segLabel}>
               <View style={iconSlotStyle(14)}><AmberBolt fontSize={14} /></View>
               <Tx style={[tab === 'asap' ? styles.segOnText : styles.segText, poppinsTextStyle(14)]}>ASAP</Tx>
             </View>
           </Pressable>
-          <Pressable style={[styles.seg, tab === 'full' && styles.segOn]} onPress={() => setTab('full')}>
+          <Pressable style={[styles.seg, tab === 'full' && styles.segOn]} onPress={() => setTab('full')} testID="tab-full" accessibilityRole="button" accessibilityLabel="Full-Time">
             <View style={styles.segLabel}>
               <View style={iconSlotStyle(14)}><BuildingMark fontSize={14} /></View>
               <Tx style={[tab === 'full' ? styles.segOnText : styles.segText, poppinsTextStyle(14)]}>Full-Time</Tx>
@@ -622,7 +625,7 @@ export const HomeMockScreen: React.FC<{
             <Tx style={styles.liveCount}>{headingCount}</Tx>
           </View>
           <LanguageButton language={state.language === 'nl' ? 'nl' : 'en'} onPress={() => setLangOpen(true)} />
-          <Pressable onPress={() => setLocOpen(true)} style={styles.locPill} accessibilityRole="button">
+          <Pressable onPress={() => setLocOpen(true)} style={styles.locPill} accessibilityRole="button" accessibilityLabel="Location" testID="home-location">
             <View style={styles.inlineIcon}>
               <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
                 <Path
@@ -659,6 +662,8 @@ export const HomeMockScreen: React.FC<{
         onPress={() => navigation.navigate('ContractExplainer')}
         style={({ pressed }) => [styles.promise, pressed && { opacity: 0.92, transform: [{ scale: 0.985 }] }]}
         accessibilityRole="button"
+        accessibilityLabel="The Promise"
+        testID="home-promise"
       >
         <LinearGradient colors={['#3B0764', '#6D28D9', '#8B5CF6']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.promiseFill}>
           <View style={styles.promiseMark}>
@@ -772,7 +777,7 @@ export const HomeMockScreen: React.FC<{
           setSort('recommended');
         }}
         footer={
-          <Pressable onPress={() => setFilterOpen(false)}>
+          <Pressable onPress={() => setFilterOpen(false)} testID="show-shifts" accessibilityRole="button" accessibilityLabel="Show shifts">
             <LinearGradient colors={['#7C3AED', '#A78BFA']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.sheetSave}>
               <Tx style={styles.sheetSaveText}>Show shifts ({headingCount})</Tx>
             </LinearGradient>
@@ -877,6 +882,7 @@ const LiveCardView: React.FC<{
         style={styles.cardHit}
         accessibilityRole="button"
         accessibilityLabel={card.title}
+        testID={`live-card-${card.id}`}
       />
       <View
         style={[
@@ -995,7 +1001,7 @@ const LiveCardView: React.FC<{
           </View>
           <PlaceLine company={card.company} city={card.city} distance={distanceLabel(card.distanceKm)} />
         </View>
-        <Pressable onPress={onJump} hitSlop={8} style={styles.jump} accessibilityRole="button">
+        <Pressable onPress={onJump} hitSlop={8} style={styles.jump} accessibilityRole="button" accessibilityLabel="Jump in" testID={`jump-${card.id}`}>
           <Tx style={[styles.jumpText, poppinsTextStyle(13)]}>{words.jump}</Tx>
           <View style={iconSlotStyle(13)}><AmberBolt fontSize={13} /></View>
         </Pressable>
@@ -1119,10 +1125,10 @@ function EmptyBoard({
       </View>
       <Tx style={styles.emptyTitle}>{title}</Tx>
       <Tx style={styles.emptyBody}>{body}</Tx>
-      <Pressable onPress={onWiden} style={styles.emptyBtn}>
+      <Pressable onPress={onWiden} style={styles.emptyBtn} testID="widen-distance" accessibilityRole="button" accessibilityLabel={widen}>
         <Tx style={styles.emptyBtnText}>{widen}</Tx>
       </Pressable>
-      <Pressable onPress={onAlerts} style={styles.emptyBtnGhost}>
+      <Pressable onPress={onAlerts} style={styles.emptyBtnGhost} testID="turn-on-alerts" accessibilityRole="button" accessibilityLabel={alerts}>
         <Tx style={styles.emptyBtnGhostText}>{alerts}</Tx>
       </Pressable>
     </View>

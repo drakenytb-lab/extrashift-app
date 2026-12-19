@@ -3,6 +3,7 @@ const path = require('path');
 const { withAppDelegate, withDangerousMod } = require('@expo/config-plugins');
 
 const MARKER = 'EXTRASHIFT_SHOT';
+const E2E_MARKER = 'EXTRASHIFT_E2E';
 const LAUNCH_NEEDLE = 'return super.application(application, didFinishLaunchingWithOptions: launchOptions)';
 const LAUNCH_REPLACEMENT = [
   'var shotOptions = launchOptions ?? [:]',
@@ -17,15 +18,25 @@ const SCENE_NEEDLE = 'class SceneDelegate: ExpoAppSceneDelegate {';
 const SCENE_REPLACEMENT = [
   'class SceneDelegate: ExpoAppSceneDelegate {',
   '  override var initialProperties: [AnyHashable: Any]? {',
-  '    let env = ProcessInfo.processInfo.environment["EXTRASHIFT_SHOT"] ?? ""',
   '    let args = ProcessInfo.processInfo.arguments',
-  '    let arg = args.firstIndex(of: "--EXTRASHIFT_SHOT").flatMap { index -> String? in',
-  '      let next = index + 1',
-  '      return next < args.count ? args[next] : nil',
-  '    } ?? ""',
-  '    let shot = !env.isEmpty ? env : arg',
+  '    func launchValue(_ key: String) -> String {',
+  '      let env = ProcessInfo.processInfo.environment[key] ?? ""',
+  '      if !env.isEmpty { return env }',
+  '      if let dashed = args.firstIndex(of: "--\\(key)"), dashed + 1 < args.count { return args[dashed + 1] }',
+  '      if let bare = args.firstIndex(of: key), bare + 1 < args.count { return args[bare + 1] }',
+  '      if let pair = args.first(where: { $0.hasPrefix("\\(key)=") }) {',
+  '        return String(pair.dropFirst(key.count + 1))',
+  '      }',
+  '      return ""',
+  '    }',
+  '    let shot = launchValue("EXTRASHIFT_SHOT")',
+  '    let e2e = launchValue("EXTRASHIFT_E2E")',
   '    NSLog("EXTRASHIFT_SHOT=\\(shot)")',
-  '    return shot.isEmpty ? nil : ["shot": shot]',
+  '    NSLog("EXTRASHIFT_E2E=\\(e2e)")',
+  '    var props: [AnyHashable: Any] = [:]',
+  '    if !shot.isEmpty { props["shot"] = shot }',
+  '    if !e2e.isEmpty { props["e2e"] = e2e }',
+  '    return props.isEmpty ? nil : props',
   '  }',
 ].join('\n');
 
@@ -44,11 +55,17 @@ function withIosShotLaunch(config) {
       const scene = findSceneDelegate(root);
       if (!scene) return config;
       let contents = fs.readFileSync(scene, 'utf8');
-      if (!contents.includes(MARKER)) {
-        if (!contents.includes(SCENE_NEEDLE)) {
+      if (!contents.includes(MARKER) || !contents.includes(E2E_MARKER)) {
+        if (contents.includes(SCENE_NEEDLE)) {
+          contents = contents.replace(SCENE_NEEDLE, SCENE_REPLACEMENT);
+        } else if (contents.includes('override var initialProperties')) {
+          contents = contents.replace(
+            /override var initialProperties: \[AnyHashable: Any\]\? \{[\s\S]*?\n  \}/,
+            SCENE_REPLACEMENT.split('\n').slice(1).join('\n')
+          );
+        } else {
           throw new Error('SceneDelegate is missing ExpoAppSceneDelegate');
         }
-        contents = contents.replace(SCENE_NEEDLE, SCENE_REPLACEMENT);
         fs.writeFileSync(scene, contents);
       }
       return config;

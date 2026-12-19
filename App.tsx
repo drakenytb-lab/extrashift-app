@@ -19,6 +19,8 @@ import {
 import { AppProvider } from './src/state/AppContext';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { applyShotUrl } from './src/shot/iosShot';
+import { applyE2eMode } from './src/e2e/launch';
+import { E2eBootstrap } from './src/e2e/E2eBootstrap';
 import { AppLoading } from './src/components/AppLoading';
 import { SyncErrorBanner } from './src/components/SyncErrorBanner';
 
@@ -36,8 +38,9 @@ function applyDefaultFont(Component: unknown) {
 applyDefaultFont(Text);
 applyDefaultFont(TextInput);
 
-export default function App({ shot }: { shot?: string }) {
+export default function App({ shot, e2e }: { shot?: string; e2e?: string }) {
   if (shot) applyShotUrl(`extrashift://shot?${shot}`);
+  if (e2e) applyE2eMode(e2e);
   if (!shot && typeof window !== 'undefined' && window.location?.search.includes('screen=')) {
     applyShotUrl(`extrashift://shot?${window.location.search.slice(1)}`);
   }
@@ -56,6 +59,7 @@ export default function App({ shot }: { shot?: string }) {
   return (
     <SafeAreaProvider>
       <AppProvider>
+        <E2eBootstrap />
         <StatusBar style="dark" />
         <View style={{ flex: 1, backgroundColor: '#F4F6F8' }}>
           <SyncErrorBanner />

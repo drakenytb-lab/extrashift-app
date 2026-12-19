@@ -126,6 +126,8 @@ function Primary({
       onPressIn={() => Animated.spring(scale, { toValue: 0.97, useNativeDriver: true, speed: 40 }).start()}
       onPressOut={() => Animated.spring(scale, { toValue: 1, useNativeDriver: true, speed: 40 }).start()}
       accessibilityRole="button"
+      accessibilityLabel={label}
+      testID={`primary-${label.replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase()}`}
     >
       <Animated.View style={{ transform: [{ scale }], opacity: disabled ? 0.45 : 1 }}>
         <LinearGradient colors={['#7C3AED', '#A78BFA']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.primary}>
@@ -147,7 +149,7 @@ function Primary({
 
 function Secondary({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} style={styles.secondary} accessibilityRole="button">
+    <Pressable onPress={onPress} style={styles.secondary} accessibilityRole="button" accessibilityLabel={label} testID={`secondary-${label.replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase()}`}>
       <Tx style={styles.secondaryText}>{label}</Tx>
     </Pressable>
   );

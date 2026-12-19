@@ -1,0 +1,87 @@
+appId: nl.extrashift.app
+name: 06 Full booking lifecycle
+---
+- launchApp:
+    clearState: true
+    arguments:
+      EXTRASHIFT_E2E: worker
+- extendedWaitUntil:
+    visible: "Jump in"
+    timeout: 25000
+- tapOn: "Kitchen crew"
+- takeScreenshot: 37-booking-detail
+- tapOn: "Jump in"
+- takeScreenshot: 38-jump-in-sheet
+- tapOn:
+    id: "jump-confirm"
+- takeScreenshot: 39-contract-preview
+- tapOn: "I have read this contract and I sign it."
+- tapOn: "Sign and continue"
+- extendedWaitUntil:
+    visible: "Booked"
+    timeout: 15000
+- takeScreenshot: 40-booked-confirmation
+- tapOn:
+    id: "tab-Money"
+- takeScreenshot: 41-money-booked
+- tapOn:
+    id: "tab-Shifts"
+- tapOn: "Kitchen crew"
+- takeScreenshot: 42-booked-shift-reopen
+- tapOn:
+    text: "Cancel"
+    optional: true
+- tapOn:
+    text: "Yes, cancel"
+    optional: true
+- takeScreenshot: 43-after-cancel
+- tapOn:
+    id: "tab-Shifts"
+    optional: true
+- tapOn:
+    text: "Kitchen crew"
+    optional: true
+- tapOn:
+    text: "Jump in"
+    optional: true
+- tapOn:
+    id: "jump-confirm"
+    optional: true
+- tapOn:
+    text: "I have read this contract and I sign it."
+    optional: true
+- tapOn:
+    text: "Sign and continue"
+    optional: true
+- takeScreenshot: 44-reapplied
+- tapOn: "Check in when you arrive"
+- takeScreenshot: 45-check-in
+- tapOn: "Use my location"
+- tapOn:
+    text: "Allow While Using App"
+    optional: true
+- tapOn:
+    text: "Allow"
+    optional: true
+- tapOn:
+    text: "I am at the location"
+    optional: true
+- takeScreenshot: 46-safety-1
+- tapOn: "Next"
+- takeScreenshot: 47-safety-2
+- tapOn: "Next"
+- takeScreenshot: 48-safety-3
+- tapOn: "I understand the briefing."
+- tapOn: "Start shift"
+- takeScreenshot: 49-active-shift
+- tapOn:
+    text: "Take break"
+    optional: true
+- takeScreenshot: 50-break-on
+- tapOn:
+    text: "End break"
+    optional: true
+- takeScreenshot: 51-break-off
+- tapOn: "Check out"
+- takeScreenshot: 52-hours-submitted
+- assertVisible: "Checked out"

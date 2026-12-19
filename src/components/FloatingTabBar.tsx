@@ -64,7 +64,9 @@ export const FloatingTabBar: React.FC<BottomTabBarProps> = ({ state, descriptors
                 <Pressable
                   key={route.key}
                   accessibilityRole="button"
+                  accessibilityLabel={label}
                   accessibilityState={focused ? { selected: true } : {}}
+                  testID={`tab-${route.name}`}
                   onPress={onPress}
                   style={[styles.item, focused && styles.itemActive]}
                 >

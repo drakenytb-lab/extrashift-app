@@ -51,6 +51,7 @@ interface AppContextValue {
     role?: UserRole,
     options?: { freshWorker?: boolean; sessionEmail?: string }
   ) => void;
+  applyE2eSession: (mode: 'worker' | 'worker-live' | 'employer') => void;
   updateProfile: (updates: Partial<WorkerProfile>) => void;
   updateCompanyProfile: (updates: Partial<CompanyProfile>) => void;
   updateCompanyCoverPhoto: (uri: string | undefined) => void;
@@ -598,6 +599,55 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!account) return false;
     setState((prev) => withAccount(prev, account));
     return true;
+  };
+
+  const applyE2eSession = (mode: 'worker' | 'worker-live' | 'employer') => {
+    if (mode === 'employer') {
+      setState((prev) => ({
+        ...prev,
+        onboardingComplete: true,
+        activeRole: 'company',
+        languageSelected: true,
+        landOnProfile: false,
+        sessionEmail: '',
+        companyProfile: {
+          ...prev.companyProfile,
+          companyName: 'PostNL',
+          city: 'Tilburg',
+          address: 'Ledeboerstraat 82, Tilburg',
+          kvkNumber: '00000002',
+          email: 'e2e-employer@demo.extrashift.app',
+        },
+      }));
+      return;
+    }
+    const live = mode === 'worker-live';
+    setState((prev) => ({
+      ...prev,
+      onboardingComplete: true,
+      activeRole: 'worker',
+      languageSelected: true,
+      landOnProfile: false,
+      sessionEmail: live ? 'e2e-worker@demo.extrashift.app' : '',
+      applications: [],
+      payouts: [],
+      profile: {
+        ...prev.profile,
+        fullName: 'Marc Nowak',
+        city: 'Tilburg',
+        phone: '+31 6 0000 0002',
+        email: 'e2e-worker@demo.extrashift.app',
+        iban: 'NL91ABNA0417164300',
+        idVerified: true,
+        verificationStatus: 'verified',
+        rightToWorkNl: true,
+        certificates: ['S3 Safety Shoes', 'EPT / Forklift Cert'],
+        languagesSpoken: ['English', 'Dutch'],
+        rating: 4.8,
+        reliabilityScore: 100,
+        completedShiftsCount: 3,
+      },
+    }));
   };
 
   const logout = () => {
@@ -1557,6 +1607,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setLanguage,
     setActiveRole,
     completeOnboarding,
+    applyE2eSession,
     updateProfile,
     updateCompanyProfile,
     updateCompanyCoverPhoto,

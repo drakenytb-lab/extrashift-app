@@ -1,0 +1,61 @@
+appId: nl.extrashift.app
+name: 01 Auth welcome language and sign-in
+---
+- launchApp:
+    clearState: true
+    arguments:
+      EXTRASHIFT_E2E: welcome
+- extendedWaitUntil:
+    visible: "Log in or sign up"
+    timeout: 25000
+- takeScreenshot: 01-welcome
+- assertVisible: "Log in or sign up"
+- assertVisible: "Continue with Apple"
+- assertVisible: "Continue with Google"
+- tapOn:
+    id: "lang-button"
+- takeScreenshot: 02-language-picker
+- assertVisible: "Nederlands"
+- tapOn: "Nederlands"
+- takeScreenshot: 03-welcome-nl
+- assertVisible: "Inloggen of aanmelden"
+- tapOn:
+    id: "lang-button"
+- tapOn: "English"
+- assertVisible: "Log in or sign up"
+- tapOn:
+    id: "welcome-email"
+- inputText: "not-an-email"
+- tapOn:
+    id: "welcome-next"
+- takeScreenshot: 04-welcome-invalid-email
+- tapOn:
+    id: "welcome-email"
+- eraseText
+- inputText: "e2e-worker@demo.extrashift.app"
+- hideKeyboard
+- tapOn:
+    id: "welcome-next"
+- extendedWaitUntil:
+    visible: "Enter the 6 digits from your email."
+    timeout: 20000
+    optional: true
+- takeScreenshot: 05-otp-code
+- runFlow:
+    when:
+      visible: "Enter the 6 digits from your email."
+    commands:
+      - tapOn:
+          id: "welcome-code"
+      - inputText: "000000"
+      - hideKeyboard
+      - tapOn: "Next"
+      - takeScreenshot: 06-otp-rejected
+- tapOn:
+    id: "nav-back"
+    optional: true
+- takeScreenshot: 07-welcome-after-otp
+- assertVisible:
+    text: "Company Login"
+    optional: true
+- takeScreenshot: 08-employer-entry-check

@@ -68,7 +68,7 @@ const backCircle = {
 
 export function BackButton({ onPress }: { onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} style={backCircle} accessibilityRole="button" accessibilityLabel="Back" hitSlop={8}>
+    <Pressable onPress={onPress} style={backCircle} accessibilityRole="button" accessibilityLabel="Back" testID="nav-back" hitSlop={8}>
       <Ionicons name="chevron-back" size={22} color="#15131F" />
     </Pressable>
   );
@@ -275,6 +275,7 @@ export function SheetCloseButton({ onPress }: { onPress: () => void }) {
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel="Close"
+      testID="sheet-close"
       hitSlop={8}
       style={styles.sheetClose}
     >

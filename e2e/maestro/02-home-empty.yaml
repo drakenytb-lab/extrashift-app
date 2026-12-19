@@ -1,0 +1,56 @@
+appId: nl.extrashift.app
+name: 02 Worker home LIVE empty state
+---
+- launchApp:
+    clearState: true
+    arguments:
+      EXTRASHIFT_E2E: worker-live
+- extendedWaitUntil:
+    visible: "LIVE"
+    timeout: 25000
+- takeScreenshot: 09-home-live-empty
+- assertVisible: "LIVE"
+- runFlow:
+    when:
+      visible: "No live shifts right now"
+    commands:
+      - assertVisible: "Widen distance"
+      - assertVisible: "Turn on alerts"
+      - tapOn:
+          id: "turn-on-alerts"
+      - tapOn:
+          text: "Allow"
+          optional: true
+      - tapOn:
+          text: "Allow While Using App"
+          optional: true
+      - extendedWaitUntil:
+          visible: "Alerts are on"
+          timeout: 8000
+          optional: true
+      - takeScreenshot: 10-alerts-are-on
+      - tapOn:
+          id: "widen-distance"
+      - takeScreenshot: 11-widen-distance
+- tapOn:
+    id: "home-location"
+- takeScreenshot: 12-location-picker
+- assertVisible: "Apply location"
+- tapOn:
+    id: "apply-location"
+- tapOn:
+    id: "home-filter"
+- takeScreenshot: 13-filter-panel
+- assertVisible: "Filters"
+- tapOn: "Bike"
+- tapOn: "Pay"
+- takeScreenshot: 14-filter-sorted
+- tapOn:
+    id: "show-shifts"
+- tapOn:
+    id: "home-promise"
+- takeScreenshot: 15-promise-contract
+- assertVisible: "Contract"
+- tapOn:
+    id: "nav-back"
+- takeScreenshot: 16-home-after-promise

@@ -537,6 +537,8 @@ export const WelcomeAuthScreen: React.FC = () => {
                 placeholder="000000"
                 placeholderTextColor={theme.colors.inkMuted}
                 style={styles.codeInput}
+                testID="welcome-code"
+                accessibilityLabel="Login code"
                 inputAccessoryViewID={Platform.OS === 'ios' ? accessoryId : undefined}
               />
               {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
@@ -673,6 +675,8 @@ export const WelcomeAuthScreen: React.FC = () => {
                 autoCorrect={false}
                 autoComplete="email"
                 style={styles.loginInput}
+                testID="welcome-email"
+                accessibilityLabel="Email"
               />
               {errorMsg ? <Text style={[styles.errorText, { marginTop: 12 }]}>{errorMsg}</Text> : null}
               <Pressable
@@ -689,6 +693,9 @@ export const WelcomeAuthScreen: React.FC = () => {
                   void sendEmailCode();
                 }}
                 style={({ pressed }) => [styles.nextPill, pressed && styles.btnPressed]}
+                testID="welcome-next"
+                accessibilityRole="button"
+                accessibilityLabel={nl ? 'Volgende' : 'Next'}
               >
                 <Text style={styles.nextPillText}>{busy ? (nl ? 'Even geduld…' : 'Please wait…') : (nl ? 'Volgende' : 'Next')}</Text>
               </Pressable>

@@ -47,6 +47,9 @@ export const PrimaryButton: React.FC<PrimaryButtonProps> = ({
       <Pressable
         onPress={handlePress}
         disabled={disabled || loading}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        testID={`btn-${label.replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase()}`}
         style={({ pressed }) => [
           styles.baseWrapper,
           { minHeight, opacity: disabled ? 0.45 : pressed ? 0.9 : 1 },
@@ -94,6 +97,9 @@ export const PrimaryButton: React.FC<PrimaryButtonProps> = ({
     <Pressable
       onPress={handlePress}
       disabled={disabled || loading}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      testID={`btn-${label.replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase()}`}
       style={({ pressed }) => [
         styles.solidBtn,
         variantStyle,

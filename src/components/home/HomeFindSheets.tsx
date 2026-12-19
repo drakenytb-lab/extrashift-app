@@ -166,7 +166,7 @@ export function LocationFinder({
           onChange={onRadius}
         />
       </Section>
-      <Pressable onPress={onApply} style={styles.apply}>
+      <Pressable onPress={onApply} style={styles.apply} testID="apply-location" accessibilityRole="button" accessibilityLabel="Apply location">
         <Text style={styles.applyText}>Apply location</Text>
       </Pressable>
     </View>

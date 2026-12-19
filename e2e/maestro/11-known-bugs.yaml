@@ -1,0 +1,37 @@
+appId: nl.extrashift.app
+name: 11 Known visual and data assertions
+---
+- launchApp:
+    clearState: true
+    arguments:
+      EXTRASHIFT_E2E: worker
+- extendedWaitUntil:
+    visible: "Jump in"
+    timeout: 25000
+- tapOn: "EPT driver"
+- takeScreenshot: 83-ept-detail-before-bug-asserts
+- assertNotVisible: "1 spots left"
+- assertVisible:
+    text: "Tomorrow"
+    optional: true
+- takeScreenshot: 84-tomorrow-tab-present
+- assertNotVisible: "Tomorrow"
+- tapOn:
+    id: "nav-back"
+- launchApp:
+    clearState: true
+    arguments:
+      EXTRASHIFT_E2E: worker-live
+- extendedWaitUntil:
+    visible: "LIVE"
+    timeout: 25000
+- tapOn:
+    id: "turn-on-alerts"
+    optional: true
+- tapOn:
+    text: "Allow"
+    optional: true
+- takeScreenshot: 85-alerts-toast-layout
+- assertVisible:
+    text: "Alerts are on"
+    optional: true

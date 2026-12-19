@@ -1,0 +1,58 @@
+appId: nl.extrashift.app
+name: 09 Profile verification settings legal
+---
+- launchApp:
+    clearState: true
+    arguments:
+      EXTRASHIFT_E2E: worker
+- extendedWaitUntil:
+    visible: "LIVE"
+    timeout: 25000
+- tapOn:
+    id: "tab-Profile"
+- takeScreenshot: 63-profile
+- assertVisible: "Profile"
+- scroll
+- takeScreenshot: 64-profile-scrolled
+- tapOn: "Personal details"
+- takeScreenshot: 65-personal-details
+- tapOn:
+    id: "nav-back"
+- tapOn: "Verification"
+- takeScreenshot: 66-verification
+- tapOn:
+    id: "nav-back"
+- tapOn: "Certificates and skills"
+- takeScreenshot: 67-certificates
+- tapOn:
+    text: "Skill"
+    optional: true
+- inputText: "Reach truck"
+- hideKeyboard
+- tapOn: "Add"
+- takeScreenshot: 68-certificates-saved
+- tapOn:
+    id: "nav-back"
+- tapOn: "IBAN"
+- takeScreenshot: 69-iban
+- tapOn:
+    id: "nav-back"
+- scroll
+- tapOn: "Terms"
+- takeScreenshot: 70-legal-terms
+- tapOn:
+    id: "nav-back"
+- tapOn: "Privacy"
+- takeScreenshot: 71-legal-privacy
+- tapOn:
+    id: "nav-back"
+- tapOn:
+    id: "lang-button"
+- tapOn: "Nederlands"
+- takeScreenshot: 72-profile-nl
+- tapOn:
+    id: "lang-button"
+- tapOn: "English"
+- tapOn: "Log out"
+- takeScreenshot: 73-logged-out
+- assertVisible: "Log in or sign up"

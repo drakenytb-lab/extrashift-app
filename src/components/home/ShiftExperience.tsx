@@ -512,7 +512,7 @@ export function JoinConfirmBody({
           {card.address || `${card.company}, ${card.city}`}
         </Tx>
       </View>
-      <Pressable onPress={onConfirm} style={styles.confirmBtn} accessibilityRole="button">
+      <Pressable onPress={onConfirm} style={styles.confirmBtn} accessibilityRole="button" accessibilityLabel="Jump in" testID="jump-confirm">
         <View style={styles.confirmBtnRow}>
           <Tx style={[styles.confirmBtnText, poppinsTextStyle(16)]}>Jump in</Tx>
           <View style={iconSlotStyle(16)}>
