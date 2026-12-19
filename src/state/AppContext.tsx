@@ -14,6 +14,7 @@ import {
   pushApplication,
   pushApplicationStatus,
   pushCompany,
+  confirmPayoutReceived as pushPayoutPaid,
   pushPayout,
   pushShift,
   pushVerification,
@@ -84,6 +85,7 @@ interface AppContextValue {
   ) => void;
   demoApproveHours: (applicationId: string) => void;
   requestDirectPay: () => PayoutRecord | null;
+  confirmTransferReceived: (payoutId: string) => void;
   publishCompanyShift: (draft: NewShiftDraft) => Shift | null;
   reviewCompanyApplicant: (applicantId: string, decision: 'accepted' | 'declined') => void;
   approveCompanyTimesheet: (applicantId: string, companyRating: number) => void;
@@ -217,7 +219,9 @@ function buildInitialState(): AppState {
     ...seed,
     ...(shotMoney
       ? {
-          applications: [],
+          applications: shot?.screen === 'money'
+            ? seed.applications.filter((app) => app.status === 'confirmed')
+            : [],
           payouts: [],
           profile: { ...seed.profile, completedShiftsCount: 0, rating: 0 },
         }
@@ -525,11 +529,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (supabase) void supabase.auth.signOut();
   };
 
-  const refreshRemote = async () => {
+  const refreshRemote = React.useCallback(async () => {
     const bundle = await pullMarketplace();
     if (!bundle) return;
     setState((prev) => mergeRemoteState(prev, bundle));
-  };
+  }, []);
 
   useEffect(() => {
     if (!hydrated || !supabase) return;
@@ -938,6 +942,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
 
     return createdPayout;
+  };
+
+  const confirmTransferReceived = (payoutId: string) => {
+    setState((prev) => ({
+      ...prev,
+      payouts: prev.payouts.map((item) => (item.id === payoutId ? { ...item, status: 'paid' as const } : item)),
+    }));
+    void pushPayoutPaid(payoutId).then(noteSync);
   };
 
   const publishCompanyShift = (draft: NewShiftDraft): Shift | null => {
@@ -1428,6 +1440,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     checkOutShift,
     demoApproveHours,
     requestDirectPay,
+    confirmTransferReceived,
     publishCompanyShift,
     reviewCompanyApplicant,
     approveCompanyTimesheet,

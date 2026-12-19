@@ -18,7 +18,7 @@ import { last4 } from '../utils/profileReady';
 export const ProfilePageScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, 'ProfilePage'>>();
-  const { state, t, updateProfile, submitVerification } = useApp();
+  const { state, t, updateProfile, submitVerification, refreshRemote } = useApp();
   const [verifyError, setVerifyError] = useState('');
   const [verifyBusy, setVerifyBusy] = useState(false);
   const page = route.params.page;
@@ -37,6 +37,12 @@ export const ProfilePageScreen: React.FC = () => {
       navigation.goBack();
     }
   }, [page, navigation]);
+
+  useEffect(() => {
+    if (page === 'identity') void refreshRemote();
+    // refreshRemote is recreated each render; identity open is the trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page]);
 
   const title =
     page === 'personal' ? (nl ? 'Persoonlijke gegevens' : 'Personal details')
@@ -155,12 +161,12 @@ export const ProfilePageScreen: React.FC = () => {
                   setVerifyError(nl ? 'Upload eerst je identiteitsdocument.' : 'Upload your identity document first.');
                   return;
                 }
-                if (!nextLast4 || digits.length < 8) {
-                  setVerifyError(nl ? 'Vul je BSN in.' : 'Enter your BSN.');
+                if (!nextLast4 || (digits.length !== 9 && !(digits.length === 0 && state.profile.bsnLast4))) {
+                  setVerifyError(nl ? 'BSN moet 9 cijfers zijn.' : 'BSN must be 9 digits.');
                   return;
                 }
                 if (!rightToWork) {
-                  setVerifyError(nl ? 'Bevestig dat je in Nederland mag werken.' : 'Confirm that you have the right to work in the Netherlands.');
+                  setVerifyError(nl ? 'Vink aan dat je in Nederland mag werken.' : 'Tick the box confirming you have the right to work in the Netherlands.');
                   return;
                 }
                 setVerifyBusy(true);
@@ -171,7 +177,8 @@ export const ProfilePageScreen: React.FC = () => {
                   idPhotoUri: state.profile.idPhotoUri,
                 }).then((error) => {
                   setVerifyBusy(false);
-                  if (error) setVerifyError(error);
+                  if (error) setVerifyError(nl ? `Supabase weigerde de verificatie: ${error}` : `Supabase rejected the verification: ${error}`);
+                  else setVerifyError('');
                 });
               }}
             />

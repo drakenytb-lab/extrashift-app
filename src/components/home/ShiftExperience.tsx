@@ -97,7 +97,7 @@ export function ShiftHero({
   const wash = heroWash(card.company);
   return (
     <View style={styles.hero}>
-      <Image source={listingCover(card.company, card.variant)} style={StyleSheet.absoluteFill} resizeMode="cover" />
+      <Image source={listingCover(card.company, card.variant)} style={styles.heroImage} resizeMode="cover" />
       <LinearGradient
         colors={['rgba(12,10,18,0.28)', 'rgba(12,10,18,0.42)', 'rgba(12,10,18,0.78)']}
         locations={[0, 0.45, 1]}

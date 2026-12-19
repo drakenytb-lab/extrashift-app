@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { formatEuro, formatShortDate, interpolate } from '../i18n';
@@ -41,7 +41,7 @@ function InstantPayIcon() {
 
 export const EarningsScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { state, t, requestDirectPay, setLanguage } = useApp();
+  const { state, t, requestDirectPay, confirmTransferReceived, checkInShift, checkOutShift, refreshRemote, setLanguage } = useApp();
   const [langOpen, setLangOpen] = useState(false);
   const [filter, setFilter] = useState<HistoryFilter>('all');
   const [directPayOpen, setDirectPayOpen] = useState(false);
@@ -54,6 +54,12 @@ export const EarningsScreen: React.FC = () => {
   useEffect(() => {
     if (getShot()?.screen === 'money-sheet') setDirectPayOpen(true);
   }, []);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      void refreshRemote();
+    }, [refreshRemote])
+  );
 
   const shiftById = useMemo(
     () => new Map(state.shifts.map((s) => [s.id, s])),
@@ -128,7 +134,7 @@ export const EarningsScreen: React.FC = () => {
           scrollRef.current = node as { scrollTo: (options: { y: number; animated?: boolean }) => void } | null;
         }}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: 140 }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: 180 }]}
       >
         {/* Inset 24px ExtraShift Brand Gradient Wallet Card */}
         <View style={styles.walletCard}>
@@ -182,6 +188,38 @@ export const EarningsScreen: React.FC = () => {
           )}
         </View>
 
+        {state.applications.filter((app) => app.status === 'confirmed' || app.status === 'checked_in' || app.status === 'submitted').map((app) => {
+          const shift = shiftById.get(app.shiftId);
+          const nl = state.language === 'nl';
+          return (
+            <View key={app.id} style={styles.flowCard}>
+              <View style={styles.flowCopy}>
+                <Text style={styles.flowTitle}>{shift?.title[state.language] || (nl ? 'Shift' : 'Shift')}</Text>
+                <Text style={styles.flowSub}>
+                  {app.status === 'confirmed'
+                    ? (nl ? 'Geboekt. Check in als je op het werk bent.' : 'Booked. Check in when you arrive at work.')
+                    : app.status === 'checked_in'
+                      ? (nl ? 'Ingecheckt. Check uit als de shift klaar is.' : 'Checked in. Check out when the shift is done.')
+                      : (nl ? 'Uren wachten op goedkeuring van de werkgever. Nog niet opneembaar.' : 'Hours are waiting for employer approval. Not withdrawable yet.')}
+                </Text>
+                {app.status === 'confirmed' ? (
+                  <Pressable onPress={() => checkInShift(app.id)} style={styles.detailsBtn}>
+                    <Text style={styles.detailsBtnText}>{nl ? 'Check in / Am ajuns la muncă' : 'Check in / Arrived at work'}</Text>
+                  </Pressable>
+                ) : null}
+                {app.status === 'checked_in' ? (
+                  <Pressable
+                    onPress={() => checkOutShift(app.id, Math.round((shift?.durationHours || 4) * 60), shift?.breakMinutes || 0, 5)}
+                    style={styles.detailsBtn}
+                  >
+                    <Text style={styles.detailsBtnText}>{nl ? 'Check out / Am terminat tura' : 'Check out / Finished the shift'}</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            </View>
+          );
+        })}
+
         <View
           style={{ gap: 16 }}
           onLayout={(event) => {
@@ -211,11 +249,20 @@ export const EarningsScreen: React.FC = () => {
                   <Text style={styles.payoutTitle}>
                     {payout.status === 'processing'
                       ? (state.language === 'nl' ? 'Aangevraagd / in behandeling' : 'Requested / Processing')
-                      : t.earnings.directPayTag}
+                      : payout.status === 'paid'
+                        ? (state.language === 'nl' ? 'Ontvangen' : 'Received')
+                        : t.earnings.directPayTag}
                   </Text>
                   <Text style={styles.payoutMeta}>
                     {formatShortDate(payout.createdAt.slice(0, 10), state.language)} • {payout.ibanMasked || state.profile.iban}
                   </Text>
+                  {payout.status === 'processing' ? (
+                    <Pressable onPress={() => confirmTransferReceived(payout.id)} style={[styles.detailsBtn, { marginTop: 8 }]}>
+                      <Text style={styles.detailsBtnText}>
+                        {state.language === 'nl' ? 'Bevestig ontvangst / Am primit transferul' : 'Confirm transfer received'}
+                      </Text>
+                    </Pressable>
+                  ) : null}
                 </View>
                 <Text style={styles.payoutNet}>{formatEuro(payout.netAmount)}</Text>
               </View>

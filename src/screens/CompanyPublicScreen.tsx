@@ -78,7 +78,8 @@ export const CompanyPublicScreen: React.FC = () => {
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: heroHeight, backgroundColor: '#3B0764' }} />
+      <ScrollView contentContainerStyle={{ paddingBottom: 40 }} bounces={false} overScrollMode="never">
         <View style={[styles.coverWrap, { height: heroHeight }]}>
           <View style={[styles.cover, { height: heroHeight }]}>
             <Image source={listingCover(name)} style={styles.coverImage} resizeMode="cover" />

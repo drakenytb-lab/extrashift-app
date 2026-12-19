@@ -630,9 +630,12 @@ export const HomeShiftScreen: React.FC = () => {
   return (
     <View style={[styles.screen, { minHeight: 0 }]}>
       <AppBackground />
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 280, backgroundColor: '#1A120C' }} />
       <ScrollView
         style={{ flex: 1, minHeight: 0 }}
         showsVerticalScrollIndicator={false}
+        bounces={false}
+        overScrollMode="never"
         contentContainerStyle={{ paddingBottom: 28 }}
         ref={(node) => {
           if (getShot()?.screen === 'travel') {

@@ -3,15 +3,16 @@ import {
   Image,
   Linking,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { brandConfig } from '../config/brand';
@@ -74,7 +75,15 @@ export const ProfileScreen: React.FC = () => {
     toggleSpokenLanguage,
     logout,
     resetDemoData,
+    refreshRemote,
   } = useApp();
+  const [refreshing, setRefreshing] = useState(false);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      void refreshRemote();
+    }, [refreshRemote])
+  );
 
   const [langModalOpen, setLangModalOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -186,7 +195,14 @@ export const ProfileScreen: React.FC = () => {
         <LanguageButton language={state.language === 'nl' ? 'nl' : 'en'} onPress={() => setLangModalOpen(true)} />
       </SafeAreaView>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.scroll, { paddingBottom: 220 }]}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.scroll, { paddingBottom: 220 }]}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => {
+          setRefreshing(true);
+          void refreshRemote().finally(() => setRefreshing(false));
+        }} tintColor="#7A2CF5" />}
+      >
         <LinearGradient
           colors={['#FFFFFF', '#FFFFFF']}
           start={{ x: 0, y: 0 }}
@@ -197,7 +213,9 @@ export const ProfileScreen: React.FC = () => {
             {state.profile.coverUri ? (
               <Image source={{ uri: state.profile.coverUri }} style={styles.coverImage} resizeMode="cover" />
             ) : (
-              <LinearGradient colors={['#EDE4FF', '#D8C6FF', '#C4B5FD']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.coverImage} />
+              <LinearGradient colors={['#5B21B6', '#7C3AED', '#C4B5FD']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.coverImage}>
+                <Text style={styles.defaultCoverMark}>Extra Shift</Text>
+              </LinearGradient>
             )}
             <View style={styles.coverScrim} />
             <View style={styles.coverAction}>
@@ -218,7 +236,7 @@ export const ProfileScreen: React.FC = () => {
                 borderRadius={33}
                 borderWidth={3}
                 borderColor={theme.colors.white}
-                backgroundColor="#F4F0FE"
+                backgroundColor="#EDE4FF"
               />
               <View style={styles.camBadge}>
                 <Ionicons name="camera" size={12} color={theme.colors.primaryDark} />
@@ -426,6 +444,14 @@ const styles = StyleSheet.create({
   coverImage: {
     width: '100%',
     height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  defaultCoverMark: {
+    color: '#FFFFFF',
+    fontFamily: 'PlusJakartaSans_800ExtraBold',
+    fontSize: 18,
+    letterSpacing: 0.2,
   },
   coverScrim: {
     ...StyleSheet.absoluteFill,

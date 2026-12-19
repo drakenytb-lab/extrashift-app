@@ -38,6 +38,7 @@ import { theme } from '../theme/tokens';
 import type { UserRole, WorkerProfile } from '../types';
 import { hapticError, hapticSelection, hapticSuccess } from '../utils/haptics';
 import { workerCanApply } from '../utils/profileReady';
+import { isValidIban, normalizeIban } from '../utils/iban';
 import { PhoneField } from '../components/PhoneField';
 import { getShot } from '../shot/iosShot';
 
@@ -121,6 +122,9 @@ export const WelcomeAuthScreen: React.FC = () => {
   const [signupIban, setSignupIban] = useState('');
   const [codeSent, setCodeSent] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [nameError, setNameError] = useState('');
+  const [phoneError, setPhoneError] = useState('');
+  const [ibanError, setIbanError] = useState('');
   const [busy, setBusy] = useState(false);
 
   const openAuth = (role: UserRole, mode: AuthMode) => {
@@ -564,18 +568,43 @@ export const WelcomeAuthScreen: React.FC = () => {
           </View>
           <ScrollView contentContainerStyle={{ gap: 16, paddingTop: 28, width: '100%' }} keyboardShouldPersistTaps="handled">
             <Text style={styles.authTitle}>{nlUi ? 'Je gegevens' : 'Your details'}</Text>
-            <TextInput value={fullName} onChangeText={setFullName} placeholder={nlUi ? 'Volledige naam' : 'Full name'} placeholderTextColor={theme.colors.inkMuted} style={[styles.input, { letterSpacing: 0 }]} />
-            <PhoneField value={signupPhone} onChange={setSignupPhone} language={state.language} />
-            <TextInput value={signupIban} onChangeText={setSignupIban} placeholder="IBAN" placeholderTextColor={theme.colors.inkMuted} autoCapitalize="characters" style={[styles.input, { letterSpacing: 0 }]} />
+            <TextInput value={fullName} onChangeText={(value) => { setFullName(value); setNameError(''); }} placeholder={nlUi ? 'Volledige naam' : 'Full name'} placeholderTextColor={theme.colors.inkMuted} style={[styles.input, { letterSpacing: 0 }]} />
+            {nameError ? <Text style={styles.errorText}>{nameError}</Text> : null}
+            <PhoneField value={signupPhone} onChange={(value) => { setSignupPhone(value); setPhoneError(''); }} language={state.language} />
+            {phoneError ? <Text style={styles.errorText}>{phoneError}</Text> : null}
+            <TextInput
+              value={signupIban}
+              onChangeText={(value) => { setSignupIban(normalizeIban(value)); setIbanError(''); }}
+              placeholder="IBAN"
+              placeholderTextColor={theme.colors.inkMuted}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              style={[styles.input, { letterSpacing: 0 }]}
+            />
+            {ibanError ? <Text style={styles.errorText}>{ibanError}</Text> : null}
             {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
           </ScrollView>
           <View style={styles.bottomActions}>
             {nextButton(nlUi ? 'Volgende' : 'Next', () => {
-              if (fullName.trim().length < 2 || signupPhone.replace(/\D/g, '').length < 8 || signupIban.replace(/\s/g, '').length < 8) {
+              const nextNameError = fullName.trim().length < 2
+                ? (nlUi ? 'Vul je volledige naam in. Minimaal 2 letters.' : 'Enter your full name. At least 2 letters.')
+                : '';
+              const nextPhoneError = signupPhone.replace(/\D/g, '').length < 10
+                ? (nlUi ? 'Vul een geldig telefoonnummer in, inclusief landcode.' : 'Enter a valid phone number, including the country code.')
+                : '';
+              const nextIbanError = !isValidIban(signupIban)
+                ? (nlUi ? 'Dit IBAN is ongeldig. Voorbeeld: NL91ABNA0417164300.' : 'This IBAN is invalid. Example: NL91ABNA0417164300.')
+                : '';
+              setNameError(nextNameError);
+              setPhoneError(nextPhoneError);
+              setIbanError(nextIbanError);
+              if (nextNameError || nextPhoneError || nextIbanError) {
                 hapticError();
-                setErrorMsg(nlUi ? 'Vul naam, telefoon en IBAN in.' : 'Enter your name, phone and IBAN.');
+                setErrorMsg('');
                 return;
               }
+              const cleanIban = normalizeIban(signupIban);
+              setSignupIban(cleanIban);
               finishWorker(email.trim().toLowerCase(), fullName.trim());
             })}
           </View>

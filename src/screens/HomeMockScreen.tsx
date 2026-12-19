@@ -331,9 +331,12 @@ export const HomeMockScreen: React.FC<{
   const liveCards = useMemo(() => {
     const today = toLocalISODate(new Date());
     const real = shiftsForWorkerBrowse(state.shifts, isDemoMode).filter(
-      (shift) => shift.urgent && shift.dateISO === today && shift.spotsLeft > 0 && !shift.id.startsWith('demo-')
+      (shift) => shift.dateISO === today && shift.spotsLeft > 0 && !shift.id.startsWith('demo-')
     );
-    if (real.length === 0) return demoLiveCards(amsterdamClock().minutes, state.language);
+    if (real.length === 0) {
+      if (state.sessionEmail && !isDemoMode) return [];
+      return demoLiveCards(amsterdamClock().minutes, state.language);
+    }
     return real.map((shift) => fromShift(shift, state.language));
   }, [state.shifts, state.language, halfHour]);
 
@@ -485,6 +488,9 @@ export const HomeMockScreen: React.FC<{
   const startJoin = (card: LiveCardInput) => {
     if (!workerIsVerified(state.profile)) {
       navigation.navigate('ProfilePage', { page: 'identity' });
+      return;
+    }
+    if (state.sessionEmail && !isDemoMode && String(card.shiftId || card.id).startsWith('demo-')) {
       return;
     }
     ensureShift(shiftFromCard(card));

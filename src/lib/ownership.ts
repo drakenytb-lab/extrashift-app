@@ -30,7 +30,7 @@ export function companyOwnsShift(shift: Shift, state: Pick<AppState, 'sessionEma
 /** On the live backend, hide the unlabeled local sample catalogue. */
 export function shiftsForWorkerBrowse(shifts: Shift[], demoMode: boolean): Shift[] {
   if (demoMode) return shifts;
-  return shifts.filter((shift) => Boolean(shift.ownerEmail));
+  return shifts.filter((shift) => Boolean(shift.ownerEmail) || Boolean(shift.isCompanyOwned) || shift.id.startsWith('shift-comp-'));
 }
 
 export function workerSeesApplication(app: ShiftApplication, sessionEmail: string): boolean {

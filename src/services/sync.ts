@@ -130,6 +130,8 @@ export async function pullMarketplace(): Promise<RemoteBundle | null> {
       hourlyRate: Number(row.hourly_pay ?? payload.hourlyRate),
       urgent: Boolean(row.urgent),
       spotsLeft: Number(row.spots_left ?? payload.spotsLeft),
+      isCompanyOwned: true,
+      ownerEmail: payload.ownerEmail || 'supabase',
     });
   }
 
@@ -231,6 +233,24 @@ export async function pullMarketplace(): Promise<RemoteBundle | null> {
   return { shifts, applications, applicants, company, payouts, verification };
 }
 
+async function uploadVerificationPhoto(userIdValue: string, uri: string): Promise<string | null> {
+  const client = supabase;
+  if (!client || !uri) return null;
+  try {
+    const response = await fetch(uri);
+    const blob = await response.blob();
+    const path = `${userIdValue}/id-${Date.now()}.jpg`;
+    const uploaded = await client.storage.from('verification-docs').upload(path, blob, {
+      contentType: blob.type || 'image/jpeg',
+      upsert: true,
+    });
+    if (uploaded.error) return null;
+    return path;
+  } catch {
+    return null;
+  }
+}
+
 export async function pushVerification(input: {
   bsnLast4: string;
   rightToWorkNl: boolean;
@@ -239,14 +259,30 @@ export async function pushVerification(input: {
   const client = supabase;
   const id = await userId();
   if (!client || !id) return 'Sign in to submit verification.';
+  const storedPath = input.idPhotoUri ? await uploadVerificationPhoto(id, input.idPhotoUri) : null;
   const result = await client.from('verifications').upsert({
     worker_id: id,
     status: 'pending',
     bsn_last4: input.bsnLast4,
     right_to_work_nl: input.rightToWorkNl,
-    id_photo_path: input.idPhotoUri || null,
+    id_photo_path: storedPath || input.idPhotoUri || null,
     submitted_at: new Date().toISOString(),
   });
+  if (result.error) {
+    return result.error.message || 'Supabase rejected the verification.';
+  }
+  return null;
+}
+
+export async function confirmPayoutReceived(payoutId: string): Promise<string | null> {
+  const client = supabase;
+  const id = await userId();
+  if (!client || !id) return null;
+  const result = await client
+    .from('payouts')
+    .update({ status: 'paid' })
+    .eq('id', payoutId)
+    .eq('worker_id', id);
   return errorText(result.error);
 }
 
@@ -271,14 +307,13 @@ export async function pushWorkerProfile(profile: WorkerProfile): Promise<string 
   const client = supabase;
   const id = await userId();
   if (!client || !id) return null;
-  const result = await client
-    .from('profiles')
-    .update({
-      full_name: profile.fullName,
-      city: profile.city,
-      phone: profile.phone,
-    })
-    .eq('id', id);
+  const result = await client.from('profiles').upsert({
+    id,
+    role: 'worker',
+    full_name: profile.fullName,
+    city: profile.city,
+    phone: profile.phone,
+  });
   return errorText(result.error);
 }
 
