@@ -20,12 +20,14 @@ name: 01 Auth welcome language and sign-in
 - tapOn:
     id: "lang-en"
 - assertVisible: "Log in or sign up"
+- runFlow: helpers/confirm-open.yaml
 - tapOn:
     id: "welcome-email"
 - inputText: "not-an-email"
 - tapOn:
     id: "welcome-next"
 - takeScreenshot: 04-welcome-invalid-email
+- runFlow: helpers/confirm-open.yaml
 - tapOn:
     id: "welcome-email"
 - eraseText

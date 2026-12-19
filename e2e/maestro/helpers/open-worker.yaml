@@ -3,9 +3,13 @@ appId: nl.extrashift.app
 - launchApp:
     clearState: true
 - openLink: extrashift://e2e?mode=worker
-- tapOn:
-    text: "Open"
-    optional: true
+- runFlow: confirm-open.yaml
+- runFlow:
+    when:
+      visible: "Log in or sign up"
+    commands:
+      - openLink: extrashift://e2e?mode=worker
+      - runFlow: confirm-open.yaml
 - extendedWaitUntil:
     visible: "LIVE"
     timeout: 25000

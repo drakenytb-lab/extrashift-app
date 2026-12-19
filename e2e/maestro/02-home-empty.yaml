@@ -2,6 +2,7 @@ appId: nl.extrashift.app
 name: 02 Worker home LIVE empty state
 ---
 - runFlow: helpers/open-worker-live.yaml
+- runFlow: helpers/confirm-open.yaml
 - takeScreenshot: 09-home-live-empty
 - assertVisible: "LIVE"
 - runFlow:

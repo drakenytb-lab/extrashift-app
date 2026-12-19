@@ -5,6 +5,9 @@ name: 11 Known visual and data assertions
 - extendedWaitUntil:
     visible: "Jump in"
     timeout: 25000
+- scrollUntilVisible:
+    element: "EPT driver"
+    direction: DOWN
 - tapOn: "EPT driver"
 - takeScreenshot: 83-ept-detail-before-bug-asserts
 - assertNotVisible: "1 spots left"

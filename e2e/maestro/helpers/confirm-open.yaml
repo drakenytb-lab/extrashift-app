@@ -1,0 +1,13 @@
+appId: nl.extrashift.app
+---
+- extendedWaitUntil:
+    visible: "Open"
+    timeout: 10000
+    optional: true
+- tapOn:
+    text: "Open"
+    optional: true
+- extendedWaitUntil:
+    notVisible: "Open in \"Extra Shift\"?"
+    timeout: 8000
+    optional: true

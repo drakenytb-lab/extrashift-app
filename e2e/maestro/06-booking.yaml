@@ -5,6 +5,9 @@ name: 06 Full booking lifecycle
 - extendedWaitUntil:
     visible: "Jump in"
     timeout: 25000
+- scrollUntilVisible:
+    element: "Kitchen crew"
+    direction: DOWN
 - tapOn: "Kitchen crew"
 - takeScreenshot: 37-booking-detail
 - tapOn: "Jump in"
@@ -19,10 +22,15 @@ name: 06 Full booking lifecycle
     timeout: 15000
 - takeScreenshot: 40-booked-confirmation
 - tapOn:
+    id: "nav-back"
+- tapOn:
     id: "tab-Money"
 - takeScreenshot: 41-money-booked
 - tapOn:
     id: "tab-Shifts"
+- scrollUntilVisible:
+    element: "Kitchen crew"
+    direction: DOWN
 - tapOn: "Kitchen crew"
 - takeScreenshot: 42-booked-shift-reopen
 - tapOn:
