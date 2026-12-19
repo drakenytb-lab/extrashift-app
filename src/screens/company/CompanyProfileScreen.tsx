@@ -369,7 +369,8 @@ const styles = StyleSheet.create({
     gap: 4,
     alignSelf: 'flex-start',
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 9,
     paddingVertical: 3,
     marginTop: 6,
@@ -410,7 +411,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
     padding: 18,
-    ...theme.shadow.card,
   },
   editInput: {
     marginTop: 8,
@@ -461,7 +461,8 @@ const styles = StyleSheet.create({
   },
   changePill: {
     backgroundColor: theme.colors.secondarySurface,
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 12,
     paddingVertical: 6,
   },

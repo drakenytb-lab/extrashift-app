@@ -1435,7 +1435,8 @@ const styles = StyleSheet.create({
   spotsRow: { marginTop: 8, marginHorizontal: 16, flexDirection: 'row' },
   spotsPill: {
     overflow: 'hidden',
-    borderRadius: 999,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 10,
     paddingVertical: 4,
     fontFamily: 'Poppins_600SemiBold',

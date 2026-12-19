@@ -289,7 +289,8 @@ const styles = StyleSheet.create({
   chip: {
     paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     borderWidth: 1,
     borderColor: theme.colors.border,
     backgroundColor: theme.colors.background,

@@ -590,7 +590,8 @@ const styles = StyleSheet.create({
   },
   choiceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   choice: {
-    borderRadius: 999,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     borderWidth: 1,
     borderColor: theme.colors.border,
     backgroundColor: theme.colors.surface,
@@ -639,7 +640,8 @@ const styles = StyleSheet.create({
   checkText: { flex: 1, fontSize: 13, fontFamily: 'PlusJakartaSans_600SemiBold', color: theme.colors.ink, lineHeight: 18 },
   skillWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   skillChip: {
-    borderRadius: 999,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     borderWidth: 1,
     borderColor: theme.colors.border,
     paddingHorizontal: 11,

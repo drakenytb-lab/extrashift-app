@@ -1101,7 +1101,6 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
     paddingHorizontal: 12,
     paddingVertical: 7,
-    ...theme.shadow.soft,
   },
   perkText: {
     fontSize: 12,
@@ -1143,7 +1142,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    ...theme.shadow.soft,
   },
   outlineBtnPressed: { backgroundColor: theme.colors.secondarySurface },
   outlineBtnText: {
@@ -1160,7 +1158,8 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     backgroundColor: theme.colors.secondarySurface,
   },
   clientPromptLink: {
@@ -1188,7 +1187,6 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surface,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    ...theme.shadow.soft,
   },
   backText: { fontSize: 13, fontFamily: 'PlusJakartaSans_700Bold', color: theme.colors.ink },
   clientBadge: {
@@ -1228,7 +1226,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
     padding: 20,
-    ...theme.shadow.card,
   },
   fieldGroupLast: { marginBottom: 0 },
   fieldLabel: {
@@ -1381,7 +1378,8 @@ const styles = StyleSheet.create({
   },
   autofillPill: {
     backgroundColor: theme.colors.primary,
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
@@ -1417,7 +1415,6 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.border,
     padding: 16,
     gap: 8,
-    ...theme.shadow.soft,
   },
   demoTitle: {
     fontSize: 12,

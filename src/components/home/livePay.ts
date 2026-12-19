@@ -341,7 +341,7 @@ export function formatEuroGroup(amount: number): string {
 const DEMO_BASE: LiveCardInput[] = [
   {
     id: 'demo-postnl',
-    title: 'Parcel sorter',
+    title: 'PostNL Warehouse Parcel Sorter (8h Shift)',
     company: 'PostNL',
     city: 'Tilburg',
     via: 'Tempo-Team',
@@ -431,7 +431,7 @@ export function demoLiveCards(nowMinutes: number, language: string = 'en'): Live
   if (language !== 'nl') return frozenDemo;
   return frozenDemo.map((card) => ({
     ...card,
-    title: card.title === 'Parcel sorter' ? 'Pakketsorteerder' : card.title === 'Kitchen crew' ? 'Keukenmedewerker' : card.title,
+    title: card.title === 'PostNL Warehouse Parcel Sorter (8h Shift)' ? 'PostNL magazijn pakketsorteerder (8u shift)' : card.title === 'Kitchen crew' ? 'Keukenmedewerker' : card.title,
     requirements: (card.requirements ?? []).map((item) => {
       if (/18\+/.test(item)) return '18+ jaar';
       if (/safety shoe/i.test(item)) return 'S3 veiligheidsschoenen';

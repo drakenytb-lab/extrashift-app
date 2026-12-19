@@ -497,7 +497,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E7D9FF',
     backgroundColor: '#FFFFFF',
-    ...theme.shadow.floating,
   },
   walletTop: {
     flexDirection: 'row',
@@ -518,7 +517,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     backgroundColor: '#F4F0FE',
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
@@ -562,7 +562,8 @@ const styles = StyleSheet.create({
     marginTop: 12,
     marginBottom: 16,
     backgroundColor: '#F4F0FE',
-    borderRadius: 999,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
@@ -612,7 +613,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
     padding: 15,
-    ...theme.shadow.soft,
   },
   instantIcon: {
     width: 36,
@@ -735,7 +735,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
     padding: 16,
-    ...theme.shadow.card,
   },
   itemTop: {
     flexDirection: 'row',
@@ -765,7 +764,8 @@ const styles = StyleSheet.create({
     color: theme.colors.ink,
   },
   statusChip: {
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 8,
     paddingVertical: 3,
   },

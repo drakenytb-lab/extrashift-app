@@ -619,7 +619,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     backgroundColor: theme.colors.background,
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
@@ -667,7 +668,6 @@ const styles = StyleSheet.create({
     padding: 18,
     marginHorizontal: theme.spacing.lg,
     marginBottom: 14,
-    ...theme.shadow.card,
   },
   cardTop: {
     flexDirection: 'row',
@@ -700,7 +700,8 @@ const styles = StyleSheet.create({
     color: theme.colors.ink,
   },
   statusPill: {
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 9,
     paddingVertical: 3,
   },

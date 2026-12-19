@@ -254,7 +254,6 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.border,
     padding: 16,
     gap: 14,
-    ...theme.shadow.card,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -277,7 +276,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     backgroundColor: theme.colors.warningBg,
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 8,
     paddingVertical: 3,
   },

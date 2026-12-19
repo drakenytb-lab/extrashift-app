@@ -79,7 +79,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
     padding: 18,
-    ...theme.shadow.floating,
   },
   header: {
     flexDirection: 'row',

@@ -36,7 +36,8 @@ const styles = StyleSheet.create({
   kickerPill: {
     alignSelf: 'flex-start',
     backgroundColor: theme.colors.primary,
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 8,
     paddingVertical: 3,
   },

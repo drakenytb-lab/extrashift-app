@@ -1037,7 +1037,7 @@ export const SafetyBriefingScreen: React.FC = () => {
 export const ActiveShiftScreen: React.FC = () => {
   const navigation = useNavigation<Nav>();
   const route = useRoute<RouteProp<RootStackParamList, 'ActiveShift'>>();
-  const { state, checkOutShift } = useApp();
+  const { state, checkOutShift, rateShift } = useApp();
   const shift = useShift(route.params.shiftId);
   const card = useMemo(() => (shift ? cardFromShift(shift, state.language) : null), [shift, state.language]);
   const quote = useLiveQuote(card);
@@ -1049,9 +1049,10 @@ export const ActiveShiftScreen: React.FC = () => {
   const [done, setDone] = useState(false);
   const [onBreak, setOnBreak] = useState(false);
   useEffect(() => {
+    if (done) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [done]);
   const payStart = pay?.paidStartMin ?? parseHM(card?.teamStart || shift?.startTime || '09:00');
   const payEnd = pay?.endMin ?? parseHM(card?.end || shift?.endTime || '17:00');
   const breakMin = card?.breakMin ?? shift?.breakMinutes ?? 0;
@@ -1096,13 +1097,6 @@ export const ActiveShiftScreen: React.FC = () => {
           {breakMin > 0 ? (
             <Secondary label={onBreak ? (state.language === 'nl' ? 'Pauze beëindigen' : 'End break') : (state.language === 'nl' ? 'Pauze nemen' : 'Take break')} onPress={() => setOnBreak((value) => !value)} />
           ) : null}
-          <View style={styles.rateRow}>
-            {[1, 2, 3, 4, 5].map((value) => (
-              <Pressable key={value} onPress={() => setRating(value)} style={[styles.rate, rating === value && styles.rateOn]}>
-                <Tx style={[styles.rateText, rating === value && styles.rateTextOn]}>{value}</Tx>
-              </Pressable>
-            ))}
-          </View>
           <Primary label={state.language === 'nl' ? 'Uitchecken' : 'Check out'} onPress={finish} />
         </View>
       )}
@@ -1122,7 +1116,7 @@ export const ActiveShiftScreen: React.FC = () => {
               {formatHM(payStart)}–{formatHM(payEnd)}{breakMin > 0 ? (state.language === 'nl' ? ` min ${breakMin} min pauze` : ` minus ${breakMin} min break`) : ''}
             </Tx>
             <View style={styles.sumRule} />
-            <Tx style={styles.sumNet}>€{pay?.net ?? 0} net</Tx>
+            <Tx style={styles.sumNet}>€{pay?.net ?? 0} {state.language === 'nl' ? 'netto' : 'net'}</Tx>
             <Tx style={styles.body}>
               {state.language === 'nl'
                 ? 'Wacht op goedkeuring van de werkgever. Je saldo wordt nog niet bijgeschreven.'
@@ -1138,7 +1132,7 @@ export const ActiveShiftScreen: React.FC = () => {
                   key={value}
                   onPress={() => {
                     setRating(value);
-                    checkOutShift(route.params.applicationId, workedMin, breakMin, value);
+                    rateShift(route.params.applicationId, value);
                   }}
                   style={[styles.rate, rating === value && styles.rateOn]}
                 >
@@ -1153,7 +1147,7 @@ export const ActiveShiftScreen: React.FC = () => {
           <View style={styles.timerCard}>
             <Tx style={styles.timer}>{clockLabel}</Tx>
             <Tx style={styles.timerSec}>{String(es).padStart(2, '0')}s</Tx>
-            <Tx style={styles.timerSub} numberOfLines={1}>{shift?.title.en} · {shift?.companyName}</Tx>
+            <Tx style={styles.timerSub} numberOfLines={1}>{shift ? (state.language === 'nl' ? (shift.title.nl || shift.title.en) : shift.title.en) : ''} · {shift?.companyName}</Tx>
           </View>
           <View style={styles.card}>
             <Tx style={styles.meta}>{state.language === 'nl' ? 'Tot nu toe verdiend' : 'Earned so far'}</Tx>
@@ -1221,7 +1215,8 @@ const styles = StyleSheet.create({
     marginTop: 10,
     alignSelf: 'flex-start',
     backgroundColor: '#F6F3FB',
-    borderRadius: 999,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 12,
     paddingVertical: 7,
   },

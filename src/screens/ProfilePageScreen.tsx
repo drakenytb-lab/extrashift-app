@@ -149,28 +149,34 @@ export const ProfilePageScreen: React.FC = () => {
               <Text style={styles.lead}>{nl ? '1. BSN en werkrecht — Opgeslagen ✓' : '1. BSN & Right to work — Saved ✓'}</Text>
               <Text style={styles.lead}>{nl ? '2. ID en selfie (Persona) — Ingediend ✓' : '2. ID & Selfie (Persona) — Submitted ✓'}</Text>
               <Text style={styles.lead}>{nl ? '3. Eindcontrole — In behandeling (meestal binnen 24 uur)' : '3. Final review — In progress (usually under 24h)'}</Text>
-              {state.profile.personaInquiryId ? <Text style={styles.hint}>{state.profile.personaInquiryId}</Text> : null}
               {refreshNote ? <Text style={styles.hint}>{refreshNote}</Text> : null}
               <PrimaryButton
                 label={refreshBusy ? (nl ? 'Status ophalen…' : 'Checking status…') : (nl ? 'Status vernieuwen' : 'Refresh status')}
+                disabled={refreshBusy}
+                loading={refreshBusy}
                 onPress={() => {
-                  const before = state.profile.verificationStatus;
                   setRefreshBusy(true);
                   setRefreshNote('');
-                  void refreshRemote().then(() => {
+                  void refreshRemote().then((result) => {
                     setRefreshBusy(false);
+                    if (!result.ok) {
+                      setRefreshNote(result.error || (nl ? 'Status kon niet worden vernieuwd.' : 'Status could not be refreshed.'));
+                      return;
+                    }
+                    const fresh = result.verificationStatus;
                     setRefreshNote(
-                      before === 'pending' || before === 'in_progress' || before === 'submitted'
+                      fresh === 'pending' || fresh === 'in_progress' || fresh === 'submitted'
                         ? (nl ? 'Nog in behandeling' : 'Still pending review')
                         : (nl ? 'Bijgewerkt' : 'Updated')
                     );
-                  }).catch(() => {
+                  }).catch((error: unknown) => {
                     setRefreshBusy(false);
-                    setRefreshNote(nl ? 'Status kon niet worden vernieuwd.' : 'Status could not be refreshed.');
+                    setRefreshNote(error instanceof Error ? error.message : (nl ? 'Status kon niet worden vernieuwd.' : 'Status could not be refreshed.'));
                   });
                 }}
               />
               <PrimaryButton
+                variant="outline"
                 label={nl ? 'Verificatie opnieuw starten' : 'Restart / Retry verification'}
                 onPress={() => {
                   setRestartVerify(true);
@@ -238,6 +244,7 @@ export const ProfilePageScreen: React.FC = () => {
                   });
                   setVerifyBusy(false);
                   if (error) setVerifyError(error);
+                  else setRestartVerify(false);
                 })();
               }}
             />
@@ -364,12 +371,14 @@ const styles = StyleSheet.create({
   ibanInput: { letterSpacing: 0, fontFamily: 'PlusJakartaSans_600SemiBold' },
   locked: { backgroundColor: '#F4F0FE', borderRadius: 14, minHeight: 48, justifyContent: 'center', paddingHorizontal: 14 },
   lockedText: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 16, color: '#15131F' },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: '#F3ECFF', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: '#F3ECFF', borderRadius: 16,
+    borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 6 },
   badgeText: { fontFamily: 'PlusJakartaSans_800ExtraBold', color: '#7C3AED', fontSize: 12 },
   upload: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#F7F3FF', borderRadius: 14, padding: 14 },
   uploadText: { fontFamily: 'PlusJakartaSans_700Bold', color: '#5B21B6', fontSize: 15 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-  chipOn: { backgroundColor: '#7C3AED', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
+  chipOn: { backgroundColor: '#7C3AED', borderRadius: 16,
+    borderCurve: 'continuous', paddingHorizontal: 12, paddingVertical: 8 },
   chipTextOn: { color: '#fff', fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13 },
   pending: { backgroundColor: '#FFF7ED', borderRadius: 14, padding: 12, gap: 4 },
   pendingTitle: { fontFamily: 'PlusJakartaSans_800ExtraBold', color: '#C2410C', fontSize: 14 },

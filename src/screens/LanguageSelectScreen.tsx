@@ -112,7 +112,8 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.secondarySurface,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 10,
     paddingVertical: 4,
     marginBottom: 10,
@@ -148,7 +149,6 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     paddingHorizontal: 16,
     paddingVertical: 14,
-    ...theme.shadow.card,
   },
   langCardActive: {
     backgroundColor: theme.colors.secondarySurface,

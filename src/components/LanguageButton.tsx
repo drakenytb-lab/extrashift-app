@@ -42,11 +42,11 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surface,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    borderRadius: theme.radius.pill,
+    borderRadius: 16,
+    borderCurve: 'continuous',
     paddingHorizontal: 12,
     height: 38,
     flexShrink: 0,
-    ...theme.shadow.soft,
   },
   pressed: {
     opacity: 0.85,

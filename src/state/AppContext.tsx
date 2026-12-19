@@ -62,7 +62,8 @@ interface AppContextValue {
   raiseLivePay: (shiftId: string, nextRate: number) => boolean;
   setShiftUrgent: (shiftId: string, urgent: boolean) => void;
   settleApplicant: (applicantId: string, outcome: 'completed' | 'no_show') => void;
-  refreshRemote: () => Promise<void>;
+  refreshRemote: () => Promise<{ ok: boolean; verificationStatus?: string; error?: string }>;
+  rateShift: (applicationId: string, rating: number) => void;
   clearLandOnProfile: () => void;
   syncError: string | null;
   clearSyncError: () => void;
@@ -373,27 +374,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (parsed) {
           const approved = parsed.status === 'approved' || parsed.status === 'completed';
           const rejected = parsed.status === 'failed' || parsed.status === 'declined';
-          setState((prev) => {
-            const nextStatus = approved ? 'approved' : rejected ? 'rejected' : 'pending';
-            const personaPatch = {
+          const nextStatus = approved ? 'approved' : rejected ? 'rejected' : 'pending';
+          if (state.profile.bsnLast4) {
+            void pushVerification({
+              bsnLast4: state.profile.bsnLast4,
+              rightToWorkNl: Boolean(state.profile.rightToWorkNl),
+              personaInquiryId: parsed.inquiryId || state.profile.personaInquiryId,
+              personaStatus: parsed.status || state.profile.personaStatus,
+              status: nextStatus,
+            }).then((error) => {
+              if (error) setSyncError(error);
+            });
+          }
+          setState((prev) => ({
+            ...prev,
+            profile: {
+              ...prev.profile,
               personaInquiryId: parsed.inquiryId || prev.profile.personaInquiryId,
               personaStatus: parsed.status || prev.profile.personaStatus,
-              verificationStatus: nextStatus as WorkerProfile['verificationStatus'],
+              verificationStatus: nextStatus,
               idVerified: approved,
-            };
-            if (prev.profile.bsnLast4) {
-              void pushVerification({
-                bsnLast4: prev.profile.bsnLast4,
-                rightToWorkNl: Boolean(prev.profile.rightToWorkNl),
-                personaInquiryId: personaPatch.personaInquiryId,
-                personaStatus: personaPatch.personaStatus,
-                status: nextStatus,
-              }).then((error) => {
-                if (error) setSyncError(error);
-              });
-            }
-            return { ...prev, profile: { ...prev.profile, ...personaPatch } };
-          });
+            },
+          }));
         }
       }
       if (!url || !applyShotUrl(url)) return;
@@ -626,12 +628,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const refreshRemote = React.useCallback(async () => {
     try {
       const bundle = await pullMarketplace();
-      if (!bundle) return;
+      if (!bundle) return { ok: true, verificationStatus: state.profile.verificationStatus };
       setState((prev) => mergeRemoteState(prev, bundle));
+      const verificationStatus = bundle.verification?.verificationStatus ?? state.profile.verificationStatus;
+      return { ok: true, verificationStatus };
     } catch (error) {
-      setSyncError(error instanceof Error ? error.message : 'Could not refresh from Supabase.');
+      const message = error instanceof Error ? error.message : 'Could not refresh from Supabase.';
+      setSyncError(message);
+      return { ok: false, error: message };
     }
-  }, []);
+  }, [state.profile.verificationStatus]);
 
   useEffect(() => {
     if (!hydrated || !supabase) return;
@@ -984,6 +990,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     void pushApplication(submitted, null).then(noteSync);
   };
 
+  const rateShift = (applicationId: string, rating: number) => {
+    const safeRating = Math.min(5, Math.max(1, Math.round(rating)));
+    const app = state.applications.find((item) => item.id === applicationId);
+    if (!app) return;
+    const next = { ...app, workerRating: safeRating };
+    setState((prev) => ({
+      ...prev,
+      applications: prev.applications.map((item) => (item.id === applicationId ? { ...item, workerRating: safeRating } : item)),
+    }));
+    void pushApplication(next, null).then(noteSync);
+  };
+
   const demoApproveHours = (applicationId: string) => {
     const current = state.applications.find((a) => a.id === applicationId && a.status === 'submitted');
     setState((prev) => ({
@@ -1191,19 +1209,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const setShiftUrgent = (shiftId: string, urgent: boolean) => {
     const todayISO = toLocalISODate(new Date());
+    const current = state.shifts.find((shift) => shift.id === shiftId);
+    if (!current) return;
+    if (current.ownerEmail && current.ownerEmail.toLowerCase() !== state.sessionEmail.toLowerCase()) return;
+    if (urgent && current.dateISO !== todayISO) return;
+    const next = { ...current, urgent };
     setState((prev) => ({
       ...prev,
-      shifts: prev.shifts.map((shift) => {
-        if (shift.id !== shiftId) return shift;
-        if (shift.ownerEmail && shift.ownerEmail.toLowerCase() !== prev.sessionEmail.toLowerCase()) {
-          return shift;
-        }
-        if (urgent && shift.dateISO !== todayISO) return shift;
-        const next = { ...shift, urgent };
-        void pushShift(next).then(noteSync);
-        return next;
-      }),
+      shifts: prev.shifts.map((shift) => (shift.id === shiftId ? next : shift)),
     }));
+    void pushShift(next).then(noteSync);
   };
 
   const settleApplicant = (applicantId: string, outcome: 'completed' | 'no_show') => {
@@ -1303,24 +1318,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const approveCompanyTimesheet = (applicantId: string, companyRating: number) => {
     const safeRating = Math.min(5, Math.max(1, Math.round(companyRating)));
+    const target = state.companyApplicants.find((a) => a.id === applicantId);
+    const approved = target
+      ? state.applications.find((app) => app.shiftId === target.shiftId && (app.status === 'submitted' || target.applicationId === app.id))
+      : undefined;
     setState((prev) => {
-      const target = prev.companyApplicants.find((a) => a.id === applicantId);
-      if (!target || target.status !== 'hours_submitted') return prev;
+      const current = prev.companyApplicants.find((a) => a.id === applicantId);
+      if (!current || current.status !== 'hours_submitted') return prev;
 
-      const addedHours = target.workedHours ?? 8;
-      const workerCost = target.totalCost ?? addedHours * 21.5;
+      const addedHours = current.workedHours ?? 8;
+      const workerCost = current.totalCost ?? addedHours * 21.5;
       const platformFee = Number((addedHours * brandConfig.platformFeePerHour).toFixed(2));
       const addedSpend = Number((workerCost + platformFee).toFixed(2));
 
       const updatedApps = prev.applications.map((app) =>
-        app.shiftId === target.shiftId && (app.status === 'submitted' || target.applicationId === app.id)
+        app.shiftId === current.shiftId && (app.status === 'submitted' || current.applicationId === app.id)
           ? { ...app, status: 'approved' as const }
           : app
       );
-      const approved = updatedApps.find((app) => app.shiftId === target.shiftId && app.status === 'approved');
-      if (approved) void pushApplication(approved, { ...target, status: 'hours_approved' }).then(noteSync);
 
-      const updatedProfile = target.isCurrentUser
+      const updatedProfile = current.isCurrentUser
         ? {
             ...prev.profile,
             rating: Number(((prev.profile.rating * 4 + safeRating) / 5).toFixed(1)),
@@ -1344,6 +1361,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ),
       };
     });
+    if (approved && target) void pushApplication({ ...approved, status: 'approved' }, { ...target, status: 'hours_approved' }).then(noteSync);
   };
 
   const openOrCreateApplicantThread = (applicant: CompanyApplicant): string => {
@@ -1558,6 +1576,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     demoApproveApplication,
     checkInShift,
     checkOutShift,
+    rateShift,
     demoApproveHours,
     requestDirectPay,
     confirmTransferReceived,
