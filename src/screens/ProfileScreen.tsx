@@ -213,11 +213,21 @@ export const ProfileScreen: React.FC = () => {
             {state.profile.coverUri ? (
               <Image source={{ uri: state.profile.coverUri }} style={styles.coverImage} resizeMode="cover" />
             ) : (
-              <LinearGradient colors={['#5B21B6', '#7C3AED', '#C4B5FD']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.coverImage}>
-                <Text style={styles.defaultCoverMark}>Extra Shift</Text>
-              </LinearGradient>
+              <View style={styles.coverImage}>
+                <LinearGradient colors={['#1E1145', '#4C1D95', '#7C3AED']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+                <View style={styles.coverOrb} />
+                <View style={styles.coverOrbSmall} />
+                <View style={styles.coverBrandRow}>
+                  <View style={styles.coverMark}>
+                    <Text style={styles.coverMarkText}>ES</Text>
+                  </View>
+                  <View>
+                    <Text style={styles.defaultCoverMark}>Extra Shift</Text>
+                    <Text style={styles.coverTagline}>{state.language === 'nl' ? 'Werk wanneer jij wilt' : 'Work when you want'}</Text>
+                  </View>
+                </View>
+              </View>
             )}
-            <View style={styles.coverScrim} />
             <View style={styles.coverAction}>
               <Ionicons name="camera" size={14} color="#5B21B6" />
               <Text style={styles.coverActionText}>
@@ -318,8 +328,8 @@ export const ProfileScreen: React.FC = () => {
               label={state.language === 'nl' ? 'Verificatie' : 'Verification'}
               value={state.profile.verificationStatus === 'verified' || (state.profile.idVerified && state.profile.bsnLast4 && state.profile.rightToWorkNl && state.profile.verificationStatus !== 'pending')
                 ? (state.language === 'nl' ? 'Geverifieerd' : 'Verified')
-                : state.profile.verificationStatus === 'pending'
-                  ? (state.language === 'nl' ? 'In behandeling' : 'Pending review')
+                : state.profile.verificationStatus === 'pending' || state.profile.verificationStatus === 'in_progress' || state.profile.verificationStatus === 'submitted'
+                  ? (state.language === 'nl' ? 'In behandeling' : 'In progress')
                   : (state.language === 'nl' ? 'Vereist om te werken' : 'Required to work')}
               onPress={() => navigation.navigate('ProfilePage', { page: 'identity' })}
             />
@@ -453,6 +463,37 @@ const styles = StyleSheet.create({
     fontSize: 18,
     letterSpacing: 0.2,
   },
+  coverOrb: {
+    position: 'absolute',
+    width: 160,
+    height: 160,
+    borderRadius: 80,
+    right: -30,
+    top: -40,
+    backgroundColor: 'rgba(196,181,253,0.28)',
+  },
+  coverOrbSmall: {
+    position: 'absolute',
+    width: 90,
+    height: 90,
+    borderRadius: 45,
+    left: 24,
+    bottom: -28,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+  },
+  coverBrandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  coverMark: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.28)',
+  },
+  coverMarkText: { color: '#fff', fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 13 },
+  coverTagline: { color: 'rgba(255,255,255,0.78)', fontFamily: 'PlusJakartaSans_500Medium', fontSize: 11, marginTop: 1 },
   coverScrim: {
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(21,19,31,0.08)',

@@ -113,12 +113,13 @@ export async function pullMarketplace(): Promise<RemoteBundle | null> {
   const id = await userId();
   if (!client || !id) return null;
 
-  const [{ data: shiftRows }, { data: appRows }, { data: companyRow }, { data: payoutRows }, { data: verificationRow }] = await Promise.all([
+  const [{ data: shiftRows }, { data: appRows }, { data: companyRow }, { data: payoutRows }, { data: verificationRow }, { data: profileRow }] = await Promise.all([
     client.from('shifts').select('payload, hourly_pay, urgent, spots_left'),
     client.from('applications').select('payload, status, worker_id, shift_id, id'),
     client.from('companies').select('*').eq('id', id).maybeSingle(),
     client.from('payouts').select('*').eq('worker_id', id),
     client.from('verifications').select('*').eq('worker_id', id).maybeSingle(),
+    client.from('profiles').select('verified').eq('id', id).maybeSingle(),
   ]);
 
   const shifts: Shift[] = [];
@@ -220,15 +221,20 @@ export async function pullMarketplace(): Promise<RemoteBundle | null> {
 
   const verification: Partial<WorkerProfile> | null = verificationRow
     ? {
-        verificationStatus: verificationRow.status === 'verified' || verificationRow.status === 'rejected' || verificationRow.status === 'pending'
+        verificationStatus: ['verified', 'approved', 'rejected', 'pending', 'in_progress', 'submitted'].includes(verificationRow.status)
           ? verificationRow.status
           : 'pending',
-        idVerified: verificationRow.status === 'verified',
+        idVerified: verificationRow.status === 'verified' || verificationRow.status === 'approved' || Boolean(profileRow?.verified),
         bsnLast4: verificationRow.bsn_last4 ?? undefined,
         rightToWorkNl: Boolean(verificationRow.right_to_work_nl),
         idPhotoUri: verificationRow.id_photo_path ?? undefined,
+        personaInquiryId: verificationRow.persona_inquiry_id ?? undefined,
+        personaStatus: verificationRow.persona_status ?? undefined,
+        verificationNote: verificationRow.note ?? undefined,
       }
-    : null;
+    : profileRow?.verified
+      ? { verificationStatus: 'verified' as const, idVerified: true }
+      : null;
 
   return { shifts, applications, applicants, company, payouts, verification };
 }
@@ -251,25 +257,39 @@ async function uploadVerificationPhoto(userIdValue: string, uri: string): Promis
   }
 }
 
+export async function currentUserId(): Promise<string | null> {
+  return userId();
+}
+
 export async function pushVerification(input: {
   bsnLast4: string;
   rightToWorkNl: boolean;
   idPhotoUri?: string;
+  personaInquiryId?: string;
+  personaStatus?: string;
+  status?: 'pending' | 'approved' | 'verified' | 'rejected';
 }): Promise<string | null> {
   const client = supabase;
   const id = await userId();
   if (!client || !id) return 'Sign in to submit verification.';
   const storedPath = input.idPhotoUri ? await uploadVerificationPhoto(id, input.idPhotoUri) : null;
+  const approved = input.status === 'approved' || input.status === 'verified' || input.personaStatus === 'approved' || input.personaStatus === 'completed';
   const result = await client.from('verifications').upsert({
     worker_id: id,
-    status: 'pending',
+    status: approved ? 'approved' : input.status === 'rejected' ? 'rejected' : 'pending',
     bsn_last4: input.bsnLast4,
     right_to_work_nl: input.rightToWorkNl,
     id_photo_path: storedPath || input.idPhotoUri || null,
+    persona_inquiry_id: input.personaInquiryId || null,
+    persona_status: input.personaStatus || null,
+    provider: 'persona',
     submitted_at: new Date().toISOString(),
   });
   if (result.error) {
     return result.error.message || 'Supabase rejected the verification.';
+  }
+  if (approved) {
+    await client.from('profiles').update({ verified: true }).eq('id', id);
   }
   return null;
 }

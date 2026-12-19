@@ -94,7 +94,14 @@ interface AppContextValue {
   markThreadRead: (threadId: string) => void;
   openOrCreateShiftThread: (shift: Shift) => string;
   joinShiftNow: (shift: Shift) => string | null;
-  submitVerification: (input: { bsnLast4: string; rightToWorkNl: boolean; idPhotoUri?: string }) => Promise<string | null>;
+  submitVerification: (input: {
+    bsnLast4: string;
+    rightToWorkNl: boolean;
+    idPhotoUri?: string;
+    personaInquiryId?: string;
+    personaStatus?: string;
+    status?: 'pending' | 'approved' | 'verified' | 'rejected';
+  }) => Promise<string | null>;
   ensureShift: (shift: Shift) => void;
   setFilters: (patch: Partial<ShiftFilters>) => void;
   resetFilters: () => void;
@@ -226,6 +233,18 @@ function buildInitialState(): AppState {
           profile: { ...seed.profile, completedShiftsCount: 0, rating: 0 },
         }
       : {}),
+    ...(shot?.screen === 'verify-progress'
+      ? {
+          profile: {
+            ...seed.profile,
+            verificationStatus: 'pending' as const,
+            personaInquiryId: 'inq_shot_preview',
+            bsnLast4: '6789',
+            rightToWorkNl: true,
+            idVerified: false,
+          },
+        }
+      : {}),
   };
 }
 
@@ -320,6 +339,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     const open = (url: string | null | undefined) => {
+      if (url?.includes('verification-complete')) {
+        const parsed = (() => {
+          try {
+            const next = new URL(url);
+            return {
+              inquiryId: next.searchParams.get('inquiry-id') || '',
+              status: next.searchParams.get('status') || '',
+            };
+          } catch {
+            return null;
+          }
+        })();
+        if (parsed) {
+          const approved = parsed.status === 'approved' || parsed.status === 'completed';
+          setState((prev) => {
+            const nextProfile = {
+              ...prev.profile,
+              personaInquiryId: parsed.inquiryId || prev.profile.personaInquiryId,
+              personaStatus: parsed.status || prev.profile.personaStatus,
+              verificationStatus: (approved ? 'approved' : parsed.status === 'failed' || parsed.status === 'declined' ? 'rejected' : 'pending') as WorkerProfile['verificationStatus'],
+              idVerified: approved,
+            };
+            if (prev.profile.bsnLast4) {
+              void pushVerification({
+                bsnLast4: prev.profile.bsnLast4,
+                rightToWorkNl: Boolean(prev.profile.rightToWorkNl),
+                personaInquiryId: nextProfile.personaInquiryId,
+                personaStatus: nextProfile.personaStatus,
+                status: approved ? 'approved' : nextProfile.verificationStatus === 'rejected' ? 'rejected' : 'pending',
+              });
+            }
+            return { ...prev, profile: nextProfile };
+          });
+        }
+      }
       if (!url || !applyShotUrl(url)) return;
       setState((prev) => ({
         ...prev,
@@ -743,13 +797,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     bsnLast4: string;
     rightToWorkNl: boolean;
     idPhotoUri?: string;
+    personaInquiryId?: string;
+    personaStatus?: string;
+    status?: 'pending' | 'approved' | 'verified' | 'rejected';
   }): Promise<string | null> => {
+    const approved = input.status === 'approved' || input.status === 'verified' || input.personaStatus === 'approved' || input.personaStatus === 'completed';
     updateProfile({
       bsnLast4: input.bsnLast4,
       rightToWorkNl: input.rightToWorkNl,
       idPhotoUri: input.idPhotoUri,
-      idVerified: false,
-      verificationStatus: 'pending',
+      personaInquiryId: input.personaInquiryId,
+      personaStatus: input.personaStatus,
+      idVerified: approved,
+      verificationStatus: approved ? 'approved' : input.status === 'rejected' ? 'rejected' : 'pending',
     });
     return pushVerification(input);
   };

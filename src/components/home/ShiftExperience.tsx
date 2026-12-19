@@ -94,35 +94,27 @@ export function ShiftHero({
   onLogo?: () => void;
 }) {
   const insets = useSafeAreaInsets();
-  const wash = heroWash(card.company);
   return (
     <View style={styles.hero}>
       <Image source={listingCover(card.company, card.variant)} style={styles.heroImage} resizeMode="cover" />
       <LinearGradient
-        colors={['rgba(12,10,18,0.28)', 'rgba(12,10,18,0.42)', 'rgba(12,10,18,0.78)']}
-        locations={[0, 0.45, 1]}
+        colors={['rgba(12,10,18,0.18)', 'rgba(12,10,18,0.02)', 'rgba(12,10,18,0.78)']}
+        locations={[0, 0.42, 1]}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
-      <LinearGradient
-        colors={wash}
-        locations={[0, 0.38, 0.74, 1]}
-        start={{ x: 0.5, y: 0 }}
-        end={{ x: 0.5, y: 1 }}
-        style={[StyleSheet.absoluteFill, { opacity: 0.28 }]}
-      />
-      <View style={{ position: 'absolute', left: 16, top: Math.max(insets.top, 16) + 6, zIndex: 2 }}>
+      <View style={[styles.heroTopBar, { paddingTop: insets.top + 8 }]}>
         <BackButton onPress={onBack} />
+        <Pressable
+          onPress={onLogo}
+          style={({ pressed }) => [styles.heroBadge, pressed && { opacity: 0.86, transform: [{ scale: 0.97 }] }]}
+          accessibilityRole="button"
+          accessibilityLabel={`${card.company} shifts`}
+        >
+          <CompanyBadge variant={card.variant} company={card.company} size={44} />
+        </Pressable>
       </View>
-      <Pressable
-        onPress={onLogo}
-        style={({ pressed }) => [styles.heroBadge, { top: Math.max(insets.top, 16) + 6 }, pressed && { opacity: 0.86, transform: [{ scale: 0.97 }] }]}
-        accessibilityRole="button"
-        accessibilityLabel={`${card.company} shifts`}
-      >
-        <CompanyBadge variant={card.variant} company={card.company} size={56} />
-      </Pressable>
       <View style={styles.heroCopy}>
         <Tx style={styles.heroKicker}>
           {card.company}{card.via ? ` · via ${card.via}` : ''} · {card.city}
@@ -564,7 +556,16 @@ const styles = StyleSheet.create({
     borderColor: '#EFEBF8',
   },
   badgeInitials: { fontFamily: 'Poppins_700Bold', color: '#7C3AED', fontSize: 14 },
-  hero: { minHeight: 236, justifyContent: 'flex-end', overflow: 'hidden' },
+  hero: { minHeight: 340, justifyContent: 'space-between', overflow: 'hidden' },
+  heroTopBar: {
+    minHeight: 48,
+    paddingHorizontal: 16,
+    paddingBottom: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    zIndex: 3,
+  },
   heroImage: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' },
   heroHighlight: {
     position: 'absolute',
@@ -590,8 +591,6 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
   },
   heroBadge: {
-    position: 'absolute',
-    right: 16,
     backgroundColor: '#fff',
     borderRadius: 18,
     padding: 6,
@@ -602,7 +601,7 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
   },
-  heroCopy: { paddingHorizontal: 22, paddingBottom: 44 },
+  heroCopy: { paddingHorizontal: 22, paddingBottom: 44, paddingTop: 28 },
   heroKicker: {
     color: 'rgba(255,255,255,0.72)',
     fontFamily: 'Poppins_500Medium',

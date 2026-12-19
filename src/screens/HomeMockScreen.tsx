@@ -78,6 +78,7 @@ import {
 import { BrandLogo, BrandWatermark } from '../components/home/BrandLogo';
 import { companyBrand } from '../components/home/companyBrand';
 import { translateShiftTitle } from '../i18n/shiftCopy';
+import { listingCover } from '../data/listingCover';
 import { workerIsVerified } from '../utils/profileReady';
 
 const ES_LOGO = require('../../assets/es-logo.png');
@@ -474,8 +475,13 @@ export const HomeMockScreen: React.FC<{
         const card = demoLiveCards(amsterdamClock().minutes, state.language)[0];
         if (card) navigation.navigate('PaySheet', { card });
       }
-      if ((shot.screen !== 'detail' && shot.screen !== 'travel' && shot.screen !== 'mcd-detail') || shotDetailOpened.current) return;
-      const card = demoLiveCards(amsterdamClock().minutes, state.language).find((item) => item.id === (shot.screen === 'mcd-detail' ? 'demo-mcdonalds' : 'demo-postnl'));
+      if (shot.screen === 'home' || shot.screen === 'home-bottom') {
+        setTimeout(() => listRef.current?.scrollTo({ y: shot.screen === 'home-bottom' ? 980 : 280, animated: false }), 400);
+      }
+      if (shot.screen === 'verify-progress') navigation.navigate('ProfilePage', { page: 'identity' });
+      if ((shot.screen !== 'detail' && shot.screen !== 'travel' && shot.screen !== 'mcd-detail' && shot.screen !== 'id-detail') || shotDetailOpened.current) return;
+      const wanted = shot.screen === 'mcd-detail' ? 'demo-mcdonalds' : shot.screen === 'id-detail' ? 'demo-idlogistics' : 'demo-postnl';
+      const card = demoLiveCards(amsterdamClock().minutes, state.language).find((item) => item.id === wanted);
       if (!card) return;
       shotDetailOpened.current = true;
       ensureShift(shiftFromCard(card));
@@ -876,34 +882,8 @@ const LiveCardView: React.FC<{
         ]}
         pointerEvents="none"
       >
-      {card.variant === 'postnl' ? (
-        <>
-          <Image source={POSTNL_COVER} style={styles.cover} resizeMode="cover" />
-          <Svg style={styles.cover} pointerEvents="none">
-            <Defs>
-              <RadialGradient id="postnlVig" cx="50%" cy="50%" rx="70%" ry="60%">
-                <Stop offset="0" stopColor="#000000" stopOpacity="0" />
-                <Stop offset="1" stopColor="#000000" stopOpacity="0.25" />
-              </RadialGradient>
-              <SvgLinear id="postnlLin" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor="#000000" stopOpacity="0.42" />
-                <Stop offset="0.35" stopColor="#000000" stopOpacity="0.38" />
-                <Stop offset="0.7" stopColor="#000000" stopOpacity="0.62" />
-                <Stop offset="1" stopColor="#000000" stopOpacity="0.82" />
-              </SvgLinear>
-            </Defs>
-            <Rect width="100%" height="100%" fill="url(#postnlVig)" />
-            <Rect width="100%" height="100%" fill="url(#postnlLin)" />
-          </Svg>
-        </>
-      ) : card.variant === 'mcdonalds' ? (
-        <>
-          <Image source={MCD_COVER} style={styles.cover} resizeMode="cover" />
-          <View style={[styles.cover, { backgroundColor: 'rgba(120,0,8,0.38)' }]} />
-        </>
-      ) : tone === 'asap' ? (
-        <BrandWatermark name={card.company} />
-      ) : null}
+      <Image source={listingCover(card.company, card.variant)} style={styles.cover} resizeMode="cover" />
+      <View style={[styles.cover, { backgroundColor: 'rgba(12,10,18,0.46)' }]} />
 
       {tone === 'asap' ? (
         <View style={[styles.liveBadge, styles.asapBadge]}>

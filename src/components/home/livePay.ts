@@ -380,6 +380,26 @@ const DEMO_BASE: LiveCardInput[] = [
     variant: 'mcdonalds',
     spotsLeft: 14,
   },
+  {
+    id: 'demo-idlogistics',
+    title: 'EPT driver',
+    company: 'ID Logistics',
+    city: 'Tilburg',
+    address: 'ID Logistics, Asteriastraat 20, Tilburg',
+    requirements: ['18+ Years', 'EPT / Forklift Cert'],
+    distanceKm: 6.1,
+    rate: 17.25,
+    netRatio: 0.85,
+    teamStart: '07:00',
+    end: '15:30',
+    walkMin: 74,
+    bikeMin: 20,
+    carMin: 12,
+    breakMin: 30,
+    eor: 'ID Logistics',
+    variant: 'plain',
+    spotsLeft: 3,
+  },
 ];
 
 /**
@@ -390,6 +410,7 @@ const DEMO_BASE: LiveCardInput[] = [
 const DEMO_WINDOWS = [
   { remainMin: 8 * 60, durationMin: 9 * 60 },
   { remainMin: 90, durationMin: 7.5 * 60 },
+  { remainMin: 5 * 60, durationMin: 8.5 * 60 },
 ];
 let frozenDemo: LiveCardInput[] | null = null;
 

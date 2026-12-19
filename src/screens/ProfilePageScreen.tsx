@@ -8,8 +8,11 @@ import { useApp } from '../state/AppContext';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { AppBackground } from '../components/home/ScreenChrome';
 import type { RootStackParamList } from '../navigation/types';
-import { pickIdentityImage, pickLibraryImage } from '../utils/pickImage';
+import { pickLibraryImage } from '../utils/pickImage';
 import { workerIsVerified, workerVerificationPending } from '../utils/profileReady';
+import { isValidBsn } from '../utils/bsn';
+import { currentUserId } from '../services/sync';
+import { openPersonaInquiry } from '../lib/persona';
 import { formatIban, workerDisplayName } from '../i18n/shiftCopy';
 import { PhoneField } from '../components/PhoneField';
 import { CheckMarkBox } from '../components/CheckMarkBox';
@@ -96,53 +99,49 @@ export const ProfilePageScreen: React.FC = () => {
           </View>
         ) : null}
         {page === 'identity' ? (
+          workerIsVerified(state.profile) ? (
+            <View style={styles.card}>
+              <View style={[styles.badge, { backgroundColor: '#DCFCE7' }]}>
+                <Ionicons name="checkmark-circle" size={16} color="#15803D" />
+                <Text style={[styles.badgeText, { color: '#15803D' }]}>{nl ? 'Identiteit geverifieerd ✓' : 'Identity verified ✓'}</Text>
+              </View>
+              <Text style={styles.lead}>
+                {nl
+                  ? 'Je identiteit is blijvend geverifieerd. Je kunt shifts boeken.'
+                  : 'Your identity is verified permanently. You can book shifts.'}
+              </Text>
+            </View>
+          ) : workerVerificationPending(state.profile) ? (
+            <View style={styles.card}>
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>{nl ? 'Verificatie in behandeling' : 'Verification in progress'}</Text>
+              </View>
+              <Text style={styles.lead}>{nl ? '1. BSN en werkrecht — Opgeslagen ✓' : '1. BSN & Right to work — Saved ✓'}</Text>
+              <Text style={styles.lead}>{nl ? '2. ID en selfie (Persona) — Ingediend ✓' : '2. ID & Selfie (Persona) — Submitted ✓'}</Text>
+              <Text style={styles.lead}>{nl ? '3. Eindcontrole — In behandeling (meestal binnen 24 uur)' : '3. Final review — In progress (usually under 24h)'}</Text>
+              {state.profile.personaInquiryId ? <Text style={styles.hint}>{state.profile.personaInquiryId}</Text> : null}
+              <PrimaryButton
+                label={nl ? 'Status vernieuwen' : 'Refresh status'}
+                onPress={() => { void refreshRemote(); }}
+              />
+            </View>
+          ) : (
           <View style={styles.card}>
             <Text style={styles.lead}>
               {nl
-                ? 'Verificatie is vereist om te werken. Je kunt shifts bekijken zonder dit. Boeken vraagt een identiteitsdocument, BSN en het recht om in Nederland te werken.'
-                : 'Verification is required to work. You can browse shifts without it. Booking needs an identity document, BSN, and the right to work in the Netherlands.'}
+                ? 'Verificatie is vereist om te werken. Vul je BSN in, bevestig je werkrecht en rond ID en selfie af met Persona.'
+                : 'Verification is required to work. Enter your BSN, confirm your right to work, then complete ID and selfie with Persona.'}
             </Text>
-            {workerIsVerified(state.profile) ? (
-              <View style={styles.badge}>
-                <Ionicons name="checkmark-circle" size={16} color="#7C3AED" />
-                <Text style={styles.badgeText}>{t.profile.verifiedBadge}</Text>
-              </View>
-            ) : workerVerificationPending(state.profile) ? (
-              <Text style={styles.hint}>{nl ? 'In behandeling. Extra Shift keurt dit goed voordat je kunt boeken.' : 'Pending review. Extra Shift approves this before you can book.'}</Text>
+            {state.profile.verificationStatus === 'rejected' ? (
+              <Text style={styles.error}>{state.profile.verificationNote || (nl ? 'Verificatie is afgewezen. Probeer opnieuw met Persona.' : 'Verification was rejected. Retry with Persona.')}</Text>
             ) : (
               <Text style={styles.hint}>{nl ? 'Niet geverifieerd' : 'Not verified'}</Text>
             )}
-            <Pressable
-              onPress={async () => {
-                const uri = await pickIdentityImage({
-                  title: nl ? 'Identiteitsdocument' : 'Identity document',
-                  library: nl ? 'Kies uit foto’s' : 'Choose from photos',
-                  camera: nl ? 'Maak een foto' : 'Take a photo',
-                  cancel: nl ? 'Annuleren' : 'Cancel',
-                  deniedTitle: nl ? 'Toegang nodig' : 'Access needed',
-                  deniedBody: nl ? 'Sta foto’s of de camera toe om je document te uploaden.' : 'Allow photos or the camera so you can upload your document.',
-                });
-                if (!uri) {
-                  setVerifyError(nl ? 'Geen document gekozen.' : 'No document selected.');
-                  return;
-                }
-                setVerifyError('');
-                updateProfile({ idPhotoUri: uri });
-              }}
-              style={({ pressed }) => [styles.upload, pressed && { opacity: 0.85 }]}
-            >
-              <Ionicons name={state.profile.idPhotoUri ? 'checkmark-circle' : 'cloud-upload-outline'} size={20} color="#7C3AED" />
-              <Text style={styles.uploadText}>
-                {state.profile.idPhotoUri
-                  ? (nl ? 'Document geüpload' : 'Document uploaded')
-                  : (nl ? 'Upload identiteitsdocument' : 'Upload identity document')}
-              </Text>
-            </Pressable>
             <Field
               label="BSN"
               value={bsn}
               onChangeText={setBsn}
-              placeholder={state.profile.bsnLast4 ? `••••${state.profile.bsnLast4}` : '123456789'}
+              placeholder="123456789"
               keyboardType="phone-pad"
               focused={focus === 'bsn'}
               onFocus={() => setFocus('bsn')}
@@ -153,16 +152,11 @@ export const ProfilePageScreen: React.FC = () => {
             </Pressable>
             {verifyError ? <Text style={styles.error}>{verifyError}</Text> : null}
             <PrimaryButton
-              label={verifyBusy ? (nl ? 'Versturen…' : 'Submitting…') : (nl ? 'Verificatie indienen' : 'Submit verification')}
+              label={verifyBusy ? (nl ? 'Persona openen…' : 'Opening Persona…') : (state.profile.verificationStatus === 'rejected' ? (nl ? 'Opnieuw met Persona' : 'Retry with Persona') : (nl ? 'Verifieer ID en selfie met Persona' : 'Verify ID & Selfie with Persona'))}
               onPress={() => {
                 const digits = bsn.replace(/\D/g, '');
-                const nextLast4 = digits.length >= 4 ? last4(digits) : state.profile.bsnLast4;
-                if (!state.profile.idPhotoUri) {
-                  setVerifyError(nl ? 'Upload eerst je identiteitsdocument.' : 'Upload your identity document first.');
-                  return;
-                }
-                if (!nextLast4 || (digits.length !== 9 && !(digits.length === 0 && state.profile.bsnLast4))) {
-                  setVerifyError(nl ? 'BSN moet 9 cijfers zijn.' : 'BSN must be 9 digits.');
+                if (!isValidBsn(digits)) {
+                  setVerifyError(nl ? 'BSN is ongeldig. Vul 9 cijfers in die de 11-proef halen.' : 'BSN is invalid. Enter 9 digits that pass the Dutch 11-proof check.');
                   return;
                 }
                 if (!rightToWork) {
@@ -171,18 +165,23 @@ export const ProfilePageScreen: React.FC = () => {
                 }
                 setVerifyBusy(true);
                 setVerifyError('');
-                void submitVerification({
-                  bsnLast4: nextLast4,
-                  rightToWorkNl: true,
-                  idPhotoUri: state.profile.idPhotoUri,
-                }).then((error) => {
+                void (async () => {
+                  const referenceId = (await currentUserId()) || state.sessionEmail || 'local-worker';
+                  const redirect = await openPersonaInquiry(referenceId);
+                  const error = await submitVerification({
+                    bsnLast4: last4(digits),
+                    rightToWorkNl: true,
+                    personaInquiryId: redirect?.inquiryId,
+                    personaStatus: redirect?.status || 'submitted',
+                    status: redirect?.status === 'approved' || redirect?.status === 'completed' ? 'approved' : 'pending',
+                  });
                   setVerifyBusy(false);
                   if (error) setVerifyError(nl ? `Supabase weigerde de verificatie: ${error}` : `Supabase rejected the verification: ${error}`);
-                  else setVerifyError('');
-                });
+                })();
               }}
             />
           </View>
+          )
         ) : null}
         {page === 'certificates' ? (
           <View style={styles.card}>

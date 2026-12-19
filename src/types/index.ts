@@ -243,7 +243,10 @@ export interface WorkerProfile {
   certificates: string[];
   idVerified: boolean;
   /** pending until Extra Shift or the live-test reviewer marks the row verified in Supabase. */
-  verificationStatus?: 'none' | 'pending' | 'verified' | 'rejected';
+  verificationStatus?: 'none' | 'pending' | 'in_progress' | 'submitted' | 'approved' | 'verified' | 'rejected';
+  personaInquiryId?: string;
+  personaStatus?: string;
+  verificationNote?: string;
   /** Last 4 characters only. The full document number is never stored. */
   idDocumentLast4?: string;
   /** Last 4 digits only. The full BSN is never stored. */

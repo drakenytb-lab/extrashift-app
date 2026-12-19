@@ -16,13 +16,18 @@ export function workerCanApply(profile: WorkerProfile): boolean {
 
 /** Identity verification required before booking a real shift. */
 export function workerIsVerified(profile: WorkerProfile): boolean {
-  if (profile.verificationStatus === 'verified') return true;
-  if (profile.verificationStatus === 'pending' || profile.verificationStatus === 'rejected') return false;
+  if (profile.verificationStatus === 'verified' || profile.verificationStatus === 'approved') return true;
+  if (
+    profile.verificationStatus === 'pending' ||
+    profile.verificationStatus === 'in_progress' ||
+    profile.verificationStatus === 'submitted' ||
+    profile.verificationStatus === 'rejected'
+  ) return false;
   return Boolean(profile.idVerified && profile.bsnLast4 && profile.rightToWorkNl);
 }
 
 export function workerVerificationPending(profile: WorkerProfile): boolean {
-  return profile.verificationStatus === 'pending';
+  return profile.verificationStatus === 'pending' || profile.verificationStatus === 'in_progress' || profile.verificationStatus === 'submitted';
 }
 
 export function last4(value: string): string {
