@@ -1,4 +1,4 @@
-import type { CompanyApplicant, CompanyProfile, Shift, ShiftApplication } from '../types';
+import type { CompanyApplicant, CompanyProfile, PayoutRecord, Shift, ShiftApplication, WorkerProfile } from '../types';
 import { supabase } from '../lib/supabaseClient';
 
 export interface RemoteBundle {
@@ -6,6 +6,8 @@ export interface RemoteBundle {
   applications: ShiftApplication[];
   applicants: CompanyApplicant[];
   company: Partial<CompanyProfile> | null;
+  payouts: PayoutRecord[];
+  verification: Partial<WorkerProfile> | null;
 }
 
 async function userId(): Promise<string | null> {
@@ -67,15 +69,21 @@ export async function pushApplication(
   const status =
     application.outcome === 'rejected'
       ? 'rejected'
-      : application.outcome === 'completed'
-        ? 'completed'
-        : application.outcome === 'no_show'
-          ? 'no_show'
-          : application.status === 'cancelled'
-            ? 'cancelled'
-            : application.status === 'selected' || application.status === 'confirmed'
-              ? 'accepted'
-              : 'pending';
+      : application.outcome === 'no_show'
+        ? 'no_show'
+        : application.status === 'cancelled'
+          ? 'cancelled'
+          : application.status === 'paid'
+            ? 'paid'
+            : application.status === 'approved'
+              ? 'approved'
+              : application.status === 'submitted'
+                ? 'submitted'
+                : application.status === 'checked_in'
+                  ? 'checked_in'
+                  : application.status === 'selected' || application.status === 'confirmed'
+                    ? 'accepted'
+                    : 'pending';
   const result = await client.from('applications').upsert({
     id: application.id,
     shift_id: application.shiftId,
@@ -88,7 +96,7 @@ export async function pushApplication(
 
 export async function pushApplicationStatus(
   applicationId: string,
-  status: 'pending' | 'accepted' | 'rejected' | 'completed' | 'no_show' | 'cancelled',
+  status: 'pending' | 'accepted' | 'rejected' | 'completed' | 'no_show' | 'cancelled' | 'checked_in' | 'submitted' | 'approved' | 'paid',
   payload?: { application?: ShiftApplication; applicant?: CompanyApplicant }
 ): Promise<string | null> {
   const client = supabase;
@@ -105,10 +113,12 @@ export async function pullMarketplace(): Promise<RemoteBundle | null> {
   const id = await userId();
   if (!client || !id) return null;
 
-  const [{ data: shiftRows }, { data: appRows }, { data: companyRow }] = await Promise.all([
+  const [{ data: shiftRows }, { data: appRows }, { data: companyRow }, { data: payoutRows }, { data: verificationRow }] = await Promise.all([
     client.from('shifts').select('payload, hourly_pay, urgent, spots_left'),
     client.from('applications').select('payload, status, worker_id, shift_id, id'),
     client.from('companies').select('*').eq('id', id).maybeSingle(),
+    client.from('payouts').select('*').eq('worker_id', id),
+    client.from('verifications').select('*').eq('worker_id', id).maybeSingle(),
   ]);
 
   const shifts: Shift[] = [];
@@ -139,11 +149,18 @@ export async function pullMarketplace(): Promise<RemoteBundle | null> {
       };
     }
     if (application) {
-      if (rowStatus === 'accepted') application = { ...application, status: 'selected', spotHeld: true };
-      else if (rowStatus === 'rejected' || rowStatus === 'cancelled') {
+      const payloadStatus = payload?.application?.status;
+      if (payloadStatus) application = { ...application, status: payloadStatus };
+      if (rowStatus === 'accepted' && (!payloadStatus || payloadStatus === 'pending' || payloadStatus === 'selected')) {
+        application = { ...application, status: 'confirmed', spotHeld: true };
+      } else if (rowStatus === 'rejected' || rowStatus === 'cancelled') {
         application = { ...application, status: 'cancelled', outcome: 'rejected' };
-      } else if (rowStatus === 'completed') {
+      } else if (rowStatus === 'completed' || rowStatus === 'approved') {
         application = { ...application, status: 'approved', outcome: 'completed' };
+      } else if (rowStatus === 'paid') {
+        application = { ...application, status: 'paid' };
+      } else if (rowStatus === 'checked_in' || rowStatus === 'submitted') {
+        application = { ...application, status: rowStatus };
       } else if (rowStatus === 'no_show') {
         application = { ...application, outcome: 'no_show' };
       }
@@ -187,7 +204,82 @@ export async function pullMarketplace(): Promise<RemoteBundle | null> {
       }
     : null;
 
-  return { shifts, applications, applicants, company };
+  const payouts: PayoutRecord[] = (payoutRows ?? []).map((row) => ({
+    id: String(row.id),
+    createdAt: String(row.created_at || new Date().toISOString()),
+    type: 'directpay',
+    applicationIds: Array.isArray(row.application_ids) ? row.application_ids.map(String) : [],
+    grossAmount: Number(row.gross_amount ?? 0),
+    feeAmount: 0,
+    netAmount: Number(row.net_amount ?? 0),
+    ibanMasked: String(row.iban_masked || ''),
+    status: row.status === 'paid' ? 'paid' : 'processing',
+  }));
+
+  const verification: Partial<WorkerProfile> | null = verificationRow
+    ? {
+        verificationStatus: verificationRow.status === 'verified' || verificationRow.status === 'rejected' || verificationRow.status === 'pending'
+          ? verificationRow.status
+          : 'pending',
+        idVerified: verificationRow.status === 'verified',
+        bsnLast4: verificationRow.bsn_last4 ?? undefined,
+        rightToWorkNl: Boolean(verificationRow.right_to_work_nl),
+        idPhotoUri: verificationRow.id_photo_path ?? undefined,
+      }
+    : null;
+
+  return { shifts, applications, applicants, company, payouts, verification };
+}
+
+export async function pushVerification(input: {
+  bsnLast4: string;
+  rightToWorkNl: boolean;
+  idPhotoUri?: string;
+}): Promise<string | null> {
+  const client = supabase;
+  const id = await userId();
+  if (!client || !id) return 'Sign in to submit verification.';
+  const result = await client.from('verifications').upsert({
+    worker_id: id,
+    status: 'pending',
+    bsn_last4: input.bsnLast4,
+    right_to_work_nl: input.rightToWorkNl,
+    id_photo_path: input.idPhotoUri || null,
+    submitted_at: new Date().toISOString(),
+  });
+  return errorText(result.error);
+}
+
+export async function pushPayout(payout: PayoutRecord): Promise<string | null> {
+  const client = supabase;
+  const id = await userId();
+  if (!client || !id) return null;
+  const result = await client.from('payouts').upsert({
+    id: payout.id,
+    worker_id: id,
+    application_ids: payout.applicationIds,
+    gross_amount: payout.grossAmount,
+    net_amount: payout.netAmount,
+    iban_masked: payout.ibanMasked,
+    status: payout.status === 'paid' ? 'paid' : 'processing',
+    created_at: payout.createdAt,
+  });
+  return errorText(result.error);
+}
+
+export async function pushWorkerProfile(profile: WorkerProfile): Promise<string | null> {
+  const client = supabase;
+  const id = await userId();
+  if (!client || !id) return null;
+  const result = await client
+    .from('profiles')
+    .update({
+      full_name: profile.fullName,
+      city: profile.city,
+      phone: profile.phone,
+    })
+    .eq('id', id);
+  return errorText(result.error);
 }
 
 export interface RemoteAuthInput {

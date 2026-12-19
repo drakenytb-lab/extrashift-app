@@ -128,8 +128,7 @@ export const EarningsScreen: React.FC = () => {
           scrollRef.current = node as { scrollTo: (options: { y: number; animated?: boolean }) => void } | null;
         }}
         showsVerticalScrollIndicator={false}
-        style={{ marginBottom: 108 }}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: 140 }]}
       >
         {/* Inset 24px ExtraShift Brand Gradient Wallet Card */}
         <View style={styles.walletCard}>
@@ -143,8 +142,8 @@ export const EarningsScreen: React.FC = () => {
 
           <Text style={styles.walletAmount}>{formatEuro(metrics.available)}</Text>
           {directPayOpen ? null : (
-            <Pressable onPress={() => setShowStats((value) => !value)} style={{ marginTop: 14, marginBottom: 16 }}>
-              <Text style={styles.statLabel}>{showStats ? (state.language === 'nl' ? 'Verberg details' : 'Hide details') : (state.language === 'nl' ? 'Details' : 'Details')}</Text>
+            <Pressable onPress={() => setShowStats((value) => !value)} style={styles.detailsBtn}>
+              <Text style={styles.detailsBtnText}>{showStats ? (state.language === 'nl' ? 'Verberg details' : 'Hide details') : (state.language === 'nl' ? 'Toon details' : 'Show details')}</Text>
             </Pressable>
           )}
           {showStats ? <View style={styles.statsRow}>
@@ -504,6 +503,20 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontFamily: 'PlusJakartaSans_700Bold',
     color: '#6B6880',
+  },
+  detailsBtn: {
+    alignSelf: 'flex-start',
+    marginTop: 12,
+    marginBottom: 16,
+    backgroundColor: '#F4F0FE',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  detailsBtnText: {
+    fontSize: 12,
+    fontFamily: 'PlusJakartaSans_700Bold',
+    color: '#5B21B6',
   },
   statValue: {
     fontSize: 14,

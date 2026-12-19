@@ -42,6 +42,13 @@
       "./plugins/withIosShotLaunch",
       "expo-font",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Extra Shift to choose a profile photo or an identity document.",
+          "cameraPermission": "Allow Extra Shift to take a profile photo or an identity document."
+        }
+      ],
+      [
         "expo-location",
         {
           "locationWhenInUsePermission": "Extra Shift uses your location only to check you in at the shift.",

@@ -8,7 +8,8 @@ import { useApp } from '../state/AppContext';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { AppBackground } from '../components/home/ScreenChrome';
 import type { RootStackParamList } from '../navigation/types';
-import { pickLibraryImage } from '../utils/pickImage';
+import { pickIdentityImage, pickLibraryImage } from '../utils/pickImage';
+import { workerIsVerified, workerVerificationPending } from '../utils/profileReady';
 import { formatIban, workerDisplayName } from '../i18n/shiftCopy';
 import { PhoneField } from '../components/PhoneField';
 import { CheckMarkBox } from '../components/CheckMarkBox';
@@ -17,7 +18,9 @@ import { last4 } from '../utils/profileReady';
 export const ProfilePageScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, 'ProfilePage'>>();
-  const { state, t, updateProfile } = useApp();
+  const { state, t, updateProfile, submitVerification } = useApp();
+  const [verifyError, setVerifyError] = useState('');
+  const [verifyBusy, setVerifyBusy] = useState(false);
   const page = route.params.page;
   const nl = state.language === 'nl';
   const [city, setCity] = useState(state.profile.city);
@@ -93,23 +96,31 @@ export const ProfilePageScreen: React.FC = () => {
                 ? 'Verificatie is vereist om te werken. Je kunt shifts bekijken zonder dit. Boeken vraagt een identiteitsdocument, BSN en het recht om in Nederland te werken.'
                 : 'Verification is required to work. You can browse shifts without it. Booking needs an identity document, BSN, and the right to work in the Netherlands.'}
             </Text>
-            {state.profile.idVerified && state.profile.bsnLast4 && state.profile.rightToWorkNl ? (
+            {workerIsVerified(state.profile) ? (
               <View style={styles.badge}>
                 <Ionicons name="checkmark-circle" size={16} color="#7C3AED" />
                 <Text style={styles.badgeText}>{t.profile.verifiedBadge}</Text>
               </View>
+            ) : workerVerificationPending(state.profile) ? (
+              <Text style={styles.hint}>{nl ? 'In behandeling. Extra Shift keurt dit goed voordat je kunt boeken.' : 'Pending review. Extra Shift approves this before you can book.'}</Text>
             ) : (
               <Text style={styles.hint}>{nl ? 'Niet geverifieerd' : 'Not verified'}</Text>
             )}
             <Pressable
               onPress={async () => {
-                const uri = await pickLibraryImage(
-                  [3, 2],
-                  0.8,
-                  nl ? 'Toegang tot foto’s' : 'Photo access',
-                  nl ? 'Sta foto’s toe om je document te uploaden.' : 'Allow photos so you can upload your document.'
-                );
-                if (!uri) return;
+                const uri = await pickIdentityImage({
+                  title: nl ? 'Identiteitsdocument' : 'Identity document',
+                  library: nl ? 'Kies uit foto’s' : 'Choose from photos',
+                  camera: nl ? 'Maak een foto' : 'Take a photo',
+                  cancel: nl ? 'Annuleren' : 'Cancel',
+                  deniedTitle: nl ? 'Toegang nodig' : 'Access needed',
+                  deniedBody: nl ? 'Sta foto’s of de camera toe om je document te uploaden.' : 'Allow photos or the camera so you can upload your document.',
+                });
+                if (!uri) {
+                  setVerifyError(nl ? 'Geen document gekozen.' : 'No document selected.');
+                  return;
+                }
+                setVerifyError('');
                 updateProfile({ idPhotoUri: uri });
               }}
               style={({ pressed }) => [styles.upload, pressed && { opacity: 0.85 }]}
@@ -134,16 +145,33 @@ export const ProfilePageScreen: React.FC = () => {
               <CheckMarkBox checked={rightToWork} />
               <Text style={styles.lead}>{nl ? 'Ik heb het recht om in Nederland te werken.' : 'I have the right to work in the Netherlands.'}</Text>
             </Pressable>
+            {verifyError ? <Text style={styles.error}>{verifyError}</Text> : null}
             <PrimaryButton
-              label={nl ? 'Verificatie afronden' : 'Complete verification'}
+              label={verifyBusy ? (nl ? 'Versturen…' : 'Submitting…') : (nl ? 'Verificatie indienen' : 'Submit verification')}
               onPress={() => {
                 const digits = bsn.replace(/\D/g, '');
                 const nextLast4 = digits.length >= 4 ? last4(digits) : state.profile.bsnLast4;
-                if (!state.profile.idPhotoUri || !nextLast4 || !rightToWork) return;
-                updateProfile({
-                  idVerified: true,
+                if (!state.profile.idPhotoUri) {
+                  setVerifyError(nl ? 'Upload eerst je identiteitsdocument.' : 'Upload your identity document first.');
+                  return;
+                }
+                if (!nextLast4 || digits.length < 8) {
+                  setVerifyError(nl ? 'Vul je BSN in.' : 'Enter your BSN.');
+                  return;
+                }
+                if (!rightToWork) {
+                  setVerifyError(nl ? 'Bevestig dat je in Nederland mag werken.' : 'Confirm that you have the right to work in the Netherlands.');
+                  return;
+                }
+                setVerifyBusy(true);
+                setVerifyError('');
+                void submitVerification({
                   bsnLast4: nextLast4,
                   rightToWorkNl: true,
+                  idPhotoUri: state.profile.idPhotoUri,
+                }).then((error) => {
+                  setVerifyBusy(false);
+                  if (error) setVerifyError(error);
                 });
               }}
             />
@@ -265,6 +293,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: '#fff', borderRadius: 20, padding: 16, borderWidth: 1, borderColor: '#EFEBF8', gap: 8 },
   lead: { fontFamily: 'PlusJakartaSans_500Medium', fontSize: 14, lineHeight: 21, color: '#3A3748' },
   hint: { fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, lineHeight: 17, color: '#6B6880', marginBottom: 8 },
+  error: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 13, lineHeight: 18, color: '#B42318', marginBottom: 8 },
   field: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 12, color: '#5B21B6', marginBottom: 6 },
   input: {
     backgroundColor: '#F7F5FB',

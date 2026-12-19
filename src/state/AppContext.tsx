@@ -14,7 +14,10 @@ import {
   pushApplication,
   pushApplicationStatus,
   pushCompany,
+  pushPayout,
   pushShift,
+  pushVerification,
+  pushWorkerProfile,
 } from '../services/sync';
 import { applyShotUrl, getShot } from '../shot/iosShot';
 import type {
@@ -89,6 +92,7 @@ interface AppContextValue {
   markThreadRead: (threadId: string) => void;
   openOrCreateShiftThread: (shift: Shift) => string;
   joinShiftNow: (shift: Shift) => string | null;
+  submitVerification: (input: { bsnLast4: string; rightToWorkNl: boolean; idPhotoUri?: string }) => Promise<string | null>;
   ensureShift: (shift: Shift) => void;
   setFilters: (patch: Partial<ShiftFilters>) => void;
   resetFilters: () => void;
@@ -155,27 +159,39 @@ function withAccount(prev: AppState, account: LocalAccount): AppState {
   };
 }
 
+function isSeedMoneyApp(app: ShiftApplication): boolean {
+  return app.id.startsWith('app-approved') || app.id.startsWith('app-paid') || app.id.startsWith('app-selected') || app.id.startsWith('app-confirmed') || app.id.startsWith('app-pending');
+}
+
 function mergeRemoteState(prev: AppState, bundle: {
   shifts: Shift[];
   applications: ShiftApplication[];
   applicants: CompanyApplicant[];
   company: Partial<CompanyProfile> | null;
+  payouts?: PayoutRecord[];
+  verification?: Partial<WorkerProfile> | null;
 }): AppState {
   const shiftIds = new Set(bundle.shifts.map((shift) => shift.id));
-  const appIds = new Set(bundle.applications.map((app) => app.id));
+  const liveWorker = Boolean(prev.sessionEmail);
+  const remoteApps = bundle.applications;
+  const keptLocal = liveWorker
+    ? prev.applications.filter((app) => !isSeedMoneyApp(app) && !remoteApps.some((remote) => remote.id === app.id))
+    : prev.applications.filter((app) => !remoteApps.some((remote) => remote.id === app.id));
   const applicantIds = new Set(bundle.applicants.map((app) => app.id));
+  const payoutIds = new Set((bundle.payouts ?? []).map((item) => item.id));
   return {
     ...prev,
     shifts: [...bundle.shifts, ...prev.shifts.filter((shift) => !shiftIds.has(shift.id))],
-    applications: [
-      ...bundle.applications,
-      ...prev.applications.filter((app) => !appIds.has(app.id)),
-    ],
+    applications: [...remoteApps, ...keptLocal],
     companyApplicants: [
       ...bundle.applicants,
       ...prev.companyApplicants.filter((app) => !applicantIds.has(app.id)),
     ],
+    payouts: liveWorker
+      ? [...(bundle.payouts ?? []), ...prev.payouts.filter((item) => !item.id.startsWith('payout-seed') && !payoutIds.has(item.id))]
+      : prev.payouts,
     companyProfile: bundle.company ? { ...prev.companyProfile, ...bundle.company } : prev.companyProfile,
+    profile: bundle.verification ? { ...prev.profile, ...bundle.verification } : prev.profile,
   };
 }
 
@@ -189,6 +205,7 @@ function patchLocalAccount(prev: AppState, patch: Partial<LocalAccount>): LocalA
 function buildInitialState(): AppState {
   const seed = createSeedData();
   const shot = getShot();
+  const shotMoney = shot?.screen === 'money' || shot?.screen === 'money-sheet' || shot?.screen === 'payouts' || shot?.screen === 'profile';
   return {
     language: 'en',
     languageSelected: true,
@@ -198,6 +215,13 @@ function buildInitialState(): AppState {
     localAccounts: [],
     registeredWorkers: [],
     ...seed,
+    ...(shotMoney
+      ? {
+          applications: [],
+          payouts: [],
+          profile: { ...seed.profile, completedShiftsCount: 0, rating: 0 },
+        }
+      : {}),
   };
 }
 
@@ -346,7 +370,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           updates.email || options?.sessionEmail || prev.profile.email
         ),
       },
-      ...(options?.freshWorker ? { payouts: [], savedShiftIds: [] } : {}),
+      ...(options?.freshWorker
+        ? {
+            payouts: [],
+            savedShiftIds: [],
+            applications: [],
+            profile: {
+              ...prev.profile,
+              ...updates,
+              completedShiftsCount: 0,
+              rating: 0,
+              idVerified: false,
+              verificationStatus: 'none' as const,
+            },
+          }
+        : {}),
     }));
   };
 
@@ -368,6 +406,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         languagesSpoken: updates.languagesSpoken,
       }),
     }));
+    setState((prev) => {
+      void pushWorkerProfile({ ...prev.profile, ...updates }).then(noteSync);
+      return prev;
+    });
   };
 
   const updateCompanyProfile = (updates: Partial<CompanyProfile>) => {
@@ -644,12 +686,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
     if (existing) {
       if (existing.status === 'pending' || existing.status === 'selected') {
+        const confirmed = { ...existing, status: 'confirmed' as const };
         setState((prev) => ({
           ...prev,
           applications: prev.applications.map((item) =>
-            item.id === existing.id ? { ...item, status: 'confirmed' } : item
+            item.id === existing.id ? confirmed : item
           ),
         }));
+        void pushApplication(confirmed, null).then(noteSync);
       }
       return existing.id;
     }
@@ -689,6 +733,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     void pushApplication(created, null).then(noteSync);
     return created.id;
+  };
+
+  const submitVerification = async (input: {
+    bsnLast4: string;
+    rightToWorkNl: boolean;
+    idPhotoUri?: string;
+  }): Promise<string | null> => {
+    updateProfile({
+      bsnLast4: input.bsnLast4,
+      rightToWorkNl: input.rightToWorkNl,
+      idPhotoUri: input.idPhotoUri,
+      idVerified: false,
+      verificationStatus: 'pending',
+    });
+    return pushVerification(input);
   };
 
   const ensureShift = (shift: Shift) => {
@@ -765,14 +824,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const checkInShift = (applicationId: string) => {
+    const current = state.applications.find((a) => a.id === applicationId && a.status === 'confirmed');
+    if (!current) return;
+    const nextApp = { ...current, status: 'checked_in' as const, checkedInAt: new Date().toISOString() };
     setState((prev) => ({
       ...prev,
-      applications: prev.applications.map((a) =>
-        a.id === applicationId && a.status === 'confirmed'
-          ? { ...a, status: 'checked_in', checkedInAt: new Date().toISOString() }
-          : a
-      ),
+      applications: prev.applications.map((a) => (a.id === applicationId && a.status === 'confirmed' ? nextApp : a)),
     }));
+    void pushApplication(nextApp, null).then(noteSync);
   };
 
   const checkOutShift = (
@@ -793,28 +852,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const travelCompensation = Number(
         (shift.distanceKm * 2 * shift.travelAllowancePerKm).toFixed(2)
       );
+      const updated = prev.applications.map((a) =>
+        a.id === applicationId
+          ? {
+              ...a,
+              status: 'submitted' as const,
+              checkedOutAt: new Date().toISOString(),
+              workedMinutes,
+              breakMinutes,
+              grossEarnings,
+              travelCompensation,
+              workerRating: safeRating,
+            }
+          : a
+      );
+      const submitted = updated.find((a) => a.id === applicationId);
+      if (submitted) void pushApplication(submitted, null).then(noteSync);
 
       return {
         ...prev,
-        applications: prev.applications.map((a) =>
-          a.id === applicationId
-            ? {
-                ...a,
-                status: 'submitted',
-                checkedOutAt: new Date().toISOString(),
-                workedMinutes,
-                breakMinutes,
-                grossEarnings,
-                travelCompensation,
-                workerRating: safeRating,
-              }
-            : a
-        ),
+        applications: updated,
       };
     });
   };
 
   const demoApproveHours = (applicationId: string) => {
+    const current = state.applications.find((a) => a.id === applicationId && a.status === 'submitted');
     setState((prev) => ({
       ...prev,
       applications: prev.applications.map((a) =>
@@ -827,6 +890,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         completedShiftsCount: prev.profile.completedShiftsCount + 1,
       },
     }));
+    if (current) void pushApplication({ ...current, status: 'approved' }, null).then(noteSync);
   };
 
   const requestDirectPay = (): PayoutRecord | null => {
@@ -868,6 +932,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         appIdsSet.has(a.id) ? { ...a, status: 'paid', payoutId } : a
       ),
     }));
+    void pushPayout(createdPayout).then(noteSync);
+    approvedApps.forEach((app) => {
+      void pushApplication({ ...app, status: 'paid', payoutId }, null).then(noteSync);
+    });
 
     return createdPayout;
   };
@@ -1113,13 +1181,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const platformFee = Number((addedHours * brandConfig.platformFeePerHour).toFixed(2));
       const addedSpend = Number((workerCost + platformFee).toFixed(2));
 
-      const updatedApps = target.isCurrentUser
-        ? prev.applications.map((app) =>
-            app.shiftId === target.shiftId && app.status === 'submitted'
-              ? { ...app, status: 'approved' as const }
-              : app
-          )
-        : prev.applications;
+      const updatedApps = prev.applications.map((app) =>
+        app.shiftId === target.shiftId && (app.status === 'submitted' || target.applicationId === app.id)
+          ? { ...app, status: 'approved' as const }
+          : app
+      );
+      const approved = updatedApps.find((app) => app.shiftId === target.shiftId && app.status === 'approved');
+      if (approved) void pushApplication(approved, { ...target, status: 'hours_approved' }).then(noteSync);
 
       const updatedProfile = target.isCurrentUser
         ? {
@@ -1368,6 +1436,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     markThreadRead,
     openOrCreateShiftThread,
     joinShiftNow,
+    submitVerification,
     ensureShift,
     setFilters,
     resetFilters,

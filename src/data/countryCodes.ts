@@ -203,5 +203,5 @@ export function nationalNumber(phone: string, country: CountryDial): string {
 
 export function composePhone(country: CountryDial, national: string): string {
   const digits = national.replace(/[^\d]/g, '');
-  return digits ? `${country.dial} ${digits}` : '';
+  return digits ? `${country.dial} ${digits}` : country.dial;
 }

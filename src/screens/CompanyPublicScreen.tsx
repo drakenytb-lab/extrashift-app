@@ -1,12 +1,13 @@
 import React, { useMemo } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { FULL_TIME_JOBS } from '../data/homeCatalog';
-import { companyCover } from '../data/companyCovers';
+import { listingCover } from '../data/listingCover';
 import { formatEuro, formatShortDate } from '../i18n';
 import { translateShiftTitle } from '../i18n/shiftCopy';
 import { useApp } from '../state/AppContext';
@@ -50,6 +51,8 @@ export const CompanyPublicScreen: React.FC = () => {
   const { state } = useApp();
   const name = route.params.companyName;
   const nl = state.language === 'nl';
+  const insets = useSafeAreaInsets();
+  const heroHeight = 188 + insets.top;
 
   const matching = useMemo(
     () => state.shifts.filter((shift) => {
@@ -74,16 +77,15 @@ export const CompanyPublicScreen: React.FC = () => {
 
   return (
     <View style={styles.root}>
+      <StatusBar style="light" />
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
-        <View style={styles.coverWrap}>
-          <View style={styles.cover}>
-            <Image source={companyCover(name)} style={styles.coverImage} resizeMode="cover" />
+        <View style={[styles.coverWrap, { height: heroHeight }]}>
+          <View style={[styles.cover, { height: heroHeight }]}>
+            <Image source={listingCover(name)} style={styles.coverImage} resizeMode="cover" />
             <LinearGradient colors={['rgba(12,10,18,0.18)', 'rgba(12,10,18,0.55)']} style={StyleSheet.absoluteFill} />
-            <SafeAreaView edges={['top']}>
-              <Pressable onPress={() => navigation.goBack()} hitSlop={8} style={({ pressed }) => [styles.back, pressed && { opacity: 0.75 }]}>
-                <Ionicons name="arrow-back" size={20} color="#15131F" />
-              </Pressable>
-            </SafeAreaView>
+            <Pressable onPress={() => navigation.goBack()} hitSlop={8} style={({ pressed }) => [styles.back, { marginTop: insets.top + 8 }, pressed && { opacity: 0.75 }]}>
+              <Ionicons name="arrow-back" size={20} color="#15131F" />
+            </Pressable>
           </View>
           <View style={styles.logoWrap}>
             {brandKey(name) === 'other' ? <ExtraShiftLogo variant="light" size="md" showWordmark={false} /> : <BrandLogo name={name} size={52} />}
@@ -116,7 +118,7 @@ export const CompanyPublicScreen: React.FC = () => {
             <Pressable key={shift.id} onPress={() => navigation.navigate('HomeShift', { shiftId: shift.id })} style={styles.card}>
               <BrandLogo name={shift.companyName} size={42} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.cardTitle}>{translateShiftTitle(shift.title[state.language] || shift.title.en, state.language)}</Text>
+                <Text style={styles.cardTitle} numberOfLines={2}>{translateShiftTitle(shift.title[state.language] || shift.title.en, state.language)}</Text>
                 <Text style={styles.cardMeta}>
                   {formatShortDate(shift.dateISO, state.language)} · {shift.startTime}–{shift.endTime}
                 </Text>
@@ -143,9 +145,9 @@ export const CompanyPublicScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#F7F5FB' },
-  coverWrap: { height: 188, overflow: 'visible', zIndex: 2 },
-  cover: { height: 188, paddingHorizontal: 16, overflow: 'hidden', backgroundColor: '#3B0764' },
-  coverImage: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
+  coverWrap: { overflow: 'visible', zIndex: 2, width: '100%' },
+  cover: { overflow: 'hidden', backgroundColor: '#3B0764', width: '100%' },
+  coverImage: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' },
   coverMark: { position: 'absolute', right: 18, bottom: 18, opacity: 0.35 },
   back: {
     width: 36,
@@ -154,7 +156,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#fff',
-    marginTop: 8,
+    marginLeft: 16,
   },
   logoWrap: {
     position: 'absolute',
@@ -201,7 +203,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#EFEBF8',
   },
-  cardTitle: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 15, color: '#15131F' },
+  cardTitle: { fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, lineHeight: 18, color: '#15131F', flexShrink: 1 },
   cardMeta: { marginTop: 2, fontFamily: 'PlusJakartaSans_500Medium', fontSize: 12, color: '#6B6880' },
   pay: { fontFamily: 'PlusJakartaSans_800ExtraBold', fontSize: 13, color: '#5B21B6', flexShrink: 0, textAlign: 'right' },
 });

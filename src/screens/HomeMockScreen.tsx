@@ -78,9 +78,11 @@ import {
 import { BrandLogo, BrandWatermark } from '../components/home/BrandLogo';
 import { companyBrand } from '../components/home/companyBrand';
 import { translateShiftTitle } from '../i18n/shiftCopy';
+import { workerIsVerified } from '../utils/profileReady';
 
 const ES_LOGO = require('../../assets/es-logo.png');
 const POSTNL_COVER = require('../../assets/postnl-cover-hd.png');
+const MCD_COVER = require('../../assets/shifts/hospitality-kitchen.jpg');
 const POSTNL_LOGO = require('../../assets/postnl-logo.png');
 
 const GRADIENT = ['#AB5FFD', '#7A2CF5', '#6221DD', '#3A1699'] as const;
@@ -464,6 +466,7 @@ export const HomeMockScreen: React.FC<{
       if (shot.screen === 'notes') navigation.navigate('Notifications');
       if (shot.screen === 'note') navigation.navigate('NotificationDetail', { noticeId: 'n-live' });
       if (shot.screen === 'profile') navigation.navigate('MainTabs', { screen: 'Profile' });
+      if (shot.screen === 'identity') navigation.navigate('ProfilePage', { page: 'identity' });
       if (shot.screen === 'pay' || shot.screen === 'drag') {
         const card = demoLiveCards(amsterdamClock().minutes, state.language)[0];
         if (card) navigation.navigate('PaySheet', { card });
@@ -480,7 +483,7 @@ export const HomeMockScreen: React.FC<{
   }, [ensureShift, navigation]);
 
   const startJoin = (card: LiveCardInput) => {
-    if (!(state.profile.idVerified && state.profile.bsnLast4 && state.profile.rightToWorkNl)) {
+    if (!workerIsVerified(state.profile)) {
       navigation.navigate('ProfilePage', { page: 'identity' });
       return;
     }
@@ -633,7 +636,7 @@ export const HomeMockScreen: React.FC<{
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#7A2CF5" />}
         contentContainerStyle={{
           paddingTop: (headerHeight || topInset + 180) + 8,
-          paddingBottom: insets.bottom + 64 + 190,
+          paddingBottom: 140,
         }}
       >
       <Pressable
@@ -725,18 +728,6 @@ export const HomeMockScreen: React.FC<{
 
       </ScrollView>
 
-      <View
-        pointerEvents="none"
-        style={{
-          position: 'absolute',
-          left: 0,
-          right: 0,
-          bottom: 0,
-          height: insets.bottom + 88,
-          backgroundColor: '#FFFFFF',
-        }}
-      />
-
       <ChoiceSheet
         visible={locOpen}
         title="Place and distance"
@@ -812,7 +803,7 @@ export const HomeMockScreen: React.FC<{
         <Pressable
           onPress={() => {
             if (!contractCard || !contractAgreed) return;
-            if (!(state.profile.idVerified && state.profile.bsnLast4 && state.profile.rightToWorkNl)) {
+            if (!workerIsVerified(state.profile)) {
               setContractCard(null);
               navigation.navigate('ProfilePage', { page: 'identity' });
               return;
@@ -900,12 +891,10 @@ const LiveCardView: React.FC<{
           </Svg>
         </>
       ) : card.variant === 'mcdonalds' ? (
-        <Svg style={styles.arches} width={150} height={150} viewBox="0 0 150 150">
-          <Path
-            d="M8 142 C8 60 20 10 45 10 C62 10 70 40 75 80 C80 40 88 10 105 10 C130 10 142 60 142 142 L120 142 C120 80 114 40 106 40 C100 40 96 70 94 142 L56 142 C54 70 50 40 44 40 C36 40 30 80 30 142z"
-            fill="rgba(255,199,44,0.55)"
-          />
-        </Svg>
+        <>
+          <Image source={MCD_COVER} style={styles.cover} resizeMode="cover" />
+          <View style={[styles.cover, { backgroundColor: 'rgba(120,0,8,0.38)' }]} />
+        </>
       ) : tone === 'asap' ? (
         <BrandWatermark name={card.company} />
       ) : null}
@@ -1288,9 +1277,9 @@ const styles = StyleSheet.create({
     zIndex: 5,
     paddingHorizontal: 20,
     paddingBottom: 10,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: 'rgba(255,255,255,0.78)',
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#F1ECFA',
+    borderBottomColor: 'rgba(231,217,255,0.7)',
     shadowColor: '#15131F',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.08,

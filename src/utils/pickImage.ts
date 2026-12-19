@@ -35,7 +35,7 @@ export async function pickLibraryImage(
   }
 }
 
-async function takePhoto(permissionTitle: string, permissionBody: string): Promise<string | null> {
+export async function takePhoto(permissionTitle: string, permissionBody: string): Promise<string | null> {
   try {
     if (Platform.OS !== 'web') {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
@@ -55,6 +55,27 @@ async function takePhoto(permissionTitle: string, permissionBody: string): Promi
   } catch {
     return null;
   }
+}
+
+/** Identity document: library or camera, with a visible error if the picker fails. */
+export function pickIdentityImage(copy: {
+  title: string;
+  library: string;
+  camera: string;
+  cancel: string;
+  deniedTitle: string;
+  deniedBody: string;
+}): Promise<string | null> {
+  if (Platform.OS === 'web') {
+    return pickLibraryImage([3, 2], 0.8, copy.deniedTitle, copy.deniedBody);
+  }
+  return new Promise((resolve) => {
+    Alert.alert(copy.title, undefined, [
+      { text: copy.library, onPress: () => { void pickLibraryImage([3, 2], 0.8, copy.deniedTitle, copy.deniedBody).then(resolve); } },
+      { text: copy.camera, onPress: () => { void takePhoto(copy.deniedTitle, copy.deniedBody).then(resolve); } },
+      { text: copy.cancel, style: 'cancel', onPress: () => resolve(null) },
+    ]);
+  });
 }
 
 /** Profile photo: the system permission prompt, then the library or the camera. */

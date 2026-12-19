@@ -58,7 +58,7 @@ import { getShot } from '../../shot/iosShot';
 import { useApp } from '../../state/AppContext';
 import type { Shift } from '../../types';
 import { pickLibraryImage } from '../../utils/pickImage';
-import { last4 } from '../../utils/profileReady';
+import { last4, workerIsVerified } from '../../utils/profileReady';
 import { CheckMarkBox } from '../../components/CheckMarkBox';
 import { PhoneField } from '../../components/PhoneField';
 import { translateShiftTitle } from '../../i18n/shiftCopy';
@@ -435,8 +435,8 @@ const FAQ: Array<{ q: string; a: string; qNl: string; aNl: string }> = [
   {
     q: 'Pay and the instant advance',
     qNl: 'Betaling en het directe voorschot',
-    a: 'Net is an estimate after wage tax. Instant is 90% of that net, paid as a wage advance after the shift. The other 10% follows with the payslip. The Extra Shift fee is €0,00.',
-    aNl: 'Netto is een schatting na loonbelasting. Direct is 90% van dat netto, als loonvoorschot na de shift. De andere 10% volgt met de loonstrook. De Extra Shift-fee is €0,00.',
+    a: 'Net is an estimate after wage tax. After check-out the hours wait for employer approval. Only then can 90% be requested as Instant Payment. The other 10% follows with the payslip. The Extra Shift fee is €0,00.',
+    aNl: 'Netto is een schatting na loonbelasting. Na uitchecken wachten de uren op goedkeuring van de werkgever. Pas daarna kun je 90% als Instant Payment aanvragen. De andere 10% volgt met de loonstrook. De Extra Shift-fee is €0,00.',
   },
   {
     q: 'IBAN',
@@ -447,8 +447,8 @@ const FAQ: Array<{ q: string; a: string; qNl: string; aNl: string }> = [
   {
     q: 'Verification',
     qNl: 'Verificatie',
-    a: 'Identity verification is optional and can be completed in advance from Profile. Uploading your document adds a badge. It does not block Jump in.',
-    aNl: 'Identiteitsverificatie is optioneel en kan vooraf via Profiel. Een document uploaden geeft een badge. Het blokkeert Jump in niet.',
+    a: 'Identity verification is required before you can book. Submit your ID, BSN and right to work from Profile. Booking stays closed while the review is pending.',
+    aNl: 'Identiteitsverificatie is verplicht voordat je boekt. Dien je ID, BSN en werkrecht in via Profiel. Boeken blijft dicht zolang de controle loopt.',
   },
   {
     q: 'Cancelling',
@@ -742,7 +742,7 @@ export const HomeShiftScreen: React.FC = () => {
           label={state.language === 'nl' ? 'Doe mee' : 'Jump in'}
           bolt
           onPress={() => {
-            if (!(state.profile.idVerified && state.profile.bsnLast4 && state.profile.rightToWorkNl)) {
+            if (!workerIsVerified(state.profile)) {
               navigation.navigate('ProfilePage', { page: 'identity' });
               return;
             }
@@ -803,7 +803,7 @@ export const ContractPreviewScreen: React.FC = () => {
 export const JoinOnboardingScreen: React.FC = () => {
   const navigation = useNavigation<Nav>();
   const route = useRoute<RouteProp<RootStackParamList, 'JoinOnboarding'>>();
-  const { state, updateProfile } = useApp();
+  const { state, updateProfile, submitVerification } = useApp();
   const shift = useShift(route.params.shiftId);
   const [name, setName] = useState(state.profile.fullName);
   const [phone, setPhone] = useState(state.profile.phone);
@@ -820,17 +820,14 @@ export const JoinOnboardingScreen: React.FC = () => {
       fullName: name.trim(),
       phone: phone.trim(),
       iban: iban.trim(),
-      idVerified: true,
-      idPhotoUri: photo,
-      bsnLast4: bsn.replace(/\D/g, '').length >= 4 ? last4(bsn) : state.profile.bsnLast4,
-      rightToWorkNl: true,
       frameworkSigned: true,
     });
-    if (!shift) {
-      navigation.goBack();
-      return;
-    }
-    navigation.navigate('ContractPreview', { shiftId: shift.id });
+    void submitVerification({
+      bsnLast4: bsn.replace(/\D/g, '').length >= 4 ? last4(bsn) : (state.profile.bsnLast4 || ''),
+      rightToWorkNl: true,
+      idPhotoUri: photo,
+    });
+    navigation.navigate('ProfilePage', { page: 'identity' });
   };
 
   return (
@@ -1141,13 +1138,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 36,
     borderTopRightRadius: 36,
-    overflow: 'hidden',
-    paddingTop: 8,
+    overflow: 'visible',
+    paddingTop: 10,
     paddingBottom: 8,
-    shadowColor: '#15131F',
-    shadowOpacity: 0.06,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: -6 },
   },
   listingHeading: {
     marginTop: 26,

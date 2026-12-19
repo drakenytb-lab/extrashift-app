@@ -3,7 +3,7 @@ import { StackActions, useNavigation, useRoute, type RouteProp } from '@react-na
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { companyCover } from '../../data/companyCovers';
+import { listingCover } from '../../data/listingCover';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,6 +13,7 @@ import { AmberBolt } from './tabMarks';
 import { shiftFromCard } from '../../data/homeCatalog';
 import { confirmOpenGoogleMaps } from './placeLinks';
 import { useApp } from '../../state/AppContext';
+import { workerIsVerified } from '../../utils/profileReady';
 import { useLiveQuote } from './useLiveQuote';
 import type { RootStackParamList } from '../../navigation/types';
 import { BrandLogo } from './BrandLogo';
@@ -96,7 +97,7 @@ export function ShiftHero({
   const wash = heroWash(card.company);
   return (
     <View style={styles.hero}>
-      <Image source={companyCover(card.company)} style={StyleSheet.absoluteFill} resizeMode="cover" />
+      <Image source={listingCover(card.company, card.variant)} style={StyleSheet.absoluteFill} resizeMode="cover" />
       <LinearGradient
         colors={['rgba(12,10,18,0.28)', 'rgba(12,10,18,0.42)', 'rgba(12,10,18,0.78)']}
         locations={[0, 0.45, 1]}
@@ -539,7 +540,7 @@ export function JumpInSheetScreen() {
   const { ensureShift, state } = useApp();
   if (!pay) return null;
   const confirm = () => {
-    if (!(state.profile.idVerified && state.profile.bsnLast4 && state.profile.rightToWorkNl)) {
+    if (!workerIsVerified(state.profile)) {
       navigation.dispatch(StackActions.replace('ProfilePage', { page: 'identity' }));
       return;
     }
